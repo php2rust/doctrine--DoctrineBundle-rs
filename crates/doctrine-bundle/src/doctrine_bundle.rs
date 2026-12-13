@@ -39,6 +39,14 @@ use crate::dependency_injection::compiler::{
 const REGISTER_DATE_POINT_TYPE_PASS: &str =
     "Symfony\\Bridge\\Doctrine\\DependencyInjection\\CompilerPass\\RegisterDatePointTypePass";
 
+/// The files of the bundle's `templates` directory.
+const TEMPLATES: [&str; 4] = [
+    "doctrine/doctrine-bundle/templates/Collector/database.svg",
+    "doctrine/doctrine-bundle/templates/Collector/db.html.twig",
+    "doctrine/doctrine-bundle/templates/Collector/explain.html.twig",
+    "doctrine/doctrine-bundle/templates/Collector/icon.svg",
+];
+
 /// `class DoctrineBundle extends Bundle`.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct DoctrineBundle;
@@ -48,8 +56,14 @@ impl DoctrineBundle {
     pub const CLASS: &'static str = "Doctrine\\Bundle\\DoctrineBundle\\DoctrineBundle";
 
     /// `new DoctrineBundle()`; `getPath()` is the package's directory
-    /// under `vendor://`.
+    /// under `vendor://`. The bundle's `templates` directory exists there,
+    /// as in PHP's install: `TwigBundle` adds it to the Twig loader as the
+    /// `Doctrine` namespace. Its profiler templates are not ported: only
+    /// their presence is embedded.
     pub fn new() -> Bundle<Self> {
+        for template in TEMPLATES {
+            symfony_finder::embedded::embed(template, b"");
+        }
         Bundle::new(Self::CLASS, Self).with_path("vendor://doctrine/doctrine-bundle")
     }
 }
