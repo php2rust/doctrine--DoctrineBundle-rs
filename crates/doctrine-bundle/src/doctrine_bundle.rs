@@ -131,6 +131,9 @@ impl BundleSubclass for DoctrineBundle {
         let mut classes = (*container.class_registry()).clone();
         classes.adopt_implementations(&crate::services::run_time_classes());
         container.set_class_registry(Arc::new(classes));
+        // Rust only: the property accessor writes an entity's public
+        // properties through the entity, which keeps them itself.
+        symfony_doctrine_bridge::entity_property_writer::register();
 
         let add = |container: &mut ContainerBuilder, pass: Pass, type_: PassType, priority: i64| {
             container

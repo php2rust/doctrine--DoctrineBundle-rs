@@ -12,7 +12,7 @@ src/CacheWarmer/DoctrineMetadataCacheWarmer.php	DoctrineMetadataCacheWarmer	32	p
 src/Command/CreateDatabaseDoctrineCommand.php	CreateDatabaseDoctrineCommand	74	pending	
 src/Command/DoctrineCommand.php	DoctrineCommand	24	pending	
 src/Command/DropDatabaseDoctrineCommand.php	DropDatabaseDoctrineCommand	97	pending	
-src/ConnectionFactory.php	ConnectionFactory	173	pending	
+src/ConnectionFactory.php	ConnectionFactory	173	ported	crates/doctrine-bundle/src/services/dbal.rs
 src/Controller/ProfilerController.php	ProfilerController	86	pending	
 src/DataCollector/DoctrineDataCollector.php	DoctrineDataCollector	275	pending	
 src/Dbal/ManagerRegistryAwareConnectionProvider.php	ManagerRegistryAwareConnectionProvider	25	pending	
@@ -35,19 +35,19 @@ src/DependencyInjection/Compiler/ServiceRepositoryCompilerPass.php	ServiceReposi
 src/DependencyInjection/Configuration.php	Configuration	667	ported	crates/doctrine-bundle/src/dependency_injection/configuration.rs
 src/DependencyInjection/DoctrineExtension.php	DoctrineExtension	1088	ported	crates/doctrine-bundle/src/dependency_injection/doctrine_extension.rs
 src/DoctrineBundle.php	DoctrineBundle	116	ported	crates/doctrine-bundle/src/doctrine_bundle.rs
-src/ManagerConfigurator.php	ManagerConfigurator	36	pending	
+src/ManagerConfigurator.php	ManagerConfigurator	36	ported	crates/doctrine-bundle/src/services/orm.rs
 src/Mapping/ClassMetadataFactory.php	ClassMetadataFactory	22	pending	
-src/Mapping/ContainerEntityListenerResolver.php	ContainerEntityListenerResolver	62	pending	
+src/Mapping/ContainerEntityListenerResolver.php	ContainerEntityListenerResolver	62	ported	crates/doctrine-bundle/src/services/orm.rs
 src/Mapping/EntityListenerServiceResolver.php	EntityListenerServiceResolver	7	pending	
-src/Mapping/MappingDriver.php	MappingDriver	41	pending	
-src/Middleware/BacktraceDebugDataHolder.php	BacktraceDebugDataHolder	54	pending	
+src/Mapping/MappingDriver.php	MappingDriver	41	ported	crates/doctrine-bundle/src/services/orm.rs
+src/Middleware/BacktraceDebugDataHolder.php	BacktraceDebugDataHolder	54	ported	crates/doctrine-bundle/src/services/dbal.rs
 src/Middleware/ConnectionNameAwareInterface.php	ConnectionNameAwareInterface	6	pending	
-src/Middleware/DebugMiddleware.php	DebugMiddleware	26	pending	
-src/Middleware/IdleConnectionMiddleware.php	IdleConnectionMiddleware	28	pending	
+src/Middleware/DebugMiddleware.php	DebugMiddleware	26	ported	crates/doctrine-bundle/src/services/dbal.rs
+src/Middleware/IdleConnectionMiddleware.php	IdleConnectionMiddleware	28	ported	crates/doctrine-bundle/src/services/dbal.rs
 src/Orm/ManagerRegistryAwareEntityManagerProvider.php	ManagerRegistryAwareEntityManagerProvider	33	pending	
-src/PropertyInfo/DoctrineExtractor.php	DoctrineExtractor	58	pending	
-src/Registry.php	Registry	106	pending	
-src/Repository/ContainerRepositoryFactory.php	ContainerRepositoryFactory	60	pending	
+src/PropertyInfo/DoctrineExtractor.php	DoctrineExtractor	58	ported	crates/doctrine-bundle/src/services/property_info.rs
+src/Registry.php	Registry	106	ported	crates/doctrine-bundle/src/services/registry.rs
+src/Repository/ContainerRepositoryFactory.php	ContainerRepositoryFactory	60	ported	crates/doctrine-bundle/src/services/orm.rs
 src/Repository/ServiceEntityRepository.php	ServiceEntityRepository	102	pending	
 src/Repository/ServiceEntityRepositoryInterface.php	ServiceEntityRepositoryInterface	5	pending	
-src/Twig/DoctrineExtension.php	DoctrineExtension	125	pending	
+src/Twig/DoctrineExtension.php	DoctrineExtension	125	ported	crates/doctrine-bundle/src/twig/doctrine_extension.rs
