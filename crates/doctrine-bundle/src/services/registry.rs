@@ -40,6 +40,7 @@ use symfony_dependency_injection::service_locator::ServiceLocator;
 use symfony_dependency_injection::service_object::initialize_lazy_object;
 use symfony_doctrine_bridge::form::values::ObjectManagerObject;
 use symfony_doctrine_bridge::manager_registry::{ManagerContainer, ManagerRegistry};
+use symfony_doctrine_bridge::manager_registry_object::{ManagerRegistryObject, Method};
 
 use super::dbal::ConnectionService;
 use super::object::ServiceObject;
@@ -330,21 +331,16 @@ impl ManagerRegistryInterface for RegistryService {
     }
 }
 
+/// The registry service: a `ManagerRegistryObject` with `reset()`.
+#[must_use]
+pub fn value(registry: Arc<RegistryService>) -> Value {
+    let reset = Arc::clone(&registry);
+    let reset: Method = Arc::new(move |_| reset.0.reset().map(|()| Value::Null));
+    ManagerRegistryObject::value(CLASS, INTERFACES, registry, vec![("reset", reset)])
+}
+
 /// The registry, as the `ManagerRegistry` the bridge's services take.
 #[must_use]
 pub fn registry_of(value: &Value) -> Option<Arc<dyn ManagerRegistryInterface>> {
-    ServiceObject::<RegistryService>::of(value).map(|r| r as Arc<dyn ManagerRegistryInterface>)
+    ManagerRegistryObject::of(value)
 }
-
-/// The methods PHP code calls on the registry.
-pub const METHODS: &[super::object::Method<RegistryService>] = &[
-    ("reset", |registry, _| {
-        registry.0.reset().map(|()| Value::Null)
-    }),
-    ("getManagerForClass", |registry, arguments| {
-        let class = arguments.first().map(super::string).unwrap_or_default();
-        Ok(registry
-            .get_manager_for_class(&class)?
-            .map_or(Value::Null, |manager| ObjectManagerObject::value(&manager)))
-    }),
-];

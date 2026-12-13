@@ -1,6 +1,7 @@
 //! The constructors of the bridge's services that DoctrineBundle's
 //! configuration defines: the validator's object initializer and
-//! auto-mapping loader.
+//! auto-mapping loader, the form's `EntityType` and type guesser, and the
+//! others below.
 //!
 //! Upstream: none
 
@@ -19,8 +20,14 @@ use symfony_doctrine_bridge::argument_resolver::entity_value_resolver::{
     ENTITY_VALUE_RESOLVER, EntityValueResolver,
 };
 use symfony_doctrine_bridge::attribute::map_entity::{MAP_ENTITY, MapEntity};
+use symfony_doctrine_bridge::form::doctrine_orm_type_guesser::DoctrineOrmTypeGuesser;
+use symfony_doctrine_bridge::form::types::entity_type::{self, EntityType};
 use symfony_doctrine_bridge::form::values::ObjectManagerObject;
 use symfony_doctrine_bridge::validator::{DoctrineInitializer, DoctrineLoader};
+use symfony_form::dependency_injection::services::{
+    Method as FormMethod, form_type_guesser_value, form_type_value_with_methods,
+};
+use symfony_form::form_type_interface::FormTypeInterface;
 use symfony_http_kernel::services::ValueResolverObject;
 use symfony_property_info::dependency_injection::extractor_service::ExtractorService;
 use symfony_twig_bridge::service::ExtensionObject;
@@ -55,6 +62,57 @@ const INITIALIZER_METHODS: &[Method<DoctrineInitializer>] = &[(
     },
 )];
 
+/// Adds the constructors of the form's services to `registry`:
+/// `doctrine.orm.form.type.entity` and `form.type_guesser.doctrine`.
+fn register_form_classes(registry: &mut ClassRegistry) {
+    add(registry, entity_type::CLASS, |arguments| {
+        let registry = required(
+            arguments,
+            entity_type::CLASS,
+            0,
+            "registry",
+            "Doctrine\\Persistence\\ManagerRegistry",
+            registry_of,
+        )?;
+        Ok(form_type_value_with_methods(
+            Arc::new(EntityType::new(registry)),
+            ENTITY_TYPE_INTERFACES,
+            ENTITY_TYPE_METHODS,
+        ))
+    });
+    add(registry, DOCTRINE_ORM_TYPE_GUESSER, |arguments| {
+        let registry = required(
+            arguments,
+            DOCTRINE_ORM_TYPE_GUESSER,
+            0,
+            "registry",
+            "Doctrine\\Persistence\\ManagerRegistry",
+            registry_of,
+        )?;
+        Ok(form_type_guesser_value(
+            DOCTRINE_ORM_TYPE_GUESSER,
+            Arc::new(DoctrineOrmTypeGuesser::new(registry)),
+        ))
+    });
+}
+
+/// The interfaces of `EntityType` (through `DoctrineType`).
+const ENTITY_TYPE_INTERFACES: &[&str] = &[
+    "Symfony\\Component\\Form\\FormTypeInterface",
+    "Symfony\\Contracts\\Service\\ResetInterface",
+];
+
+/// `DoctrineType::reset()` (the `kernel.reset` tag).
+const ENTITY_TYPE_METHODS: &[FormMethod<dyn FormTypeInterface>] = &[("reset", |type_, _| {
+    if let Some(entity_type) = type_.as_any().downcast_ref::<EntityType>() {
+        entity_type.reset();
+    }
+    Ok(Value::Null)
+})];
+
+/// `DoctrineOrmTypeGuesser::class`.
+const DOCTRINE_ORM_TYPE_GUESSER: &str = "Symfony\\Bridge\\Doctrine\\Form\\DoctrineOrmTypeGuesser";
+
 /// Adds the constructors of the bridge's services to `registry`.
 pub fn register_classes(registry: &mut ClassRegistry) {
     add(registry, DoctrineExtension::CLASS, |_| {
@@ -63,6 +121,7 @@ pub fn register_classes(registry: &mut ClassRegistry) {
             Ok(extension)
         }))
     });
+    register_form_classes(registry);
     add(registry, DoctrineInitializer::CLASS, |arguments| {
         let registry = required(
             arguments,

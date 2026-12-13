@@ -227,12 +227,7 @@ fn register_dbal(registry: &mut ClassRegistry) {
             drivers,
             decorated,
         );
-        Ok(ServiceObject::with_methods(
-            registry::CLASS,
-            registry::INTERFACES,
-            Arc::new(RegistryService(registry)),
-            registry::METHODS,
-        ))
+        Ok(registry::value(Arc::new(RegistryService(registry))))
     });
     add(registry, DSN_PARSER, |arguments| {
         let map = string_map(&array(arguments, DSN_PARSER, 0, "schemeMapping")?);

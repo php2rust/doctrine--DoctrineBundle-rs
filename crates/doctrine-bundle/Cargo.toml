@@ -28,6 +28,7 @@ symfony-dependency-injection = { workspace = true }
 symfony-doctrine-bridge = { workspace = true }
 symfony-event-dispatcher = { workspace = true }
 symfony-finder = { workspace = true }
+symfony-form = { workspace = true, features = ["dependency-injection"] }
 symfony-http-kernel = { workspace = true }
 symfony-property-info = { workspace = true, features = ["dependency-injection"] }
 symfony-type-info = { workspace = true }
