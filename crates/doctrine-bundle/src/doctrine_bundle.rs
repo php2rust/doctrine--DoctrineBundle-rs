@@ -25,6 +25,8 @@ use symfony_doctrine_bridge::dependency_injection::compiler_pass::{
     DoctrineValidationPass, RegisterDatePointTypePass, RegisterEventListenersAndSubscribersPass,
     RegisterUidTypePass,
 };
+use symfony_doctrine_bridge::entity_property_writer;
+use symfony_finder::embedded;
 use symfony_http_kernel::bundle::{Bundle, BundleSubclass};
 
 use crate::dependency_injection::DoctrineExtension;
@@ -34,10 +36,19 @@ use crate::dependency_injection::compiler::{
     IdGeneratorPass, MiddlewaresPass, RegisterDbalTypePass, RemoveLoggingMiddlewarePass,
     RemoveProfilerControllerPass, ServiceRepositoryCompilerPass,
 };
+use crate::services;
 
 /// `Symfony\Bridge\Doctrine\DependencyInjection\CompilerPass\RegisterDatePointTypePass::class`.
 const REGISTER_DATE_POINT_TYPE_PASS: &str =
     "Symfony\\Bridge\\Doctrine\\DependencyInjection\\CompilerPass\\RegisterDatePointTypePass";
+
+/// The files of the bundle's `templates` directory.
+const TEMPLATES: [&str; 4] = [
+    "doctrine/doctrine-bundle/templates/Collector/database.svg",
+    "doctrine/doctrine-bundle/templates/Collector/db.html.twig",
+    "doctrine/doctrine-bundle/templates/Collector/explain.html.twig",
+    "doctrine/doctrine-bundle/templates/Collector/icon.svg",
+];
 
 /// `class DoctrineBundle extends Bundle`.
 #[derive(Debug, Default, Clone, Copy)]
@@ -48,8 +59,14 @@ impl DoctrineBundle {
     pub const CLASS: &'static str = "Doctrine\\Bundle\\DoctrineBundle\\DoctrineBundle";
 
     /// `new DoctrineBundle()`; `getPath()` is the package's directory
-    /// under `vendor://`.
+    /// under `vendor://`. The bundle's `templates` directory exists there,
+    /// as in PHP's install: `TwigBundle` adds it to the Twig loader as the
+    /// `Doctrine` namespace. Its profiler templates are not ported: only
+    /// their presence is embedded.
     pub fn new() -> Bundle<Self> {
+        for template in TEMPLATES {
+            embedded::embed(template, b"");
+        }
         Bundle::new(Self::CLASS, Self).with_path("vendor://doctrine/doctrine-bundle")
     }
 }
@@ -110,6 +127,17 @@ impl BundleSubclass for DoctrineBundle {
     #[expect(clippy::too_many_lines, reason = "upstream's method, pass by pass")]
     fn build(_bundle: &Bundle<Self>, container: &mut ContainerBuilder) -> Result<()> {
         // parent::build($container) does nothing.
+
+        // Rust only: the bundle's run-time classes get their Rust
+        // constructors, as PHP's autoloader finds them once the bundle is
+        // installed.
+        let mut classes = (*container.class_registry()).clone();
+        classes.adopt_implementations(&services::run_time_classes());
+        container.set_class_registry(Arc::new(classes));
+        // Rust only: the property accessor writes an entity's public
+        // properties through the entity, which keeps them itself.
+        entity_property_writer::register();
+
         let add = |container: &mut ContainerBuilder, pass: Pass, type_: PassType, priority: i64| {
             container
                 .add_compiler_pass(pass, type_, priority)

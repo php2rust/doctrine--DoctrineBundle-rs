@@ -17,3 +17,14 @@ crates/doctrine-bundle/src/dependency_injection/compiler/service_repository_comp
 crates/doctrine-bundle/src/dependency_injection/configuration.rs	doctrine/doctrine-bundle	src/DependencyInjection/Configuration.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
 crates/doctrine-bundle/src/dependency_injection/doctrine_extension.rs	doctrine/doctrine-bundle	src/DependencyInjection/DoctrineExtension.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
 crates/doctrine-bundle/src/doctrine_bundle.rs	doctrine/doctrine-bundle	src/DoctrineBundle.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
+crates/doctrine-bundle/src/services/dbal.rs	doctrine/doctrine-bundle	src/ConnectionFactory.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
+crates/doctrine-bundle/src/services/dbal.rs	doctrine/doctrine-bundle	src/Middleware/IdleConnectionMiddleware.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
+crates/doctrine-bundle/src/services/dbal.rs	doctrine/doctrine-bundle	src/Middleware/DebugMiddleware.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
+crates/doctrine-bundle/src/services/dbal.rs	doctrine/doctrine-bundle	src/Middleware/BacktraceDebugDataHolder.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
+crates/doctrine-bundle/src/services/orm.rs	doctrine/doctrine-bundle	src/Mapping/MappingDriver.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
+crates/doctrine-bundle/src/services/orm.rs	doctrine/doctrine-bundle	src/Mapping/ContainerEntityListenerResolver.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
+crates/doctrine-bundle/src/services/orm.rs	doctrine/doctrine-bundle	src/Repository/ContainerRepositoryFactory.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
+crates/doctrine-bundle/src/services/orm.rs	doctrine/doctrine-bundle	src/ManagerConfigurator.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
+crates/doctrine-bundle/src/services/property_info.rs	doctrine/doctrine-bundle	src/PropertyInfo/DoctrineExtractor.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
+crates/doctrine-bundle/src/services/registry.rs	doctrine/doctrine-bundle	src/Registry.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
+crates/doctrine-bundle/src/twig/doctrine_extension.rs	doctrine/doctrine-bundle	src/Twig/DoctrineExtension.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f

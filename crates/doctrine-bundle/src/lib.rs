@@ -6,5 +6,7 @@
 pub mod config;
 pub mod dependency_injection;
 pub mod doctrine_bundle;
+pub mod services;
+pub mod twig;
 
 pub use doctrine_bundle::DoctrineBundle;

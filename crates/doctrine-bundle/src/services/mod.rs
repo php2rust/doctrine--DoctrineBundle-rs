@@ -1,0 +1,682 @@
+//! Run-time constructors of the services `DoctrineBundle` defines.
+//!
+//! These are its own services and the DBAL, ORM and bridge services its
+//! configuration defines. Not
+//! upstream's: PHP's container runs `new $class(...$arguments)`; a Rust
+//! container calls these. [`DoctrineBundle`](crate::DoctrineBundle)'s
+//! `build()` adds them to the container's classes.
+//!
+//! Each service is a PHP object that holds the Rust one
+//! ([`ServiceObject`]); an entity manager is the bridge's
+//! `ObjectManagerObject`.
+//!
+//! Upstream: none
+
+#![expect(
+    clippy::disallowed_types,
+    reason = "services are shared by the container and the services that get them (Arc), as PHP shares objects"
+)]
+
+pub mod bridge;
+pub mod dbal;
+pub mod object;
+pub mod orm;
+pub mod property_info;
+pub mod registry;
+
+use std::result::Result as StdResult;
+use std::sync::{Arc, Mutex, PoisonError};
+
+use php_value::{PhpArray, Thrown, Value};
+use php2rust_doctrine_dbal::cache::pool::{ArrayAdapter, CacheItemPool};
+use php2rust_doctrine_dbal::logging::Middleware as LoggingMiddleware;
+use php2rust_doctrine_dbal::schema::SchemaManagerFactory;
+use php2rust_doctrine_dbal::tools::DsnParser;
+use php2rust_doctrine_event_manager::{EventListener, ListenerError};
+use php2rust_doctrine_orm::configuration::Configuration as OrmConfiguration;
+use php2rust_doctrine_orm::mapping::entity_listener_resolver::EntityListenerResolver;
+use php2rust_doctrine_orm::mapping::naming_strategy::{DefaultNamingStrategy, NamingStrategy};
+use php2rust_doctrine_orm::mapping::quote_strategy::{DefaultQuoteStrategy, QuoteStrategy};
+use php2rust_doctrine_orm::mapping::typed_field_mapper::{
+    DefaultTypedFieldMapper, TypedFieldMapper,
+};
+use php2rust_doctrine_orm::repository::RepositoryFactory;
+use php2rust_doctrine_orm::tools::attach_entity_listeners_listener::AttachEntityListenersListener;
+use symfony_dependency_injection::class_metadata::{ClassMetadata, ClassRegistry};
+use symfony_dependency_injection::container_builder::container_of;
+use symfony_dependency_injection::exception::{Error, ErrorKind, Result};
+use symfony_dependency_injection::logger_object::logger_of;
+use symfony_dependency_injection::service_locator::ServiceLocator;
+use symfony_doctrine_bridge::container_aware_event_manager::{
+    ContainerAwareEventManager, InitialListener, ListenerRef,
+};
+use symfony_event_dispatcher::EventSubscriber;
+use symfony_event_dispatcher::dependency_injection::CallableObject;
+use symfony_http_kernel::services::{arc_of, argument};
+
+use self::dbal::{
+    ConfigurationService, ConnectionExpiries, ConnectionFactory, DebugMiddleware,
+    IdleConnectionListener, IdleConnectionMiddleware, MiddlewareService,
+};
+pub use self::object::ServiceObject;
+use self::orm::{
+    AttachEntityListeners, ContainerEntityListenerResolver, ContainerRepositoryFactory,
+    DriverObject, EventManagerService, ListenerObject, ManagerConfigurator, SchemaListener,
+};
+use self::registry::{Registry, RegistryService};
+
+const CONNECTION_FACTORY: &str = "Doctrine\\Bundle\\DoctrineBundle\\ConnectionFactory";
+const DSN_PARSER: &str = "Doctrine\\DBAL\\Tools\\DsnParser";
+const DBAL_CONFIGURATION: &str = "Doctrine\\DBAL\\Configuration";
+const SCHEMA_MANAGER_FACTORY: &str = "Doctrine\\DBAL\\Schema\\DefaultSchemaManagerFactory";
+const LOGGING_MIDDLEWARE: &str = "Doctrine\\DBAL\\Logging\\Middleware";
+const DEBUG_MIDDLEWARE: &str = "Doctrine\\Bundle\\DoctrineBundle\\Middleware\\DebugMiddleware";
+const IDLE_CONNECTION_MIDDLEWARE: &str =
+    "Doctrine\\Bundle\\DoctrineBundle\\Middleware\\IdleConnectionMiddleware";
+const DEBUG_DATA_HOLDER: &str =
+    "Doctrine\\Bundle\\DoctrineBundle\\Middleware\\BacktraceDebugDataHolder";
+const ARRAY_OBJECT: &str = "ArrayObject";
+const ORM_CONFIGURATION: &str = "Doctrine\\ORM\\Configuration";
+const ARRAY_ADAPTER: &str = "Symfony\\Component\\Cache\\Adapter\\ArrayAdapter";
+const NAMING_STRATEGY: &str = "Doctrine\\ORM\\Mapping\\DefaultNamingStrategy";
+const QUOTE_STRATEGY: &str = "Doctrine\\ORM\\Mapping\\DefaultQuoteStrategy";
+const TYPED_FIELD_MAPPER: &str = "Doctrine\\ORM\\Mapping\\DefaultTypedFieldMapper";
+const ENTITY_LISTENER_RESOLVER: &str =
+    "Doctrine\\Bundle\\DoctrineBundle\\Mapping\\ContainerEntityListenerResolver";
+const REPOSITORY_FACTORY: &str =
+    "Doctrine\\Bundle\\DoctrineBundle\\Repository\\ContainerRepositoryFactory";
+const MANAGER_CONFIGURATOR: &str = "Doctrine\\Bundle\\DoctrineBundle\\ManagerConfigurator";
+const ATTACH_ENTITY_LISTENERS: &str = "Doctrine\\ORM\\Tools\\AttachEntityListenersListener";
+const SCHEMA_LISTENERS: [&str; 3] = [
+    "Symfony\\Bridge\\Doctrine\\SchemaListener\\DoctrineDbalCacheAdapterSchemaListener",
+    "Symfony\\Bridge\\Doctrine\\SchemaListener\\RememberMeTokenProviderDoctrineSchemaListener",
+    "Symfony\\Bridge\\Doctrine\\SchemaListener\\LockStoreSchemaListener",
+];
+const ENTITY_MANAGER: &str = "Doctrine\\ORM\\EntityManager";
+const RESET_INTERFACE: &str = "Symfony\\Contracts\\Service\\ResetInterface";
+const EVENT_SUBSCRIBER_INTERFACE: &str =
+    "Symfony\\Component\\EventDispatcher\\EventSubscriberInterface";
+
+/// A thrown PHP error as the container's error.
+fn error(e: &Thrown) -> Error {
+    Error::new(
+        ErrorKind::Other(e.class.clone()),
+        e.message.to_string_lossy().into_owned(),
+    )
+}
+
+/// `TypeError` for a constructor argument of the wrong type.
+fn type_error(class: &str, position: i64, name: &str, type_name: &str, given: &Value) -> Error {
+    Error::new(
+        ErrorKind::Other("TypeError".to_owned()),
+        format!(
+            "{class}::__construct(): Argument #{} (${name}) must be of type {type_name}, {} given",
+            position + 1,
+            given.debug_type()
+        ),
+    )
+}
+
+/// An argument that must be an object of the kind `of` reads.
+fn required<T: ?Sized>(
+    arguments: &PhpArray,
+    class: &str,
+    position: i64,
+    name: &str,
+    type_name: &str,
+    of: impl Fn(&Value) -> Option<Arc<T>>,
+) -> Result<Arc<T>> {
+    let value = argument(arguments, position, name);
+    of(&value).ok_or_else(|| type_error(class, position, name, type_name, &value))
+}
+
+/// An array argument (`[]` when it is not given).
+fn array(arguments: &PhpArray, class: &str, position: i64, name: &str) -> Result<PhpArray> {
+    match argument(arguments, position, name) {
+        Value::Array(array) => Ok(array),
+        Value::Null => Ok(PhpArray::new()),
+        other => Err(type_error(class, position, name, "array", &other)),
+    }
+}
+
+/// The guard of a poisoned lock: the data as the panic left it.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a panic in another thread leaves the data usable, as PHP has no poisoning"
+)]
+fn ignore_poison<T>(error: PoisonError<T>) -> T {
+    error.into_inner()
+}
+
+/// The string of a value (`(string)`), lossy.
+fn string(value: &Value) -> String {
+    value
+        .to_php_string()
+        .map_or_default(|s| s.to_string_lossy().into_owned())
+}
+
+/// The string pairs of an array (key => value).
+fn string_map(array: &PhpArray) -> Vec<(String, String)> {
+    array
+        .iter()
+        .map(|(key, value)| (string(&key.to_value()), string(value)))
+        .collect()
+}
+
+/// A `LogicException` for a part of a service that is not ported.
+fn not_ported(class: &str, what: &str) -> Error {
+    Error::new(
+        ErrorKind::Other("LogicException".to_owned()),
+        format!("{class}: {what} is not ported."),
+    )
+}
+
+/// The class's metadata with the constructor `constructor`.
+fn add(
+    registry: &mut ClassRegistry,
+    class: &str,
+    constructor: impl Fn(&PhpArray) -> Result<Value> + Send + Sync + 'static,
+) {
+    let metadata = registry
+        .class(class)
+        .map_or_else(|| ClassMetadata::class(class), |c| (*c).clone())
+        .with_constructor(constructor);
+    registry.add_class(metadata);
+}
+
+/// Adds the constructors of the services to `registry`.
+pub fn register_classes(registry: &mut ClassRegistry) {
+    register_dbal(registry);
+    register_orm(registry);
+    register_listeners(registry);
+    bridge::register_classes(registry);
+}
+
+fn register_dbal(registry: &mut ClassRegistry) {
+    add(registry, registry::CLASS, |arguments| {
+        let container = required(
+            arguments,
+            registry::CLASS,
+            0,
+            "container",
+            "Symfony\\Component\\DependencyInjection\\Container",
+            container_of,
+        )?;
+        let connections = string_map(&array(arguments, registry::CLASS, 1, "connections")?);
+        let managers = string_map(&array(arguments, registry::CLASS, 2, "entityManagers")?);
+        let default_connection = string(&argument(arguments, 3, "defaultConnection"));
+        let default_manager = string(&argument(arguments, 4, "defaultEntityManager"));
+        let drivers = argument(arguments, 5, "metadataDrivers");
+        let drivers = if drivers.is_null() {
+            None
+        } else {
+            Some(arc_of::<ServiceLocator>(&drivers).ok_or_else(|| {
+                type_error(
+                    registry::CLASS,
+                    5,
+                    "metadataDrivers",
+                    "?Psr\\Container\\ContainerInterface",
+                    &drivers,
+                )
+            })?)
+        };
+        let decorated = string_map(&array(arguments, registry::CLASS, 6, "decoratedManagers")?);
+        let registry = Registry::new(
+            container,
+            connections,
+            managers,
+            &default_connection,
+            &default_manager,
+            drivers,
+            decorated,
+        );
+        Ok(registry::value(Arc::new(RegistryService(registry))))
+    });
+    add(registry, DSN_PARSER, |arguments| {
+        let map = string_map(&array(arguments, DSN_PARSER, 0, "schemeMapping")?);
+        Ok(ServiceObject::value(
+            DSN_PARSER,
+            &[],
+            Arc::new(DsnParser::new(map)),
+        ))
+    });
+    add(registry, CONNECTION_FACTORY, |arguments| {
+        // `$types`: the bridge's date point types, which are not ported,
+        // are not registered.
+        let parser = argument(arguments, 1, "dsnParser");
+        let parser = if parser.is_null() {
+            None
+        } else {
+            let parser = ServiceObject::<DsnParser>::of(&parser).ok_or_else(|| {
+                type_error(
+                    CONNECTION_FACTORY,
+                    1,
+                    "dsnParser",
+                    "?Doctrine\\DBAL\\Tools\\DsnParser",
+                    &parser,
+                )
+            })?;
+            Some((*parser).clone())
+        };
+        Ok(ServiceObject::with_methods(
+            CONNECTION_FACTORY,
+            &[],
+            Arc::new(ConnectionFactory::new(parser)),
+            CONNECTION_FACTORY_METHODS,
+        ))
+    });
+    add(registry, DBAL_CONFIGURATION, |_| {
+        Ok(ServiceObject::with_methods(
+            DBAL_CONFIGURATION,
+            &[],
+            Arc::new(Mutex::new(php2rust_doctrine_dbal::Configuration::default())),
+            dbal::CONFIGURATION_METHODS,
+        ))
+    });
+    add(registry, SCHEMA_MANAGER_FACTORY, |_| {
+        let factory: Arc<dyn SchemaManagerFactory> = dbal::default_schema_manager_factory();
+        Ok(ServiceObject::value(
+            SCHEMA_MANAGER_FACTORY,
+            &["Doctrine\\DBAL\\Schema\\SchemaManagerFactory"],
+            factory,
+        ))
+    });
+    register_middlewares(registry);
+}
+
+fn register_middlewares(registry: &mut ClassRegistry) {
+    add(registry, LOGGING_MIDDLEWARE, |arguments| {
+        let logger = required(
+            arguments,
+            LOGGING_MIDDLEWARE,
+            0,
+            "logger",
+            "Psr\\Log\\LoggerInterface",
+            logger_of,
+        )?;
+        let middleware = LoggingMiddleware::new(Arc::new(dbal::DbalLogger(logger)));
+        Ok(middleware_value(
+            LOGGING_MIDDLEWARE,
+            MiddlewareService::Other(Arc::new(middleware)),
+        ))
+    });
+    add(registry, DEBUG_MIDDLEWARE, |_| {
+        Ok(middleware_value(
+            DEBUG_MIDDLEWARE,
+            MiddlewareService::Debug(DebugMiddleware::default()),
+        ))
+    });
+    add(registry, IDLE_CONNECTION_MIDDLEWARE, |arguments| {
+        let expiries = required(
+            arguments,
+            IDLE_CONNECTION_MIDDLEWARE,
+            0,
+            "connectionExpiries",
+            "ArrayObject",
+            ServiceObject::<ConnectionExpiries>::of,
+        )?;
+        let ttls = array(arguments, IDLE_CONNECTION_MIDDLEWARE, 1, "ttlByConnection")?
+            .iter()
+            .map(|(key, ttl)| {
+                (
+                    string(&key.to_value()),
+                    match ttl {
+                        Value::Int(ttl) => *ttl,
+                        _ => 0,
+                    },
+                )
+            })
+            .collect();
+        Ok(middleware_value(
+            IDLE_CONNECTION_MIDDLEWARE,
+            MiddlewareService::Idle(IdleConnectionMiddleware::new(expiries, ttls)),
+        ))
+    });
+    add(registry, DEBUG_DATA_HOLDER, |_| {
+        Ok(ServiceObject::with_methods(
+            DEBUG_DATA_HOLDER,
+            &[RESET_INTERFACE],
+            Arc::new(()),
+            &[("reset", |(), _| Ok(Value::Null))],
+        ))
+    });
+    add(registry, ARRAY_OBJECT, |arguments| {
+        if !array(arguments, ARRAY_OBJECT, 0, "array")?.is_empty() {
+            return Err(not_ported(ARRAY_OBJECT, "an array object with values"));
+        }
+        let expiries: ConnectionExpiries = Mutex::new(Vec::new());
+        Ok(ServiceObject::value(ARRAY_OBJECT, &[], Arc::new(expiries)))
+    });
+}
+
+fn middleware_value(class: &str, middleware: MiddlewareService) -> Value {
+    ServiceObject::with_methods(
+        class,
+        dbal::MIDDLEWARE_INTERFACES,
+        Arc::new(middleware),
+        dbal::MIDDLEWARE_METHODS,
+    )
+}
+
+/// `ConnectionFactory::createConnection()`.
+const CONNECTION_FACTORY_METHODS: &[object::Method<ConnectionFactory>] = &[(
+    "createConnection",
+    |factory, args| {
+        let Some(Value::Array(params)) = args.first() else {
+            return Err(Thrown::new(
+                "TypeError",
+                "Doctrine\\Bundle\\DoctrineBundle\\ConnectionFactory::createConnection(): Argument #1 ($params) must be of type array",
+                0,
+            ));
+        };
+        let config = match args.get(1) {
+            None | Some(Value::Null) => None,
+            Some(config) => {
+                let config = ServiceObject::<ConfigurationService>::of(config).ok_or_else(|| {
+                    Thrown::new(
+                        "TypeError",
+                        "Doctrine\\Bundle\\DoctrineBundle\\ConnectionFactory::createConnection(): Argument #2 ($config) must be of type ?Doctrine\\DBAL\\Configuration",
+                        0,
+                    )
+                })?;
+                let config = config.lock().unwrap_or_else(ignore_poison).clone();
+                Some(config)
+            }
+        };
+        let mapping_types = match args.get(2) {
+            Some(Value::Array(types)) => types.clone(),
+            _ => PhpArray::new(),
+        };
+        let connection = factory.create_connection(params.clone(), config, &mapping_types)?;
+        Ok(ServiceObject::value(
+            dbal::CONNECTION,
+            &[
+                "Doctrine\\DBAL\\Connection",
+                "Doctrine\\DBAL\\Driver\\Connection",
+            ],
+            Arc::new(connection),
+        ))
+    },
+)];
+
+#[expect(clippy::too_many_lines, reason = "one constructor per service class")]
+fn register_orm(registry: &mut ClassRegistry) {
+    add(registry, ORM_CONFIGURATION, |_| {
+        Ok(ServiceObject::with_methods(
+            ORM_CONFIGURATION,
+            &[],
+            Arc::new(OrmConfiguration::new()),
+            orm::CONFIGURATION_METHODS,
+        ))
+    });
+    add(registry, ARRAY_ADAPTER, |arguments| {
+        let lifetime = match argument(arguments, 0, "defaultLifetime") {
+            Value::Int(lifetime) => lifetime,
+            _ => 0,
+        };
+        let pool: Arc<dyn CacheItemPool> = Arc::new(ArrayAdapter::with_default_lifetime(lifetime));
+        Ok(ServiceObject::value(
+            ARRAY_ADAPTER,
+            &[
+                "Psr\\Cache\\CacheItemPoolInterface",
+                "Symfony\\Contracts\\Cache\\CacheInterface",
+            ],
+            pool,
+        ))
+    });
+    add(registry, NAMING_STRATEGY, |_| {
+        let strategy: Arc<dyn NamingStrategy> = Arc::new(DefaultNamingStrategy::new());
+        Ok(ServiceObject::value(
+            NAMING_STRATEGY,
+            &["Doctrine\\ORM\\Mapping\\NamingStrategy"],
+            strategy,
+        ))
+    });
+    add(registry, QUOTE_STRATEGY, |_| {
+        let strategy: Arc<dyn QuoteStrategy> = Arc::new(DefaultQuoteStrategy::new());
+        Ok(ServiceObject::value(
+            QUOTE_STRATEGY,
+            &["Doctrine\\ORM\\Mapping\\QuoteStrategy"],
+            strategy,
+        ))
+    });
+    add(registry, TYPED_FIELD_MAPPER, |arguments| {
+        let mappings = string_map(&array(
+            arguments,
+            TYPED_FIELD_MAPPER,
+            0,
+            "typedFieldMappings",
+        )?);
+        let mapper: Arc<dyn TypedFieldMapper> = Arc::new(DefaultTypedFieldMapper::new(mappings));
+        Ok(ServiceObject::value(
+            TYPED_FIELD_MAPPER,
+            &["Doctrine\\ORM\\Mapping\\TypedFieldMapper"],
+            mapper,
+        ))
+    });
+    add(registry, ENTITY_LISTENER_RESOLVER, |_| {
+        let resolver: Arc<dyn EntityListenerResolver> =
+            Arc::new(ContainerEntityListenerResolver::default());
+        Ok(ServiceObject::value(
+            ENTITY_LISTENER_RESOLVER,
+            &["Doctrine\\ORM\\Mapping\\EntityListenerResolver"],
+            resolver,
+        ))
+    });
+    add(registry, REPOSITORY_FACTORY, |arguments| {
+        let locator = required(
+            arguments,
+            REPOSITORY_FACTORY,
+            0,
+            "container",
+            "Psr\\Container\\ContainerInterface",
+            arc_of::<ServiceLocator>,
+        )?;
+        let factory: Arc<dyn RepositoryFactory> =
+            Arc::new(ContainerRepositoryFactory::new(locator));
+        Ok(ServiceObject::value(
+            REPOSITORY_FACTORY,
+            &["Doctrine\\ORM\\Repository\\RepositoryFactory"],
+            factory,
+        ))
+    });
+    add(registry, MANAGER_CONFIGURATOR, |arguments| {
+        if !array(arguments, MANAGER_CONFIGURATOR, 0, "enabledFilters")?.is_empty() {
+            return Err(not_ported(MANAGER_CONFIGURATOR, "an enabled filter"));
+        }
+        Ok(ServiceObject::with_methods(
+            MANAGER_CONFIGURATOR,
+            &[],
+            Arc::new(ManagerConfigurator),
+            orm::MANAGER_CONFIGURATOR_METHODS,
+        ))
+    });
+    register_drivers(registry);
+    add(registry, ENTITY_MANAGER, |arguments| {
+        let connection = required(
+            arguments,
+            ENTITY_MANAGER,
+            0,
+            "conn",
+            "Doctrine\\DBAL\\Connection",
+            ServiceObject::<dbal::ConnectionService>::of,
+        )?;
+        let config = required(
+            arguments,
+            ENTITY_MANAGER,
+            1,
+            "config",
+            "Doctrine\\ORM\\Configuration",
+            ServiceObject::<OrmConfiguration>::of,
+        )?;
+        let event_manager = argument(arguments, 2, "eventManager");
+        let event_manager = if event_manager.is_null() {
+            None
+        } else {
+            Some(
+                ServiceObject::<EventManagerService>::of(&event_manager).ok_or_else(|| {
+                    type_error(
+                        ENTITY_MANAGER,
+                        2,
+                        "eventManager",
+                        "?Doctrine\\Common\\EventManager",
+                        &event_manager,
+                    )
+                })?,
+            )
+        };
+        orm::entity_manager(connection, &config, event_manager.as_deref()).map_err(|e| error(&e))
+    });
+}
+
+fn register_drivers(registry: &mut ClassRegistry) {
+    add(registry, orm::ATTRIBUTE_DRIVER, |arguments| {
+        let paths = array(arguments, orm::ATTRIBUTE_DRIVER, 0, "paths")?;
+        orm::attribute_driver(&paths).map_err(|e| error(&e))
+    });
+    add(registry, orm::SIMPLIFIED_XML_DRIVER, |arguments| {
+        let prefixes = array(arguments, orm::SIMPLIFIED_XML_DRIVER, 0, "prefixes")?;
+        let extension = match argument(arguments, 1, "fileExtension") {
+            Value::Null => ".orm.xml".to_owned(),
+            extension => string(&extension),
+        };
+        let validate = match argument(arguments, 2, "isXsdValidationEnabled") {
+            Value::Null => true,
+            validate => validate.is_truthy(),
+        };
+        orm::simplified_xml_driver(&prefixes, &extension, validate).map_err(|e| error(&e))
+    });
+    add(registry, orm::MAPPING_DRIVER_CHAIN, |_| {
+        Ok(orm::mapping_driver_chain())
+    });
+    add(registry, orm::BUNDLE_MAPPING_DRIVER, |arguments| {
+        let driver = required(
+            arguments,
+            orm::BUNDLE_MAPPING_DRIVER,
+            0,
+            "driver",
+            "Doctrine\\Persistence\\Mapping\\Driver\\MappingDriver",
+            DriverObject::of,
+        )?;
+        let locator = required(
+            arguments,
+            orm::BUNDLE_MAPPING_DRIVER,
+            1,
+            "idGeneratorLocator",
+            "Psr\\Container\\ContainerInterface",
+            arc_of::<ServiceLocator>,
+        )?;
+        Ok(orm::bundle_mapping_driver(driver, locator))
+    });
+}
+
+fn register_listeners(registry: &mut ClassRegistry) {
+    add(registry, ContainerAwareEventManager::CLASS, |arguments| {
+        let class = ContainerAwareEventManager::CLASS;
+        let locator = required(
+            arguments,
+            class,
+            0,
+            "container",
+            "Psr\\Container\\ContainerInterface",
+            arc_of::<ServiceLocator>,
+        )?;
+        let mut events: Vec<String> = Vec::new();
+        let mut listeners = Vec::new();
+        for entry in array(arguments, class, 1, "listeners")?.values() {
+            let Value::Array(entry) = entry else {
+                listeners.push(InitialListener::Other(entry.debug_type()));
+                continue;
+            };
+            let mut values = entry.values();
+            match (values.next(), values.next()) {
+                (Some(Value::Array(names)), Some(Value::String(id))) => {
+                    let names: Vec<String> = names.values().map(string).collect();
+                    for name in &names {
+                        if !events.contains(name) {
+                            events.push(name.clone());
+                        }
+                    }
+                    listeners.push(InitialListener::Listener(
+                        names,
+                        ListenerRef::Service(id.to_string_lossy().into_owned()),
+                    ));
+                }
+                _ => listeners.push(InitialListener::Other("array".to_owned())),
+            }
+        }
+        let locate = move |id: &str| -> StdResult<Arc<dyn EventListener>, ListenerError> {
+            let value = locator
+                .get(id)
+                .map_err(|e| Box::new(Thrown::new(e.class(), e.message(), 0)) as ListenerError)?;
+            ListenerObject::of(&value).ok_or_else(|| {
+                Box::new(Thrown::new(
+                    "TypeError",
+                    format!(
+                        "The listener \"{id}\" is a {}, not an event listener",
+                        value.debug_type()
+                    ),
+                    0,
+                )) as ListenerError
+            })
+        };
+        let manager = ContainerAwareEventManager::new(Arc::new(locate), listeners);
+        Ok(ServiceObject::value(
+            class,
+            &["Doctrine\\Common\\EventManager"],
+            Arc::new(EventManagerService {
+                manager: Arc::new(manager),
+                events,
+            }),
+        ))
+    });
+    add(registry, ATTACH_ENTITY_LISTENERS, |_| {
+        let listener: Arc<dyn EventListener> = Arc::new(AttachEntityListeners(Arc::new(
+            AttachEntityListenersListener::new(),
+        )));
+        Ok(ListenerObject::value(
+            ATTACH_ENTITY_LISTENERS,
+            &[],
+            listener,
+        ))
+    });
+    for class in SCHEMA_LISTENERS {
+        add(registry, class, move |_| {
+            let listener: Arc<dyn EventListener> = Arc::new(SchemaListener(class));
+            Ok(ListenerObject::value(class, &[], listener))
+        });
+    }
+    add(registry, dbal::IDLE_CONNECTION_LISTENER, |arguments| {
+        let class = dbal::IDLE_CONNECTION_LISTENER;
+        let expiries = required(
+            arguments,
+            class,
+            0,
+            "connectionExpiries",
+            "ArrayObject",
+            ServiceObject::<ConnectionExpiries>::of,
+        )?;
+        let container = required(
+            arguments,
+            class,
+            1,
+            "container",
+            "Symfony\\Component\\DependencyInjection\\ContainerInterface",
+            container_of,
+        )?;
+        let listener: Arc<dyn EventSubscriber> =
+            Arc::new(IdleConnectionListener::new(expiries, container));
+        Ok(CallableObject::subscriber(listener)
+            .with_interfaces(&[EVENT_SUBSCRIBER_INTERFACE])
+            .into_value())
+    });
+}
+
+/// The run-time classes: a registry with the constructors of
+/// [`register_classes`].
+#[must_use]
+pub fn run_time_classes() -> ClassRegistry {
+    let mut registry = ClassRegistry::new();
+    register_classes(&mut registry);
+    registry
+}
