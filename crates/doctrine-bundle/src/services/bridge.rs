@@ -1,0 +1,233 @@
+//! The constructors of the bridge's services that DoctrineBundle's
+//! configuration defines: the validator's object initializer and
+//! auto-mapping loader.
+//!
+//! Upstream: none
+
+#![expect(
+    clippy::disallowed_types,
+    reason = "services are shared by the container and the services that get them (Arc), as PHP shares objects"
+)]
+
+use std::rc::Rc;
+use std::sync::{Arc, OnceLock};
+
+use php_value::{Thrown, Value};
+use symfony_dependency_injection::class_metadata::ClassRegistry;
+use symfony_dependency_injection::service_object::initialize_lazy_object;
+use symfony_doctrine_bridge::argument_resolver::entity_value_resolver::{
+    ENTITY_VALUE_RESOLVER, EntityValueResolver,
+};
+use symfony_doctrine_bridge::attribute::map_entity::{MAP_ENTITY, MapEntity};
+use symfony_doctrine_bridge::form::values::ObjectManagerObject;
+use symfony_doctrine_bridge::validator::{DoctrineInitializer, DoctrineLoader};
+use symfony_http_kernel::services::ValueResolverObject;
+use symfony_property_info::dependency_injection::extractor_service::ExtractorService;
+use symfony_twig_bridge::service::ExtensionObject;
+use symfony_validator::Error;
+use symfony_validator::dependency_injection::validator_services::LoaderObject;
+use symfony_validator::mapping::class_metadata::ClassMetadata;
+use symfony_validator::mapping::loader::LoaderInterface;
+use symfony_validator::object_initializer_interface::ObjectInitializerInterface;
+use twig::extension::Extension;
+
+use super::object::{Method, ServiceObject};
+use super::orm::{DriverObject, EventManagerService};
+use super::registry::registry_of;
+use super::{add, argument, property_info, required, string};
+use crate::twig::DoctrineExtension;
+
+/// `DoctrineInitializer::initialize($object)`.
+const INITIALIZER_METHODS: &[Method<DoctrineInitializer>] = &[(
+    "initialize",
+    |initializer, args| {
+        let Some(Value::Object(object)) = args.first() else {
+            return Err(Thrown::new(
+                "TypeError",
+                "Symfony\\Bridge\\Doctrine\\Validator\\DoctrineInitializer::initialize(): Argument #1 ($object) must be of type object",
+                0,
+            ));
+        };
+        initializer
+            .initialize(object)
+            .map(|()| Value::Null)
+            .map_err(|e| e.to_thrown())
+    },
+)];
+
+/// Adds the constructors of the bridge's services to `registry`.
+pub fn register_classes(registry: &mut ClassRegistry) {
+    add(registry, DoctrineExtension::CLASS, |_| {
+        Ok(ExtensionObject::value(DoctrineExtension::CLASS, || {
+            let extension: Rc<dyn Extension> = Rc::new(DoctrineExtension);
+            Ok(extension)
+        }))
+    });
+    add(registry, DoctrineInitializer::CLASS, |arguments| {
+        let registry = required(
+            arguments,
+            DoctrineInitializer::CLASS,
+            0,
+            "registry",
+            "Doctrine\\Persistence\\ManagerRegistry",
+            registry_of,
+        )?;
+        Ok(ServiceObject::with_methods(
+            DoctrineInitializer::CLASS,
+            &["Symfony\\Component\\Validator\\ObjectInitializerInterface"],
+            Arc::new(DoctrineInitializer::new(registry)),
+            INITIALIZER_METHODS,
+        ))
+    });
+    add(registry, property_info::CLASS, |arguments| {
+        // The entity manager service is lazy: the extractor reads unmapped
+        // classes without initializing it.
+        let manager = argument(arguments, 0, "entityManager");
+        if manager.as_object().is_none() {
+            return Err(super::type_error(
+                property_info::CLASS,
+                0,
+                "entityManager",
+                "Doctrine\\ORM\\EntityManagerInterface",
+                &manager,
+            ));
+        }
+        let event_manager = required(
+            arguments,
+            property_info::CLASS,
+            1,
+            "eventManager",
+            "Doctrine\\Common\\EventManager",
+            ServiceObject::<EventManagerService>::of,
+        )?;
+        let driver = argument(arguments, 2, "metadataDriver");
+        let driver = if driver.is_null() {
+            None
+        } else {
+            Some(DriverObject::of(&driver).ok_or_else(|| {
+                super::type_error(
+                    property_info::CLASS,
+                    2,
+                    "metadataDriver",
+                    "?Doctrine\\Persistence\\Mapping\\Driver\\MappingDriver",
+                    &driver,
+                )
+            })?)
+        };
+        let extractor = Arc::new(property_info::DoctrineExtractor::new(
+            manager,
+            Arc::clone(&event_manager.manager),
+            driver,
+        ));
+        Ok(ExtractorService {
+            class: property_info::CLASS.to_owned(),
+            list: Some(Arc::clone(&extractor) as _),
+            types: Some(Arc::clone(&extractor) as _),
+            access: Some(extractor as _),
+            initializable: None,
+        }
+        .into_value())
+    });
+    add(registry, MAP_ENTITY, |arguments| {
+        MapEntity::from_arguments(arguments)
+            .map(MapEntity::object)
+            .map_err(|e| super::error(&e))
+    });
+    add(registry, ENTITY_VALUE_RESOLVER, |arguments| {
+        let registry = required(
+            arguments,
+            ENTITY_VALUE_RESOLVER,
+            0,
+            "registry",
+            "Doctrine\\Persistence\\ManagerRegistry",
+            registry_of,
+        )?;
+        let expression_language = argument(arguments, 1, "expressionLanguage");
+        if !expression_language.is_null() {
+            return Err(super::not_ported(
+                ENTITY_VALUE_RESOLVER,
+                "an ExpressionLanguage service",
+            ));
+        }
+        let defaults = argument(arguments, 2, "defaults");
+        let defaults = if defaults.is_null() {
+            MapEntity::default()
+        } else {
+            MapEntity::of(&defaults).cloned().ok_or_else(|| {
+                super::type_error(ENTITY_VALUE_RESOLVER, 2, "defaults", MAP_ENTITY, &defaults)
+            })?
+        };
+        let type_aliases = super::string_map(&super::array(
+            arguments,
+            ENTITY_VALUE_RESOLVER,
+            3,
+            "typeAliases",
+        )?);
+        Ok(ValueResolverObject::value(EntityValueResolver::new(
+            registry,
+            None,
+            defaults,
+            type_aliases,
+        )))
+    });
+    add(registry, DoctrineLoader::CLASS, |arguments| {
+        // The entity manager service is lazy: its proxy gives the real
+        // manager when the loader first needs it (not while the container
+        // builds the loader).
+        let manager = argument(arguments, 0, "entityManager");
+        if manager.as_object().is_none() {
+            return Err(super::type_error(
+                DoctrineLoader::CLASS,
+                0,
+                "entityManager",
+                "Doctrine\\ORM\\EntityManagerInterface",
+                &manager,
+            ));
+        }
+        let regexp = argument(arguments, 1, "classValidatorRegexp");
+        let regexp = (!regexp.is_null()).then(|| string(&regexp));
+        Ok(LoaderObject::value(
+            DoctrineLoader::CLASS,
+            Arc::new(LazyDoctrineLoader {
+                manager,
+                regexp,
+                loader: OnceLock::new(),
+            }),
+        ))
+    });
+}
+
+/// A `DoctrineLoader` over a lazy entity manager service: the loader is
+/// made with the real manager on first use.
+struct LazyDoctrineLoader {
+    manager: Value,
+    regexp: Option<String>,
+    loader: OnceLock<DoctrineLoader>,
+}
+
+impl LoaderInterface for LazyDoctrineLoader {
+    fn load_class_metadata(&self, metadata: &mut ClassMetadata) -> Result<bool, Error> {
+        if self.loader.get().is_none() {
+            let manager = initialize_lazy_object(&self.manager)
+                .map_err(|e| Error::php(Thrown::new(e.class(), e.message(), e.code())))?;
+            let entity_manager = ObjectManagerObject::entity_manager_of(&manager).ok_or_else(|| {
+                Error::php(Thrown::new(
+                    "TypeError",
+                    format!(
+                        "{}::__construct(): Argument #1 ($entityManager) must be of type Doctrine\\ORM\\EntityManagerInterface, {} given",
+                        DoctrineLoader::CLASS,
+                        manager.debug_type()
+                    ),
+                    0,
+                ))
+            })?;
+            let _ = self
+                .loader
+                .set(DoctrineLoader::new(entity_manager, self.regexp.clone()));
+        }
+        match self.loader.get() {
+            Some(loader) => loader.load_class_metadata(metadata),
+            None => Ok(false),
+        }
+    }
+}

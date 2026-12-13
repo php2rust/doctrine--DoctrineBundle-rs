@@ -16,14 +16,24 @@ name = "integration"
 path = "tests/main.rs"
 
 [dependencies]
+dbal-psr-log = { workspace = true }
 php-value = { workspace = true }
 php2rust-doctrine-dbal = { workspace = true }
+php2rust-doctrine-event-manager = { workspace = true }
 php2rust-doctrine-orm = { workspace = true }
+php2rust-doctrine-persistence = { workspace = true }
+psr-log = { workspace = true }
 symfony-config = { workspace = true }
 symfony-dependency-injection = { workspace = true }
 symfony-doctrine-bridge = { workspace = true }
+symfony-event-dispatcher = { workspace = true }
 symfony-finder = { workspace = true }
 symfony-http-kernel = { workspace = true }
+symfony-property-info = { workspace = true, features = ["dependency-injection"] }
+symfony-type-info = { workspace = true }
+symfony-twig-bridge = { workspace = true }
+symfony-validator = { workspace = true, features = ["dependency-injection", "property-info"] }
+twig = { workspace = true }
 
 [dev-dependencies]
 php-value = { workspace = true, features = ["vectors"] }

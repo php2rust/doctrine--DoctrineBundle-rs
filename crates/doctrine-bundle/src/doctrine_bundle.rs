@@ -124,6 +124,14 @@ impl BundleSubclass for DoctrineBundle {
     #[expect(clippy::too_many_lines, reason = "upstream's method, pass by pass")]
     fn build(_bundle: &Bundle<Self>, container: &mut ContainerBuilder) -> Result<()> {
         // parent::build($container) does nothing.
+
+        // Rust only: the bundle's run-time classes get their Rust
+        // constructors, as PHP's autoloader finds them once the bundle is
+        // installed.
+        let mut classes = (*container.class_registry()).clone();
+        classes.adopt_implementations(&crate::services::run_time_classes());
+        container.set_class_registry(Arc::new(classes));
+
         let add = |container: &mut ContainerBuilder, pass: Pass, type_: PassType, priority: i64| {
             container
                 .add_compiler_pass(pass, type_, priority)
