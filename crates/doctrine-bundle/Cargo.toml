@@ -17,9 +17,13 @@ path = "tests/main.rs"
 
 [dependencies]
 php-value = { workspace = true }
+php2rust-doctrine-dbal = { workspace = true }
 php2rust-doctrine-orm = { workspace = true }
 symfony-config = { workspace = true }
 symfony-dependency-injection = { workspace = true }
+symfony-doctrine-bridge = { workspace = true }
+symfony-finder = { workspace = true }
+symfony-http-kernel = { workspace = true }
 
 [dev-dependencies]
 php-value = { workspace = true, features = ["vectors"] }
@@ -28,6 +32,8 @@ serde_json = { workspace = true }
 # YamlReferenceDumper, for the recorded reference dumps.
 symfony-config = { workspace = true, features = ["yaml"] }
 symfony-deprecation-contracts = { workspace = true }
+# recorded_classes, for the classes PHP declared.
+symfony-dependency-injection = { workspace = true, features = ["vectors"] }
 
 [lints]
 workspace = true

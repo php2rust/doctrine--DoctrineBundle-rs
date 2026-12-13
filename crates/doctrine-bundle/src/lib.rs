@@ -3,4 +3,8 @@
 //!
 //! Upstream: none
 
+pub mod config;
 pub mod dependency_injection;
+pub mod doctrine_bundle;
+
+pub use doctrine_bundle::DoctrineBundle;

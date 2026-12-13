@@ -5,12 +5,12 @@
 //! so, as upstream does on it, the `connections` and `entity_managers`
 //! nodes do not call it.
 //!
-//! DoctrineBundle source copyright (c) Doctrine Project; distributed under MIT.
+//! `DoctrineBundle` source copyright (c) Fabien Potencier, Doctrine Project; distributed under MIT.
 //!
 //! Upstream: doctrine/doctrine-bundle src/DependencyInjection/Configuration.php
 
-use php2rust_doctrine_orm::mapping::class_metadata;
 use php_value::{Key, PhpArray, Value, php_array};
+use php2rust_doctrine_orm::mapping::class_metadata;
 use symfony_config::definition::builder::{ArrayNodeDefinition, TreeBuilder};
 use symfony_config::{Class, ConfigurationInterface, Error};
 
@@ -107,7 +107,6 @@ fn isset(v: &Value, key: &str) -> bool {
     get(v, key).is_some_and(|x| !x.is_null())
 }
 
-
 /// `(bool) array_diff_key($v, $excludedKeys)`.
 fn has_other_keys(v: &PhpArray, excluded: &[&str]) -> bool {
     v.keys()
@@ -116,14 +115,9 @@ fn has_other_keys(v: &PhpArray, excluded: &[&str]) -> bool {
 
 /// The closure that moves every key but the excluded ones into
 /// `$v[$plural] = [($v[$default] ?? 'default') => [...]]`.
-fn move_into_default(
-    v: Value,
-    excluded: &[&str],
-    plural: &str,
-    default: &str,
-) -> Result<Value, Error> {
+fn move_into_default(v: Value, excluded: &[&str], plural: &str, default: &str) -> Value {
     let Value::Array(mut v) = v else {
-        return Ok(v);
+        return v;
     };
     let mut moved = PhpArray::new();
     let keys: Vec<Key> = v.keys().cloned().collect();
@@ -146,24 +140,23 @@ fn move_into_default(
         Value::Array(moved),
     );
     v.insert(plural, Value::Array(named));
-    Ok(Value::Array(v))
+    Value::Array(v)
 }
 
 /// `$v[$to] = $v[$from]; unset($v[$from]);`.
-fn rename_key(v: Value, from: &str, to: &str) -> Result<Value, Error> {
+fn rename_key(v: Value, from: &str, to: &str) -> Value {
     let Value::Array(mut v) = v else {
-        return Ok(v);
+        return v;
     };
     let value = v.get(&Key::from(from)).cloned().unwrap_or(Value::Null);
     v.insert(to, value);
     v.remove(&Key::from(from));
-    Ok(Value::Array(v))
+    Value::Array(v)
 }
 
 impl Configuration {
     /// `addDbalSection($node)`: the `dbal` section.
-    #[expect(clippy::unused_self, reason = "upstream's method")]
-    fn add_dbal_section(&self, node: &Root) -> Result<(), Error> {
+    fn add_dbal_section(self, node: &Root) -> Result<(), Error> {
         let dbal = node.children().array_node("dbal", None)?;
         dbal.before_normalization()
             .if_true_with(|v| {
@@ -179,7 +172,14 @@ impl Configuration {
                 // Is there actually anything to use once excluded keys are considered?
                 has_other_keys(v, &DBAL_EXCLUDED_KEYS)
             })
-            .then(|v| move_into_default(v, &DBAL_EXCLUDED_KEYS, "connections", "default_connection"))
+            .then(|v| {
+                Ok(move_into_default(
+                    v,
+                    &DBAL_EXCLUDED_KEYS,
+                    "connections",
+                    "default_connection",
+                ))
+            })
             .end()?;
         dbal.children().scalar_node("default_connection")?.end();
 
@@ -209,13 +209,12 @@ impl Configuration {
             .then(|value| {
                 let unsupported_schemes: Vec<String> = value
                     .as_array()
-                    .map(|a| {
+                    .map_or_else(Vec::new, |a| {
                         a.keys()
                             .map(|key| String::from_utf8_lossy(&key.bytes()).into_owned())
                             .filter(|scheme| OFFICIAL_DRIVER_SCHEMES.contains(&scheme.as_str()))
                             .collect()
-                    })
-                    .unwrap_or_default();
+                    });
 
                 if !unsupported_schemes.is_empty() {
                     return Err(Error::new(
@@ -237,7 +236,7 @@ impl Configuration {
     }
 
     /// `getDbalConnectionsNode()`: the `connections` node.
-    fn get_dbal_connections_node(&self) -> Result<Root, Error> {
+    fn get_dbal_connections_node(self) -> Result<Root, Error> {
         let tree_builder = TreeBuilder::new("connections")?;
         let node = tree_builder.get_root_node();
 
@@ -323,7 +322,7 @@ impl Configuration {
     }
 
     /// `addOrmSection($node)`: the `orm` section.
-    fn add_orm_section(&self, node: &Root) -> Result<(), Error> {
+    fn add_orm_section(self, node: &Root) -> Result<(), Error> {
         let orm = node.children().array_node("orm", None)?;
         orm.before_normalization()
             .if_true_with(|v| {
@@ -342,7 +341,12 @@ impl Configuration {
                 has_other_keys(v, &ORM_EXCLUDED_KEYS)
             })
             .then(|v| {
-                move_into_default(v, &ORM_EXCLUDED_KEYS, "entity_managers", "default_entity_manager")
+                Ok(move_into_default(
+                    v,
+                    &ORM_EXCLUDED_KEYS,
+                    "entity_managers",
+                    "default_entity_manager",
+                ))
             })
             .end()?;
 
@@ -394,7 +398,7 @@ impl Configuration {
 
     /// `getOrmEntityManagersNode()`: the `entity_managers` node.
     #[expect(clippy::too_many_lines, reason = "upstream's method, node by node")]
-    fn get_orm_entity_managers_node(&self) -> Result<Root, Error> {
+    fn get_orm_entity_managers_node(self) -> Result<Root, Error> {
         let tree_builder = TreeBuilder::new("entity_managers")?;
         let node = tree_builder.get_root_node();
 
@@ -438,8 +442,13 @@ impl Configuration {
             .scalar_node("typed_field_mapper")?
             .default_value(Value::from("doctrine.orm.typed_field_mapper.default"))?
             .end();
-        children.scalar_node("entity_listener_resolver")?.default_null()?.end();
-        children.scalar_node("fetch_mode_subselect_batch_size")?.end();
+        children
+            .scalar_node("entity_listener_resolver")?
+            .default_null()?
+            .end();
+        children
+            .scalar_node("fetch_mode_subselect_batch_size")?
+            .end();
         children
             .boolean_node("use_schema_editor_api")?
             .default_null()?
@@ -465,9 +474,7 @@ impl Configuration {
             .info("Set to \"true\" to opt-in to the new mapping driver mode that was added in Doctrine ORM 2.14 and will be mandatory in ORM 3.0. See https://github.com/doctrine/orm/pull/6728.")
             .end();
 
-        let second_level_cache = manager
-            .children()
-            .array_node("second_level_cache", None)?;
+        let second_level_cache = manager.children().array_node("second_level_cache", None)?;
         let slc_children = second_level_cache.children();
         slc_children.append(&get_orm_cache_driver_node("region_cache_driver")?);
         slc_children
@@ -507,7 +514,10 @@ impl Configuration {
             .scalar_node("type")?
             .default_value(Value::from("default"))?
             .end();
-        region_children.scalar_node("lifetime")?.default_null()?.end();
+        region_children
+            .scalar_node("lifetime")?
+            .default_null()?
+            .end();
         region_children.scalar_node("service")?.end();
         region_children.scalar_node("name")?.end();
         second_level_cache.fix_xml_config("logger", None);
@@ -566,7 +576,11 @@ impl Configuration {
         dql.fix_xml_config("string_function", None)
             .fix_xml_config("numeric_function", None)
             .fix_xml_config("datetime_function", None);
-        for name in ["string_functions", "numeric_functions", "datetime_functions"] {
+        for name in [
+            "string_functions",
+            "numeric_functions",
+            "datetime_functions",
+        ] {
             dql.children()
                 .array_node(name, None)?
                 .use_attribute_as_key("name", true)
@@ -591,12 +605,15 @@ impl Configuration {
             .before_normalization()
             // The content of the XML node is returned as the "value" key so we need to rename it
             .if_true_with(|v| v.as_array().is_some() && isset(v, "value"))
-            .then(|v| rename_key(v, "value", "class"))
+            .then(|v| Ok(rename_key(v, "value", "class")))
             .end()?;
         filter.fix_xml_config("parameter", None);
         let filter_children = filter.children();
         filter_children.scalar_node("class")?.is_required()?.end();
-        filter_children.boolean_node("enabled")?.default_false()?.end();
+        filter_children
+            .boolean_node("enabled")?
+            .default_false()?
+            .end();
         filter_children
             .array_node("parameters", None)?
             .use_attribute_as_key("name", true)
@@ -625,8 +642,7 @@ impl Configuration {
 fn generator_type_constant(v: &Value) -> Result<Value, Error> {
     let name = v
         .to_php_string()
-        .map(|s| s.to_string_lossy().to_ascii_uppercase())
-        .unwrap_or_default();
+        .map_or_else(String::new, |s| s.to_string_lossy().to_ascii_uppercase());
     let value = match name.as_str() {
         "AUTO" => class_metadata::GENERATOR_TYPE_AUTO,
         "SEQUENCE" => class_metadata::GENERATOR_TYPE_SEQUENCE,
@@ -657,13 +673,12 @@ fn configure_dbal_driver_node<P: Clone>(node: &ArrayNodeDefinition<P>) -> Result
 
             let mut url_conflicting_values: Vec<String> = values
                 .as_array()
-                .map(|a| {
+                .map_or_else(Vec::new, |a| {
                     a.keys()
                         .map(|key| String::from_utf8_lossy(&key.bytes()).into_owned())
                         .filter(|key| URL_CONFLICTING_OPTIONS.contains(&key.as_str()))
                         .collect()
-                })
-                .unwrap_or_default();
+                });
 
             if !url_conflicting_values.is_empty() {
                 let tail = if url_conflicting_values.len() > 1 {
@@ -789,13 +804,19 @@ fn configure_dbal_driver_node<P: Clone>(node: &ArrayNodeDefinition<P>) -> Result
 
     node.before_normalization()
         .if_true_with(|v| !isset(v, "sessionMode") && isset(v, "session_mode"))
-        .then(|v| rename_key(v, "session_mode", "sessionMode"))
+        .then(|v| Ok(rename_key(v, "session_mode", "sessionMode")))
         .end()?;
     node.before_normalization()
         .if_true_with(|v| {
             !isset(v, "MultipleActiveResultSets") && isset(v, "multiple_active_result_sets")
         })
-        .then(|v| rename_key(v, "multiple_active_result_sets", "MultipleActiveResultSets"))
+        .then(|v| {
+            Ok(rename_key(
+                v,
+                "multiple_active_result_sets",
+                "MultipleActiveResultSets",
+            ))
+        })
         .end()?;
     Ok(())
 }
@@ -815,7 +836,7 @@ fn get_orm_target_entity_resolver_node() -> Result<Root, Error> {
 
 /// The YAML form of `entity_listeners`, normalized:
 /// `[entity => [listener => [event => method(s)]]]` to `entities`.
-fn normalize_entity_listeners(mappings: Value) -> Result<Value, Error> {
+fn normalize_entity_listeners(mappings: &Value) -> Value {
     let mut entities = PhpArray::new();
     for (entity_class, mapping) in mappings.as_array().into_iter().flat_map(PhpArray::iter) {
         let mut listeners = PhpArray::new();
@@ -823,8 +844,10 @@ fn normalize_entity_listeners(mappings: Value) -> Result<Value, Error> {
             mapping.as_array().into_iter().flat_map(PhpArray::iter)
         {
             let mut events = PhpArray::new();
-            for (event_type, event_mapping) in
-                listener_event.as_array().into_iter().flat_map(PhpArray::iter)
+            for (event_type, event_mapping) in listener_event
+                .as_array()
+                .into_iter()
+                .flat_map(PhpArray::iter)
             {
                 let methods = match event_mapping {
                     Value::Null => vec![Value::Null],
@@ -849,7 +872,7 @@ fn normalize_entity_listeners(mappings: Value) -> Result<Value, Error> {
         ]));
     }
 
-    Ok(Value::from(php_array!["entities" => Value::Array(entities)]))
+    Value::from(php_array!["entities" => Value::Array(entities)])
 }
 
 /// `getOrmEntityListenersNode()`: the `entity_listeners` node.
@@ -865,7 +888,7 @@ fn get_orm_entity_listeners_node() -> Result<Root, Error> {
                 .and_then(|(_, first)| first.as_array())
                 .is_some_and(|first| first.first().is_some_and(|(key, _)| key.as_str().is_some()))
         })
-        .then(normalize_entity_listeners)
+        .then(|mappings| Ok(normalize_entity_listeners(&mappings)))
         .end()?;
     node.fix_xml_config("entity", Some(b"entities"));
     let entity = node

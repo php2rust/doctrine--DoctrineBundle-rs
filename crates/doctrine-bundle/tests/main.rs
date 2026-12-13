@@ -3,5 +3,13 @@
 //!
 //! Upstream: none
 
-#![allow(non_snake_case, reason = "the test names are PHPUnit's")]
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    non_snake_case,
+    reason = "test code: PHPUnit's test names, and a panic is a test failure"
+)]
+
 mod configuration_recorded;
+mod dump;
+mod extension_recorded;
