@@ -1,0 +1,33 @@
+[package]
+name = "php2rust-doctrine-bundle"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+description = "Port of doctrine/doctrine-bundle"
+# The integration tests build as one binary (tests/main.rs).
+autotests = false
+
+[lib]
+name = "doctrine_bundle"
+
+[[test]]
+name = "integration"
+path = "tests/main.rs"
+
+[dependencies]
+php-value = { workspace = true }
+php2rust-doctrine-orm = { workspace = true }
+symfony-config = { workspace = true }
+symfony-dependency-injection = { workspace = true }
+
+[dev-dependencies]
+php-value = { workspace = true, features = ["vectors"] }
+rstest = { workspace = true }
+serde_json = { workspace = true }
+# YamlReferenceDumper, for the recorded reference dumps.
+symfony-config = { workspace = true, features = ["yaml"] }
+symfony-deprecation-contracts = { workspace = true }
+
+[lints]
+workspace = true
