@@ -25,6 +25,8 @@ use symfony_doctrine_bridge::dependency_injection::compiler_pass::{
     DoctrineValidationPass, RegisterDatePointTypePass, RegisterEventListenersAndSubscribersPass,
     RegisterUidTypePass,
 };
+use symfony_doctrine_bridge::entity_property_writer;
+use symfony_finder::embedded;
 use symfony_http_kernel::bundle::{Bundle, BundleSubclass};
 
 use crate::dependency_injection::DoctrineExtension;
@@ -34,6 +36,7 @@ use crate::dependency_injection::compiler::{
     IdGeneratorPass, MiddlewaresPass, RegisterDbalTypePass, RemoveLoggingMiddlewarePass,
     RemoveProfilerControllerPass, ServiceRepositoryCompilerPass,
 };
+use crate::services;
 
 /// `Symfony\Bridge\Doctrine\DependencyInjection\CompilerPass\RegisterDatePointTypePass::class`.
 const REGISTER_DATE_POINT_TYPE_PASS: &str =
@@ -62,7 +65,7 @@ impl DoctrineBundle {
     /// their presence is embedded.
     pub fn new() -> Bundle<Self> {
         for template in TEMPLATES {
-            symfony_finder::embedded::embed(template, b"");
+            embedded::embed(template, b"");
         }
         Bundle::new(Self::CLASS, Self).with_path("vendor://doctrine/doctrine-bundle")
     }
@@ -129,11 +132,11 @@ impl BundleSubclass for DoctrineBundle {
         // constructors, as PHP's autoloader finds them once the bundle is
         // installed.
         let mut classes = (*container.class_registry()).clone();
-        classes.adopt_implementations(&crate::services::run_time_classes());
+        classes.adopt_implementations(&services::run_time_classes());
         container.set_class_registry(Arc::new(classes));
         // Rust only: the property accessor writes an entity's public
         // properties through the entity, which keeps them itself.
-        symfony_doctrine_bridge::entity_property_writer::register();
+        entity_property_writer::register();
 
         let add = |container: &mut ContainerBuilder, pass: Pass, type_: PassType, priority: i64| {
             container

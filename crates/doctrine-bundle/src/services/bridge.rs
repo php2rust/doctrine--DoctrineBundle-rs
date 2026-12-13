@@ -1,5 +1,6 @@
-//! The constructors of the bridge's services that DoctrineBundle's
-//! configuration defines: the validator's object initializer and
+//! Constructors of the bridge's services in `DoctrineBundle`'s configuration.
+//!
+//! They are the validator's object initializer and
 //! auto-mapping loader, the form's `EntityType` and type guesser, and the
 //! others below.
 //!
@@ -114,6 +115,7 @@ const ENTITY_TYPE_METHODS: &[FormMethod<dyn FormTypeInterface>] = &[("reset", |t
 const DOCTRINE_ORM_TYPE_GUESSER: &str = "Symfony\\Bridge\\Doctrine\\Form\\DoctrineOrmTypeGuesser";
 
 /// Adds the constructors of the bridge's services to `registry`.
+#[expect(clippy::too_many_lines, reason = "one constructor per service class")]
 pub fn register_classes(registry: &mut ClassRegistry) {
     add(registry, DoctrineExtension::CLASS, |_| {
         Ok(ExtensionObject::value(DoctrineExtension::CLASS, || {
@@ -284,9 +286,8 @@ impl LoaderInterface for LazyDoctrineLoader {
                 .loader
                 .set(DoctrineLoader::new(entity_manager, self.regexp.clone()));
         }
-        match self.loader.get() {
-            Some(loader) => loader.load_class_metadata(metadata),
-            None => Ok(false),
-        }
+        self.loader
+            .get()
+            .map_or(Ok(false), |loader| loader.load_class_metadata(metadata))
     }
 }

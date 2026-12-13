@@ -1,5 +1,6 @@
-//! Port of Doctrine\Bundle\DoctrineBundle\Registry: the `doctrine`
-//! service, the bridge's [`ManagerRegistry`] over the container, whose
+//! Port of `Doctrine\Bundle\DoctrineBundle\Registry`.
+//!
+//! It is the `doctrine` service, the bridge's [`ManagerRegistry`] over the container, whose
 //! `getManagerForClass()` asks a manager's metadata driver while the
 //! manager is not built.
 //!
@@ -15,7 +16,7 @@
 //! registry has (a component, a DTO) is a plain class (not anonymous, no
 //! `Proxy`); any other class does not exist (`ReflectionException`).
 //!
-//! DoctrineBundle source copyright (c) Fabien Potencier, Doctrine Project;
+//! `DoctrineBundle` source copyright (c) Fabien Potencier, Doctrine Project;
 //! distributed under MIT.
 //!
 //! Upstream: doctrine/doctrine-bundle src/Registry.php
@@ -30,6 +31,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use php_value::{Thrown, Value};
+use php2rust_doctrine_orm::entity_manager_interface::entity_manager_of;
 use php2rust_doctrine_persistence::mapping::driver::MappingDriver;
 use php2rust_doctrine_persistence::{
     AbstractManagerRegistry, ConnectionRegistry, ManagerRegistry as ManagerRegistryInterface,
@@ -164,9 +166,7 @@ impl Registry {
                 1,
             ));
         };
-        let Some(entity_manager) =
-            php2rust_doctrine_orm::entity_manager_interface::entity_manager_of(manager)
-        else {
+        let Some(entity_manager) = entity_manager_of(manager) else {
             return Err(Thrown::new(
                 "AssertionError",
                 "assert($manager instanceof EntityManagerInterface)",

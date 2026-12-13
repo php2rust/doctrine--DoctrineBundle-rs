@@ -1,5 +1,6 @@
-//! The ORM services of an entity manager, as DoctrineBundle's
-//! configuration defines them: the ORM `Configuration` with the setters
+//! The ORM services of an entity manager.
+//!
+//! `DoctrineBundle`'s configuration defines them: the ORM `Configuration` with the setters
 //! the container calls, the mapping drivers (attribute, simplified XML,
 //! the chain and the bundle's `MappingDriver`), the caches, the
 //! strategies, the bundle's `ContainerEntityListenerResolver`,
@@ -19,7 +20,7 @@
 //!   nothing: they only add tables for stores of those kinds, which are
 //!   not ported.
 //!
-//! DoctrineBundle source copyright (c) Fabien Potencier, Doctrine Project;
+//! `DoctrineBundle` source copyright (c) Fabien Potencier, Doctrine Project;
 //! distributed under MIT.
 //!
 //! Upstream: doctrine/doctrine-bundle src/Mapping/MappingDriver.php
@@ -32,8 +33,9 @@
     reason = "services are shared by the container and the services that get them (Arc), as PHP shares objects"
 )]
 
-use std::fmt;
+use std::any::Any;
 use std::sync::{Arc, Mutex, Weak};
+use std::{fmt, ptr};
 
 use php_value::{Object, PhpArray, PhpObject, Thrown, Value};
 use php2rust_doctrine_event_manager::{
@@ -41,11 +43,12 @@ use php2rust_doctrine_event_manager::{
 };
 use php2rust_doctrine_orm::cache::pool::{ArrayAdapter, CacheItemPool};
 use php2rust_doctrine_orm::configuration::Configuration;
+use php2rust_doctrine_orm::entity_manager::EntityManager;
 use php2rust_doctrine_orm::entity_manager_interface::EntityManagerInterface;
 use php2rust_doctrine_orm::entity_repository::EntityRepository;
 use php2rust_doctrine_orm::event::LoadClassMetadataEventArgs;
 use php2rust_doctrine_orm::mapping::ClassMetadata as OrmClassMetadata;
-use php2rust_doctrine_orm::mapping::driver::XmlDriver;
+use php2rust_doctrine_orm::mapping::driver::{AttributeDriver, XmlDriver};
 use php2rust_doctrine_orm::mapping::entity_listener_resolver::{
     DefaultEntityListenerResolver, EntityListenerResolver,
 };
@@ -60,6 +63,7 @@ use php2rust_doctrine_persistence::mapping::driver::{
 };
 use symfony_dependency_injection::service_locator::ServiceLocator;
 use symfony_doctrine_bridge::container_aware_event_manager::ContainerAwareEventManager;
+use symfony_doctrine_bridge::form::values::ObjectManagerObject;
 
 use super::object::{Method, ServiceObject};
 
@@ -113,8 +117,7 @@ fn array(
 fn string(value: &Value) -> String {
     value
         .to_php_string()
-        .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_default()
+        .map_or_default(|s| s.to_string_lossy().into_owned())
 }
 
 /// A string argument.
@@ -156,7 +159,7 @@ pub const BUNDLE_MAPPING_DRIVER: &str = "Doctrine\\Bundle\\DoctrineBundle\\Mappi
 /// `new AttributeDriver($paths)`.
 pub fn attribute_driver(paths: &PhpArray) -> Result<Value, Thrown> {
     let paths: Vec<String> = paths.values().map(string).collect();
-    let driver = php2rust_doctrine_orm::mapping::driver::AttributeDriver::new(paths, true)?;
+    let driver = AttributeDriver::new(paths, true)?;
     let driver: Arc<dyn MappingDriver> = Arc::new(driver);
     Ok(DriverObject::value(
         ATTRIBUTE_DRIVER,
@@ -264,16 +267,17 @@ impl MappingDriver for BundleMappingDriver {
         let Some(metadata) = metadata.downcast_ref::<OrmClassMetadata>() else {
             return Ok(());
         };
-        let info = metadata.read();
-        if info.generator_type != GENERATOR_TYPE_CUSTOM {
-            return Ok(());
-        }
-        let Some(class) = info
-            .custom_generator_definition
-            .as_ref()
-            .and_then(|d| d.get(&php_value::Key::from("class")))
-            .map(string)
-        else {
+        let class = {
+            let info = metadata.read();
+            if info.generator_type != GENERATOR_TYPE_CUSTOM {
+                return Ok(());
+            }
+            info.custom_generator_definition
+                .as_ref()
+                .and_then(|d| d.get(&php_value::Key::from("class")))
+                .map(string)
+        };
+        let Some(class) = class else {
             return Ok(());
         };
         if !self.id_generator_locator.has(&class) {
@@ -329,8 +333,9 @@ impl EntityListenerResolver for ContainerEntityListenerResolver {
     }
 }
 
-/// `Doctrine\Bundle\DoctrineBundle\Repository\ContainerRepositoryFactory`:
-/// a repository class that is a service of the locator is not ported;
+/// `Doctrine\Bundle\DoctrineBundle\Repository\ContainerRepositoryFactory`.
+///
+/// A repository class that is a service of the locator is not ported;
 /// other repositories are made as the ORM's default factory makes them.
 pub struct ContainerRepositoryFactory {
     container: Arc<ServiceLocator>,
@@ -564,13 +569,19 @@ fn cache(args: &[Value], method: &str) -> Result<Arc<dyn CacheItemPool>, Thrown>
 const SYMFONY_ARRAY_ADAPTER: &str = "Symfony\\Component\\Cache\\Adapter\\ArrayAdapter";
 
 /// The pools of Symfony `ArrayAdapter` services, by service object.
-static SYMFONY_ARRAY_POOLS: Mutex<Vec<(Weak<dyn PhpObject>, Arc<dyn CacheItemPool>)>> =
-    Mutex::new(Vec::new());
+static SYMFONY_ARRAY_POOLS: Mutex<ServicePools> = Mutex::new(Vec::new());
+
+/// Each service object with its pool.
+type ServicePools = Vec<(Weak<dyn PhpObject>, Arc<dyn CacheItemPool>)>;
 
 /// The pool of a Symfony `ArrayAdapter` service (the bundle's default
 /// `cache.doctrine.orm.*` pools). The ORM keeps Rust objects in its pools,
 /// which the Symfony adapter cannot hold: each such service gets an
 /// in-memory pool of its own, one per service object.
+#[expect(
+    clippy::significant_drop_tightening,
+    reason = "the list stays locked until the pool is found or added"
+)]
 fn symfony_array_pool(value: &Value) -> Option<Arc<dyn CacheItemPool>> {
     let Value::Object(object) = value else {
         return None;
@@ -584,7 +595,7 @@ fn symfony_array_pool(value: &Value) -> Option<Arc<dyn CacheItemPool>> {
     pools.retain(|(service, _)| service.strong_count() > 0);
     if let Some((_, pool)) = pools
         .iter()
-        .find(|(service, _)| std::ptr::addr_eq(service.as_ptr(), Arc::as_ptr(object)))
+        .find(|(service, _)| ptr::addr_eq(service.as_ptr(), Arc::as_ptr(object)))
     {
         return Some(Arc::clone(pool));
     }
@@ -608,8 +619,7 @@ impl EventListener for AttachEntityListeners {
                 event_name,
             ));
         }
-        let Some(args) =
-            (event_args as &dyn std::any::Any).downcast_ref::<LoadClassMetadataEventArgs>()
+        let Some(args) = (event_args as &dyn Any).downcast_ref::<LoadClassMetadataEventArgs>()
         else {
             return Ok(());
         };
@@ -681,11 +691,11 @@ pub fn entity_manager(
     config: &Configuration,
     event_manager: Option<&EventManagerService>,
 ) -> Result<Value, Thrown> {
-    let em = php2rust_doctrine_orm::entity_manager::EntityManager::create(
+    let em = EntityManager::create(
         connection,
         config.clone(),
         event_manager.map(EventManagerService::event_manager),
     )?;
     let manager: Arc<dyn php2rust_doctrine_persistence::ObjectManager> = em;
-    Ok(symfony_doctrine_bridge::form::values::ObjectManagerObject::value(&manager))
+    Ok(ObjectManagerObject::value(&manager))
 }

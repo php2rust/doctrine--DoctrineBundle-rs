@@ -1,17 +1,20 @@
-//! Port of Doctrine\Bundle\DoctrineBundle\ConnectionFactory and the
-//! constructors of the DBAL services `config/dbal.php` and
+//! Port of `Doctrine\Bundle\DoctrineBundle\ConnectionFactory`.
+//!
+//! With the constructors of the DBAL services `config/dbal.php` and
 //! `DoctrineExtension` define: the connection factory and its DSN parser,
 //! the connection (`createConnection()`), its `Configuration` (schema
 //! manager factory, middlewares), the logging, debug and idle connection
 //! middlewares, the idle connection listener and the connection expiries
-//! (`ArrayObject`).
+//! (`ArrayObject`). The idle connection driver and listener are those of
+//! symfony/doctrine-bridge (`Middleware/IdleConnection/Driver.php` and
+//! `Listener.php`).
 //!
 //! `DebugMiddleware` is a pass-through here: it records queries for the
 //! profiler's data collector, which is not ported (its data holder holds
 //! no queries). Mapping types and custom DBAL types (`$types`) other than
 //! the bridge's date point types are refused.
 //!
-//! DoctrineBundle source copyright (c) Fabien Potencier, Doctrine Project;
+//! `DoctrineBundle` source copyright (c) Fabien Potencier, Doctrine Project;
 //! symfony/doctrine-bridge source copyright (c) Fabien Potencier;
 //! distributed under MIT.
 //!
@@ -19,8 +22,6 @@
 //! Upstream: doctrine/doctrine-bundle src/Middleware/IdleConnectionMiddleware.php
 //! Upstream: doctrine/doctrine-bundle src/Middleware/DebugMiddleware.php
 //! Upstream: doctrine/doctrine-bundle src/Middleware/BacktraceDebugDataHolder.php
-//! Upstream: symfony/doctrine-bridge Middleware/IdleConnection/Driver.php
-//! Upstream: symfony/doctrine-bridge Middleware/IdleConnection/Listener.php
 
 #![expect(
     clippy::disallowed_types,
@@ -32,8 +33,11 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use php_value::{Key, PhpArray, PhpString, Thrown, Value};
+use php2rust_doctrine_dbal::driver::api::ExceptionConverter;
 use php2rust_doctrine_dbal::driver::middleware::{AbstractDriverMiddleware, Middleware};
-use php2rust_doctrine_dbal::driver::{Connection as DriverConnection, Driver};
+use php2rust_doctrine_dbal::driver::{
+    BoxFuture, Connection as DriverConnection, Driver, PlatformBox,
+};
 use php2rust_doctrine_dbal::exception::Exception;
 use php2rust_doctrine_dbal::schema::{DefaultSchemaManagerFactory, SchemaManagerFactory};
 use php2rust_doctrine_dbal::tools::DsnParser;
@@ -78,7 +82,7 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     guard
 }
 
-fn dbal_error(e: Exception) -> Thrown {
+fn dbal_error(e: &Exception) -> Thrown {
     Thrown::new(e.class(), e.message().clone(), e.code())
 }
 
@@ -154,8 +158,8 @@ impl ConnectionFactory {
                 params.insert("wrapperClass", Value::Null);
             }
 
-            let connection =
-                DriverManager::get_connection(params, config.clone()).map_err(dbal_error)?;
+            let connection = DriverManager::get_connection(params, config.clone())
+                .map_err(|e| dbal_error(&e))?;
             let mut params = add_database_suffix(connection.get_params().clone());
             let driver = Arc::clone(connection.get_driver());
 
@@ -166,7 +170,7 @@ impl ConnectionFactory {
                     driver
                         .get_database_platform(&provider)
                         .await
-                        .map_err(dbal_error)
+                        .map_err(|e| dbal_error(&e))
                 })?;
                 if is_mysql(platform.class()) {
                     params.insert("charset", Value::from("utf8mb4"));
@@ -189,7 +193,7 @@ impl ConnectionFactory {
 
             Connection::new(params, driver, config)
         } else {
-            DriverManager::get_connection(params, config).map_err(dbal_error)?
+            DriverManager::get_connection(params, config).map_err(|e| dbal_error(&e))?
         };
 
         if !mapping_types.is_empty() {
@@ -213,7 +217,7 @@ impl ConnectionFactory {
             if e.class().ends_with("MalformedDsnException") {
                 Thrown::new(e.class(), "Malformed parameter \"url\".", 0)
             } else {
-                dbal_error(e)
+                dbal_error(&e)
             }
         })?;
 
@@ -266,8 +270,7 @@ fn server_version(params: &PhpArray) -> String {
         });
     version
         .and_then(|v| v.to_php_string())
-        .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_default()
+        .map_or_default(|s| s.to_string_lossy().into_owned())
 }
 
 /// `$platform instanceof AbstractMySQLPlatform`.
@@ -392,7 +395,7 @@ pub struct IdleConnectionMiddleware {
 impl IdleConnectionMiddleware {
     /// `new IdleConnectionMiddleware($connectionExpiries, $ttlByConnection)`.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         connection_expiries: Arc<ConnectionExpiries>,
         ttl_by_connection: Vec<(String, i64)>,
     ) -> Self {
@@ -442,8 +445,7 @@ impl Driver for IdleConnectionDriver {
     fn connect<'a>(
         &'a self,
         params: &'a PhpArray,
-    ) -> php2rust_doctrine_dbal::driver::BoxFuture<'a, Result<Arc<dyn DriverConnection>, Exception>>
-    {
+    ) -> BoxFuture<'a, Result<Arc<dyn DriverConnection>, Exception>> {
         Box::pin(async move {
             let timestamp = time();
             let connection = self.parent.connect(params).await?;
@@ -465,16 +467,11 @@ impl Driver for IdleConnectionDriver {
     fn get_database_platform<'a>(
         &'a self,
         version_provider: &'a dyn php2rust_doctrine_dbal::ServerVersionProvider,
-    ) -> php2rust_doctrine_dbal::driver::BoxFuture<
-        'a,
-        Result<php2rust_doctrine_dbal::driver::PlatformBox, Exception>,
-    > {
+    ) -> BoxFuture<'a, Result<PlatformBox, Exception>> {
         self.parent.get_database_platform(version_provider)
     }
 
-    fn get_exception_converter(
-        &self,
-    ) -> Arc<dyn php2rust_doctrine_dbal::driver::api::ExceptionConverter> {
+    fn get_exception_converter(&self) -> Arc<dyn ExceptionConverter> {
         self.parent.get_exception_converter()
     }
 }
@@ -631,8 +628,7 @@ pub const MIDDLEWARE_METHODS: &[Method<MiddlewareService>] = &[(
         let name = args
             .first()
             .and_then(Value::to_php_string)
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_default();
+            .map_or_default(|name| name.to_string_lossy().into_owned());
         match middleware {
             MiddlewareService::Debug(m) => m.set_connection_name(&name),
             MiddlewareService::Idle(m) => m.set_connection_name(&name),

@@ -8,12 +8,14 @@
 //! var-dumper `Data` object as the parameters is not ported either (only
 //! arrays).
 //!
-//! DoctrineBundle source copyright (c) Fabien Potencier, Doctrine Project;
+//! `DoctrineBundle` source copyright (c) Fabien Potencier, Doctrine Project;
 //! distributed under MIT.
 //!
 //! Upstream: doctrine/doctrine-bundle src/Twig/DoctrineExtension.php
 
 use std::any::Any;
+use std::fmt::Write as _;
+use std::str;
 
 use php_value::{Key, PhpArray, PhpString, Value};
 use twig::TwigCallable;
@@ -34,18 +36,20 @@ impl DoctrineExtension {
     #[must_use]
     pub fn escape_function(parameter: &Value) -> Value {
         match parameter {
-            Value::String(s) => match std::str::from_utf8(s.as_bytes()) {
-                Err(_) => {
-                    let hex: String = s.as_bytes().iter().map(|b| format!("{b:02X}")).collect();
+            Value::String(s) => {
+                if str::from_utf8(s.as_bytes()).is_err() {
+                    let hex = s.as_bytes().iter().fold(String::new(), |mut hex, b| {
+                        let _ = write!(hex, "{b:02X}");
+                        hex
+                    });
                     Value::from(format!("0x{hex}"))
-                }
-                Ok(_) => {
+                } else {
                     let mut quoted = b"'".to_vec();
                     quoted.extend(addslashes(s.as_bytes()));
                     quoted.push(b'\'');
                     Value::String(PhpString::from(quoted))
                 }
-            },
+            }
             Value::Array(array) => {
                 let parts: Vec<Vec<u8>> = array
                     .values()
@@ -60,10 +64,10 @@ impl DoctrineExtension {
             }
             Value::Null => Value::from("NULL"),
             Value::Bool(b) => Value::from(if *b { "1" } else { "0" }),
-            Value::Object(_) => match parameter.to_php_string_or_stringable() {
-                Some(s) => Value::String(PhpString::from(addslashes(s.as_bytes()))),
-                None => parameter.clone(),
-            },
+            Value::Object(_) => parameter.to_php_string_or_stringable().map_or_else(
+                || parameter.clone(),
+                |s| Value::String(PhpString::from(addslashes(s.as_bytes()))),
+            ),
             other => other.clone(),
         }
     }
@@ -146,8 +150,7 @@ fn addslashes(bytes: &[u8]) -> Vec<u8> {
 fn string_of(value: &Value) -> Vec<u8> {
     value
         .to_php_string()
-        .map(|s| s.as_bytes().to_vec())
-        .unwrap_or_default()
+        .map_or_default(|s| s.as_bytes().to_vec())
 }
 
 impl Extension for DoctrineExtension {
@@ -211,8 +214,9 @@ pub fn format_sql(_: &Call<'_>, _: Vec<Value>) -> R {
 }
 
 /// The `doctrine_replace_query_parameters` filter.
+#[expect(clippy::needless_pass_by_value, reason = "the twig filter signature")]
 pub fn replace_query_parameters(_: &Call<'_>, arguments: Vec<Value>) -> R {
-    let query = arguments.first().map(string_of).unwrap_or_default();
+    let query = arguments.first().map_or_default(string_of);
     let Some(Value::Array(parameters)) = arguments.get(1) else {
         return Err(Error::exception(
             "TypeError",

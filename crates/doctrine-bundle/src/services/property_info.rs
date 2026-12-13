@@ -1,4 +1,4 @@
-//! Port of DoctrineBundle's `DoctrineExtractor`: the bridge's extractor
+//! Port of `DoctrineBundle`'s `DoctrineExtractor`: the bridge's extractor
 //! that skips unmapped classes while the entity manager is still lazy.
 //!
 //! Upstream: doctrine/doctrine-bundle src/PropertyInfo/DoctrineExtractor.php
@@ -123,10 +123,8 @@ impl PropertyTypeExtractor for DoctrineExtractor {
         if self.is_unmapped(class) {
             return Ok(None);
         }
-        match self.parent() {
-            Some(parent) => parent.get_type(class, property, context),
-            None => Ok(None),
-        }
+        self.parent()
+            .map_or(Ok(None), |parent| parent.get_type(class, property, context))
     }
 }
 

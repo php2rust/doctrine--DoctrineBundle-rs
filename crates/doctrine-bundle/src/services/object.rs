@@ -1,5 +1,6 @@
-//! [`ServiceObject`]: a Doctrine service as a PHP object of its class,
-//! which holds the Rust object its constructor made, with the methods PHP
+//! [`ServiceObject`]: a Doctrine service as a PHP object of its class.
+//!
+//! The object holds the Rust object its constructor made, with the methods PHP
 //! code (the container's method calls, factories and configurators)
 //! calls on it.
 //!

@@ -1,5 +1,7 @@
-//! The run-time constructors of DoctrineBundle's services and of the
-//! DBAL, ORM and bridge services its configuration defines. Not
+//! Run-time constructors of the services `DoctrineBundle` defines.
+//!
+//! These are its own services and the DBAL, ORM and bridge services its
+//! configuration defines. Not
 //! upstream's: PHP's container runs `new $class(...$arguments)`; a Rust
 //! container calls these. [`DoctrineBundle`](crate::DoctrineBundle)'s
 //! `build()` adds them to the container's classes.
@@ -22,10 +24,12 @@ pub mod orm;
 pub mod property_info;
 pub mod registry;
 
-use std::sync::{Arc, Mutex};
+use std::result::Result as StdResult;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use php_value::{PhpArray, Thrown, Value};
 use php2rust_doctrine_dbal::cache::pool::{ArrayAdapter, CacheItemPool};
+use php2rust_doctrine_dbal::logging::Middleware as LoggingMiddleware;
 use php2rust_doctrine_dbal::schema::SchemaManagerFactory;
 use php2rust_doctrine_dbal::tools::DsnParser;
 use php2rust_doctrine_event_manager::{EventListener, ListenerError};
@@ -140,7 +144,7 @@ fn array(arguments: &PhpArray, class: &str, position: i64, name: &str) -> Result
     clippy::disallowed_methods,
     reason = "a panic in another thread leaves the data usable, as PHP has no poisoning"
 )]
-fn ignore_poison<T>(error: std::sync::PoisonError<T>) -> T {
+fn ignore_poison<T>(error: PoisonError<T>) -> T {
     error.into_inner()
 }
 
@@ -148,8 +152,7 @@ fn ignore_poison<T>(error: std::sync::PoisonError<T>) -> T {
 fn string(value: &Value) -> String {
     value
         .to_php_string()
-        .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_default()
+        .map_or_default(|s| s.to_string_lossy().into_owned())
 }
 
 /// The string pairs of an array (key => value).
@@ -291,8 +294,7 @@ fn register_middlewares(registry: &mut ClassRegistry) {
             "Psr\\Log\\LoggerInterface",
             logger_of,
         )?;
-        let middleware =
-            php2rust_doctrine_dbal::logging::Middleware::new(Arc::new(dbal::DbalLogger(logger)));
+        let middleware = LoggingMiddleware::new(Arc::new(dbal::DbalLogger(logger)));
         Ok(middleware_value(
             LOGGING_MIDDLEWARE,
             MiddlewareService::Other(Arc::new(middleware)),
@@ -397,6 +399,7 @@ const CONNECTION_FACTORY_METHODS: &[object::Method<ConnectionFactory>] = &[(
     },
 )];
 
+#[expect(clippy::too_many_lines, reason = "one constructor per service class")]
 fn register_orm(registry: &mut ClassRegistry) {
     add(registry, ORM_CONFIGURATION, |_| {
         Ok(ServiceObject::with_methods(
@@ -602,7 +605,7 @@ fn register_listeners(registry: &mut ClassRegistry) {
                 _ => listeners.push(InitialListener::Other("array".to_owned())),
             }
         }
-        let locate = move |id: &str| -> std::result::Result<Arc<dyn EventListener>, ListenerError> {
+        let locate = move |id: &str| -> StdResult<Arc<dyn EventListener>, ListenerError> {
             let value = locator
                 .get(id)
                 .map_err(|e| Box::new(Thrown::new(e.class(), e.message(), 0)) as ListenerError)?;
