@@ -8,13 +8,13 @@
 
 use std::sync::LazyLock;
 
+use doctrine_bundle::dependency_injection::configuration::Configuration;
 use php_value::Value;
-use rstest::rstest;
 use php_value::vectors::{Outcome, base64, decode, outcome};
+use rstest::rstest;
 use serde_json::Value as Json;
 use symfony_config::Processor;
 use symfony_config::definition::dumper::{XmlReferenceDumper, YamlReferenceDumper};
-use doctrine_bundle::dependency_injection::configuration::Configuration;
 
 static DATA: LazyLock<Json> = LazyLock::new(|| {
     serde_json::from_str(include_str!("data/configuration.json")).expect("configuration.json")

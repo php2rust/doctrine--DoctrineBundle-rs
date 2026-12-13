@@ -3,4 +3,8 @@
 //!
 //! Upstream: none
 
+pub mod compiler;
 pub mod configuration;
+pub mod doctrine_extension;
+
+pub use doctrine_extension::DoctrineExtension;
