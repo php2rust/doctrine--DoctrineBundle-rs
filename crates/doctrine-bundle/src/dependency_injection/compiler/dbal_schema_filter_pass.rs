@@ -1,7 +1,7 @@
 //! Port of Doctrine\Bundle\DoctrineBundle\DependencyInjection\Compiler\DbalSchemaFilterPass:
 //! the schema asset filter manager of each connection with filters.
 //!
-//! `DoctrineBundle` source copyright (c) Doctrine Project; distributed under MIT.
+//! `DoctrineBundle` source copyright (c) Fabien Potencier, Doctrine Project; distributed under MIT.
 //!
 //! Upstream: doctrine/doctrine-bundle src/DependencyInjection/Compiler/DbalSchemaFilterPass.php
 

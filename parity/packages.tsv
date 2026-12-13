@@ -1,0 +1,5 @@
+# Upstream packages, at the version the symfony--ux-rs test kernel installs
+# (symfony/ux-live-component's require-dev resolved on 2026-12-12).
+# Checked out at upstream/<package> by scripts/fetch-upstream.sh.
+# package	version	reference	repository
+doctrine/doctrine-bundle	3.4.2	467740778a47d0bb9833dd94ee5d4e5151f7c70f	https://github.com/doctrine/DoctrineBundle.git

@@ -11,3 +11,5 @@
 )]
 
 mod configuration_recorded;
+mod dump;
+mod extension_recorded;

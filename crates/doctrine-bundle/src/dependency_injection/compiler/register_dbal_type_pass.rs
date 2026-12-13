@@ -5,7 +5,7 @@
 //! `Configuration::setTypeProvider()` in the class registry the pass
 //! refuses to run.
 //!
-//! `DoctrineBundle` source copyright (c) Doctrine Project; distributed under MIT.
+//! `DoctrineBundle` source copyright (c) Fabien Potencier, Doctrine Project; distributed under MIT.
 //!
 //! Upstream: doctrine/doctrine-bundle src/DependencyInjection/Compiler/RegisterDbalTypePass.php
 

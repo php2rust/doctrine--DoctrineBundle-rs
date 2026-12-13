@@ -3,14 +3,11 @@
 //!
 //! `class_exists()`, `interface_exists()` and `method_exists()` look in the
 //! container's class registry (what the application has installed).
-//! `ContainerBuilder::findTaggedResourceIds()` (symfony/dependency-injection
-//! 8.2) does not exist in the ported container, so entity auto-discovery
-//! is refused as upstream refuses it on symfony/dependency-injection 8.1.
 //! `config/messenger.php` is not ported: an application with
 //! symfony/messenger installed gets an error instead of the messenger
 //! services.
 //!
-//! `DoctrineBundle` source copyright (c) Doctrine Project; distributed under MIT.
+//! `DoctrineBundle` source copyright (c) Fabien Potencier, Doctrine Project; distributed under MIT.
 //!
 //! Upstream: doctrine/doctrine-bundle src/DependencyInjection/DoctrineExtension.php
 
@@ -38,7 +35,9 @@ use symfony_dependency_injection::extension::{Extension, ExtensionInterface};
 use symfony_dependency_injection::loader::{
     PhpFileLoader, SharedContainer, from_config_error, lock,
 };
-use symfony_dependency_injection::{Alias, ContainerBuilder, Definition, Error, Reference, Result};
+use symfony_dependency_injection::{
+    Alias, ContainerBuilder, Definition, Error, ErrorKind, Reference, Result,
+};
 use symfony_finder::fs;
 
 use super::compiler::{
@@ -129,7 +128,7 @@ const VALIDATOR_LOADER_INTERFACE: &str =
     "Symfony\\Component\\Validator\\Mapping\\Loader\\LoaderInterface";
 
 /// `ConnectionFactory::DEFAULT_SCHEME_MAP`.
-const DEFAULT_SCHEME_MAP: [(&str, &str); 11] = [
+const DEFAULT_SCHEME_MAP: [(&str, &str); 9] = [
     ("db2", "ibm_db2"),
     ("mssql", "pdo_sqlsrv"),
     ("mysql", "pdo_mysql"),
@@ -139,8 +138,6 @@ const DEFAULT_SCHEME_MAP: [(&str, &str); 11] = [
     ("pgsql", "pdo_pgsql"),
     ("sqlite", "pdo_sqlite"),
     ("sqlite3", "pdo_sqlite"),
-    ("sqlsrv", "pdo_sqlsrv"),
-    ("oci8", "oci8"),
 ];
 
 /// `SimplifiedXmlDriver::DEFAULT_FILE_EXTENSION`.
@@ -260,21 +257,40 @@ fn metadata_driver_class(driver_type: &str) -> Result<&'static str> {
         "staticphp" => STATIC_PHP_DRIVER,
         "attribute" => ATTRIBUTE_DRIVER,
         _ => {
-            return Err(Error::logic(format!(
+            return Err(logic_exception(format!(
                 "Unknown \"{driver_type}\" metadata driver type."
             )));
         }
     })
 }
 
-/// `missingEntityAutoDiscoveryRequirement()`: the ported container has
-/// no `findTaggedResourceIds()`.
-#[expect(
-    clippy::unnecessary_wraps,
-    reason = "upstream returns null once the requirement is met; the port never meets it"
-)]
-const fn missing_entity_auto_discovery_requirement() -> Option<&'static str> {
-    Some("symfony/dependency-injection 8.2 (ContainerBuilder::findTaggedResourceIds())")
+/// PHP's `\LogicException` (upstream's `use LogicException;`).
+fn logic_exception(message: impl Into<String>) -> Error {
+    Error::new(ErrorKind::Other("LogicException".to_owned()), message)
+}
+
+/// PHP's `\InvalidArgumentException` (upstream's `use InvalidArgumentException;`).
+fn invalid_argument_exception(message: impl Into<String>) -> Error {
+    Error::new(
+        ErrorKind::Other("InvalidArgumentException".to_owned()),
+        message,
+    )
+}
+
+/// `missingEntityAutoDiscoveryRequirement()`. The ported container has
+/// `findTaggedResourceIds()`; the type of `AttributeDriver::__construct()`'s
+/// `$paths` comes from the class registry.
+fn missing_entity_auto_discovery_requirement(registry: &ClassRegistry) -> Option<&'static str> {
+    let union = registry
+        .class(ATTRIBUTE_DRIVER)
+        .and_then(|class| registry.find_method(&class, "__construct"))
+        .and_then(|(_, method)| method.parameters.into_iter().find(|p| p.name == "paths"))
+        .and_then(|paths| paths.type_)
+        .is_some_and(|type_| type_.contains('|'));
+    if union {
+        return None;
+    }
+    Some("doctrine/orm 3.6 (AttributeDriver accepting a ClassLocator)")
 }
 
 /// `$x !== null ? ... : ...` for an attribute argument with a default.
@@ -329,7 +345,7 @@ impl DoctrineExtension {
         }
 
         if dbal.is_empty() {
-            return Err(Error::logic(
+            return Err(logic_exception(
                 "Configuring the ORM layer requires to configure the DBAL layer as well.",
             ));
         }
@@ -672,7 +688,7 @@ impl DoctrineExtension {
     )]
     fn orm_load(&self, mut config: PhpArray, ctx: &Ctx) -> Result<()> {
         if !exists(&ctx.classes, UNIT_OF_WORK, false) {
-            return Err(Error::logic(
+            return Err(logic_exception(
                 "To configure the ORM layer, you must first install the doctrine/orm package.",
             ));
         }
@@ -912,7 +928,7 @@ impl DoctrineExtension {
                             Reflector::Class(class) => class.name.clone(),
                             _ => String::new(),
                         };
-                        return Err(Error::logic(format!(
+                        return Err(logic_exception(format!(
                             "Using \"before\" or \"after\" in #[AsDoctrineListener] on \"{name}\" requires symfony/doctrine-bridge 8.2 or higher."
                         )));
                     }
@@ -1062,7 +1078,7 @@ impl DoctrineExtension {
                 ORM_CONFIGURATION,
                 "setUseSchemaEditorApi",
             ) {
-                return Err(Error::logic(
+                return Err(logic_exception(
                     "The \"use_schema_editor_api\" option requires doctrine/orm 3.8 or higher.",
                 ));
             }
@@ -1248,7 +1264,8 @@ impl DoctrineExtension {
             Value::Null => {
                 array(entity_manager, "mappings").is_empty()
                     && !get(entity_manager, "auto_mapping").is_truthy()
-                    && missing_entity_auto_discovery_requirement().is_none()
+                    && missing_entity_auto_discovery_requirement(&container.class_registry())
+                        .is_none()
             }
             v => v.is_truthy(),
         };
@@ -1347,7 +1364,7 @@ impl DoctrineExtension {
                     .and_then(|b| b.get(&Key::from(mapping_name.as_str())))
                     .map(string);
                 let Some(bundle) = bundle else {
-                    return Err(Error::invalid_argument(format!(
+                    return Err(invalid_argument_exception(format!(
                         "Bundle \"{mapping_name}\" does not exist or it is not enabled."
                     )));
                 };
@@ -1401,7 +1418,7 @@ impl DoctrineExtension {
     ) -> Result<()> {
         let mapping_directory = string(get(mapping_config, "dir"));
         if !fs::is_dir(mapping_directory.as_bytes()) {
-            return Err(Error::invalid_argument(format!(
+            return Err(invalid_argument_exception(format!(
                 "Invalid Doctrine mapping path given. Cannot load Doctrine mapping/bundle named \"{mapping_name}\"."
             )));
         }
@@ -1557,14 +1574,14 @@ fn assert_valid_mapping_configuration(
         || !get(mapping_config, "dir").is_truthy()
         || !get(mapping_config, "prefix").is_truthy()
     {
-        return Err(Error::invalid_argument(format!(
+        return Err(invalid_argument_exception(format!(
             "Mapping definitions for Doctrine manager \"{object_manager_name}\" require at least the \"type\", \"dir\" and \"prefix\" options."
         )));
     }
 
     let dir = string(get(mapping_config, "dir"));
     if !fs::is_dir(dir.as_bytes()) {
-        return Err(Error::invalid_argument(format!(
+        return Err(invalid_argument_exception(format!(
             "Specified non-existing directory \"{dir}\" as Doctrine mapping source."
         )));
     }
@@ -1572,7 +1589,7 @@ fn assert_valid_mapping_configuration(
     if !["xml", "php", "staticphp", "attribute"]
         .contains(&string(get(mapping_config, "type")).as_str())
     {
-        return Err(Error::invalid_argument(format!(
+        return Err(invalid_argument_exception(format!(
             "Can only configure \"xml\", \"php\", \"staticphp\" or \"attribute\" through the DoctrineBundle. Use your own bundle to configure other metadata drivers. You can register them by adding a new driver to the \"{}\" service definition.",
             element_name(&format!("{object_manager_name}_metadata_driver"))
         )));
@@ -1683,7 +1700,7 @@ fn validate_auto_mapping(manager_configs: &PhpArray) -> Result<Option<Key>> {
         }
 
         if let Some(auto_mapped_manager) = &auto_mapped_manager {
-            return Err(Error::logic(format!(
+            return Err(logic_exception(format!(
                 "You cannot enable \"auto_mapping\" on more than one manager at the same time (found in \"{}\" and \"{}\"\").",
                 key_string(auto_mapped_manager),
                 key_string(name)
@@ -1821,8 +1838,10 @@ fn register_entity_auto_discovery_driver(
     name: &str,
     container: &mut ContainerBuilder,
 ) -> Result<()> {
-    if let Some(missing_requirement) = missing_entity_auto_discovery_requirement() {
-        return Err(Error::logic(format!(
+    if let Some(missing_requirement) =
+        missing_entity_auto_discovery_requirement(&container.class_registry())
+    {
+        return Err(logic_exception(format!(
             "The \"auto_discover_entities\" option requires {missing_requirement}."
         )));
     }
@@ -2088,7 +2107,7 @@ fn load_cache_driver(
             pool => string(pool),
         },
         _ => {
-            return Err(Error::invalid_argument(format!(
+            return Err(invalid_argument_exception(format!(
                 "Unknown cache of type \"{driver_type}\" configured for cache \"{cache_name}\" in entity manager \"{object_manager_name}\"."
             )));
         }
@@ -2238,7 +2257,7 @@ fn load_messenger_services(ctx: &Ctx) -> Result<()> {
         return Ok(());
     }
 
-    Err(Error::logic(
+    Err(logic_exception(
         "DoctrineBundle's messenger services (config/messenger.php) are not ported.",
     ))
 }

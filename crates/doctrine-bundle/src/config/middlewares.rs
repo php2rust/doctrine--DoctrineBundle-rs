@@ -1,7 +1,7 @@
 //! Port of doctrine/doctrine-bundle's config/middlewares.php: the DBAL
 //! middleware definitions `DoctrineExtension` loads.
 //!
-//! `DoctrineBundle` source copyright (c) Doctrine Project; distributed under MIT.
+//! `DoctrineBundle` source copyright (c) Fabien Potencier, Doctrine Project; distributed under MIT.
 //!
 //! Upstream: doctrine/doctrine-bundle config/middlewares.php
 

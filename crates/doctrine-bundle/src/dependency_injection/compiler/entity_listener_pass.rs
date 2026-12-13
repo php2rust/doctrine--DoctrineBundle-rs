@@ -1,7 +1,7 @@
 //! Port of Doctrine\Bundle\DoctrineBundle\DependencyInjection\Compiler\EntityListenerPass:
 //! registers the services tagged `doctrine.orm.entity_listener` with the entity listener resolvers.
 //!
-//! `DoctrineBundle` source copyright (c) Doctrine Project; distributed under MIT.
+//! `DoctrineBundle` source copyright (c) Fabien Potencier, Doctrine Project; distributed under MIT.
 //!
 //! Upstream: doctrine/doctrine-bundle src/DependencyInjection/Compiler/EntityListenerPass.php
 

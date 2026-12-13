@@ -5,7 +5,7 @@
 //! so, as upstream does on it, the `connections` and `entity_managers`
 //! nodes do not call it.
 //!
-//! `DoctrineBundle` source copyright (c) Doctrine Project; distributed under MIT.
+//! `DoctrineBundle` source copyright (c) Fabien Potencier, Doctrine Project; distributed under MIT.
 //!
 //! Upstream: doctrine/doctrine-bundle src/DependencyInjection/Configuration.php
 

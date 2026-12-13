@@ -7,7 +7,7 @@
 //! yet, so a security configuration with an `entity` provider fails with
 //! an "Unrecognized option" error.
 //!
-//! `DoctrineBundle` source copyright (c) Doctrine Project; distributed under MIT.
+//! `DoctrineBundle` source copyright (c) Fabien Potencier, Doctrine Project; distributed under MIT.
 //!
 //! Upstream: doctrine/doctrine-bundle src/DoctrineBundle.php
 
@@ -107,6 +107,7 @@ impl BundleSubclass for DoctrineBundle {
         "vendor://doctrine/doctrine-bundle/src/DoctrineBundle.php".to_owned()
     }
 
+    #[expect(clippy::too_many_lines, reason = "upstream's method, pass by pass")]
     fn build(_bundle: &Bundle<Self>, container: &mut ContainerBuilder) -> Result<()> {
         // parent::build($container) does nothing.
         let add = |container: &mut ContainerBuilder, pass: Pass, type_: PassType, priority: i64| {

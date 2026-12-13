@@ -1,7 +1,7 @@
 //! Port of Doctrine\Bundle\DoctrineBundle\DependencyInjection\Compiler\DecoratedEntityManagersPass:
 //! gives the registry the inner service of each decorated entity manager.
 //!
-//! `DoctrineBundle` source copyright (c) Doctrine Project; distributed under MIT.
+//! `DoctrineBundle` source copyright (c) Fabien Potencier, Doctrine Project; distributed under MIT.
 //!
 //! Upstream: doctrine/doctrine-bundle src/DependencyInjection/Compiler/DecoratedEntityManagersPass.php
 
