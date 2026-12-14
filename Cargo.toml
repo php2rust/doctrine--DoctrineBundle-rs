@@ -11,23 +11,23 @@ resolver = "3"
 # override the git sources with local paths in an uncommitted
 # .cargo/config.toml.
 [workspace.dependencies]
-php-value = { package = "php2rust-value", git = "https://github.com/php2rust/compatibility-tools", rev = "27d81b4e2438468ce0ca6c771d3206905faf4bab" }
+php-value = { package = "php2rust-value", git = "https://github.com/php2rust/compatibility-tools", rev = "463cb48f7604d6d484dc5fa819623f44b8620f9e" }
 
 # The Symfony components and bundles from php2rust/symfony--symfony-rs,
 # pinned to a commit of its main branch.
-symfony-config = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "3203cbf214ec38d6ab47c054677c97b004d3ef51" }
-symfony-dependency-injection = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "3203cbf214ec38d6ab47c054677c97b004d3ef51" }
-symfony-http-kernel = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "3203cbf214ec38d6ab47c054677c97b004d3ef51" }
-symfony-event-dispatcher = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "3203cbf214ec38d6ab47c054677c97b004d3ef51" }
-symfony-validator = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "3203cbf214ec38d6ab47c054677c97b004d3ef51" }
-symfony-property-info = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "3203cbf214ec38d6ab47c054677c97b004d3ef51" }
-symfony-type-info = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "3203cbf214ec38d6ab47c054677c97b004d3ef51" }
-symfony-twig-bridge = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "3203cbf214ec38d6ab47c054677c97b004d3ef51" }
+symfony-config = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "fc2b83717ce9e2bb3df5c4f777ecb892bf7a4c2a" }
+symfony-dependency-injection = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "fc2b83717ce9e2bb3df5c4f777ecb892bf7a4c2a" }
+symfony-http-kernel = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "fc2b83717ce9e2bb3df5c4f777ecb892bf7a4c2a" }
+symfony-event-dispatcher = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "fc2b83717ce9e2bb3df5c4f777ecb892bf7a4c2a" }
+symfony-validator = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "fc2b83717ce9e2bb3df5c4f777ecb892bf7a4c2a" }
+symfony-property-info = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "fc2b83717ce9e2bb3df5c4f777ecb892bf7a4c2a" }
+symfony-type-info = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "fc2b83717ce9e2bb3df5c4f777ecb892bf7a4c2a" }
+symfony-twig-bridge = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "fc2b83717ce9e2bb3df5c4f777ecb892bf7a4c2a" }
 twig = { package = "php2rust-twig", git = "https://github.com/php2rust/twigphp--Twig-rs", rev = "b86307de6f19a24373076b7e1ba0546651ee3623" }
-symfony-finder = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "3203cbf214ec38d6ab47c054677c97b004d3ef51" }
-symfony-form = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "3203cbf214ec38d6ab47c054677c97b004d3ef51" }
-symfony-doctrine-bridge = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "3203cbf214ec38d6ab47c054677c97b004d3ef51" }
-symfony-deprecation-contracts = { package = "php2rust-symfony-deprecation-contracts", git = "https://github.com/php2rust/symfony--symfony-rs", rev = "3203cbf214ec38d6ab47c054677c97b004d3ef51" }
+symfony-finder = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "fc2b83717ce9e2bb3df5c4f777ecb892bf7a4c2a" }
+symfony-form = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "fc2b83717ce9e2bb3df5c4f777ecb892bf7a4c2a" }
+symfony-doctrine-bridge = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "fc2b83717ce9e2bb3df5c4f777ecb892bf7a4c2a" }
+symfony-deprecation-contracts = { package = "php2rust-symfony-deprecation-contracts", git = "https://github.com/php2rust/symfony--symfony-rs", rev = "fc2b83717ce9e2bb3df5c4f777ecb892bf7a4c2a" }
 
 # The Doctrine libraries, at the revisions symfony--symfony-rs uses.
 php2rust-doctrine-orm = { git = "https://github.com/php2rust/doctrine--orm-rs", rev = "b0e9b02efa6b2ce9bf1b0c830867720ab014895f" }
@@ -46,13 +46,13 @@ rstest = { version = "0.29.1", default-features = false }
 # its old URL too (a GitHub redirect to the same repository): one rev for
 # both, so the build has one php2rust-value type.
 [patch."https://github.com/php2rust/compatibility-tools"]
-php2rust-value = { git = "https://github.com/php2rust/compatibility-tools-rs", rev = "27d81b4e2438468ce0ca6c771d3206905faf4bab" }
-php2rust-regex = { git = "https://github.com/php2rust/compatibility-tools-rs", rev = "27d81b4e2438468ce0ca6c771d3206905faf4bab" }
-php2rust-dom = { git = "https://github.com/php2rust/compatibility-tools-rs", rev = "27d81b4e2438468ce0ca6c771d3206905faf4bab" }
-php2rust-dom-html = { git = "https://github.com/php2rust/compatibility-tools-rs", rev = "27d81b4e2438468ce0ca6c771d3206905faf4bab" }
-php2rust-date = { git = "https://github.com/php2rust/compatibility-tools-rs", rev = "27d81b4e2438468ce0ca6c771d3206905faf4bab" }
-php2rust-intl = { git = "https://github.com/php2rust/compatibility-tools-rs", rev = "27d81b4e2438468ce0ca6c771d3206905faf4bab" }
-php2rust-test-support = { git = "https://github.com/php2rust/compatibility-tools-rs", rev = "27d81b4e2438468ce0ca6c771d3206905faf4bab" }
+php2rust-value = { git = "https://github.com/php2rust/compatibility-tools-rs", rev = "463cb48f7604d6d484dc5fa819623f44b8620f9e" }
+php2rust-regex = { git = "https://github.com/php2rust/compatibility-tools-rs", rev = "463cb48f7604d6d484dc5fa819623f44b8620f9e" }
+php2rust-dom = { git = "https://github.com/php2rust/compatibility-tools-rs", rev = "463cb48f7604d6d484dc5fa819623f44b8620f9e" }
+php2rust-dom-html = { git = "https://github.com/php2rust/compatibility-tools-rs", rev = "463cb48f7604d6d484dc5fa819623f44b8620f9e" }
+php2rust-date = { git = "https://github.com/php2rust/compatibility-tools-rs", rev = "463cb48f7604d6d484dc5fa819623f44b8620f9e" }
+php2rust-intl = { git = "https://github.com/php2rust/compatibility-tools-rs", rev = "463cb48f7604d6d484dc5fa819623f44b8620f9e" }
+php2rust-test-support = { git = "https://github.com/php2rust/compatibility-tools-rs", rev = "463cb48f7604d6d484dc5fa819623f44b8620f9e" }
 
 # Lints for every member (`[lints] workspace = true`), the same rule set as
 # symfony-rs and php2rust-compatibility-tools, plus the Google Rust style
