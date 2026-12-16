@@ -38,6 +38,8 @@ twig = { workspace = true }
 
 [dev-dependencies]
 php-value = { workspace = true, features = ["vectors"] }
+# ConnectionFactoryTest creates pdo_mysql connections (no query is run).
+php2rust-doctrine-dbal = { workspace = true, features = ["pdo_mysql"] }
 rstest = { workspace = true }
 serde_json = { workspace = true }
 # YamlReferenceDumper, for the recorded reference dumps.
