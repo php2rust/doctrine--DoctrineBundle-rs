@@ -50,6 +50,7 @@ use symfony_dependency_injection::service_locator::ServiceLocator;
 use symfony_doctrine_bridge::container_aware_event_manager::{
     ContainerAwareEventManager, InitialListener, ListenerRef,
 };
+use symfony_doctrine_bridge::types as bridge_types;
 use symfony_event_dispatcher::EventSubscriber;
 use symfony_event_dispatcher::dependency_injection::CallableObject;
 use symfony_http_kernel::services::{arc_of, argument};
@@ -190,6 +191,24 @@ pub fn register_classes(registry: &mut ClassRegistry) {
     register_orm(registry);
     register_listeners(registry);
     bridge::register_classes(registry);
+    bridge_types::register_classes(registry);
+}
+
+/// `ConnectionFactory`'s `?ServiceProviderInterface $types`.
+fn types_argument(arguments: &PhpArray) -> Result<Option<Arc<ServiceLocator>>> {
+    let types = argument(arguments, 0, "types");
+    if types.is_null() {
+        return Ok(None);
+    }
+    arc_of::<ServiceLocator>(&types).map(Some).ok_or_else(|| {
+        type_error(
+            CONNECTION_FACTORY,
+            0,
+            "types",
+            "?Symfony\\Contracts\\Service\\ServiceProviderInterface",
+            &types,
+        )
+    })
 }
 
 fn register_dbal(registry: &mut ClassRegistry) {
@@ -241,8 +260,7 @@ fn register_dbal(registry: &mut ClassRegistry) {
         ))
     });
     add(registry, CONNECTION_FACTORY, |arguments| {
-        // `$types`: the bridge's date point types, which are not ported,
-        // are not registered.
+        let types = types_argument(arguments)?;
         let parser = argument(arguments, 1, "dsnParser");
         let parser = if parser.is_null() {
             None
@@ -261,7 +279,7 @@ fn register_dbal(registry: &mut ClassRegistry) {
         Ok(ServiceObject::with_methods(
             CONNECTION_FACTORY,
             &[],
-            Arc::new(ConnectionFactory::new(parser)),
+            Arc::new(ConnectionFactory::new(types, parser)),
             CONNECTION_FACTORY_METHODS,
         ))
     });
