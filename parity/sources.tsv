@@ -28,3 +28,4 @@ crates/doctrine-bundle/src/services/orm.rs	doctrine/doctrine-bundle	src/ManagerC
 crates/doctrine-bundle/src/services/property_info.rs	doctrine/doctrine-bundle	src/PropertyInfo/DoctrineExtractor.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
 crates/doctrine-bundle/src/services/registry.rs	doctrine/doctrine-bundle	src/Registry.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
 crates/doctrine-bundle/src/twig/doctrine_extension.rs	doctrine/doctrine-bundle	src/Twig/DoctrineExtension.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
+crates/doctrine-bundle/tests/connection_factory_test.rs	doctrine/doctrine-bundle	tests/ConnectionFactoryTest.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f

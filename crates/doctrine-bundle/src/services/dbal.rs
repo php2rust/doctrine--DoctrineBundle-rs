@@ -11,8 +11,9 @@
 //!
 //! `DebugMiddleware` is a pass-through here: it records queries for the
 //! profiler's data collector, which is not ported (its data holder holds
-//! no queries). Mapping types and custom DBAL types (`$types`) other than
-//! the bridge's date point types are refused.
+//! no queries). Mapping types are refused. The types the container gives
+//! (`$types`) go to the DBAL type registry, but the bridge's date point
+//! types, which symfony-rs does not port.
 //!
 //! `DoctrineBundle` source copyright (c) Fabien Potencier, Doctrine Project;
 //! symfony/doctrine-bridge source copyright (c) Fabien Potencier;
@@ -29,7 +30,7 @@
 )]
 
 use std::fmt;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use php_value::{Key, PhpArray, PhpString, Thrown, Value};
@@ -39,13 +40,18 @@ use php2rust_doctrine_dbal::driver::{
     BoxFuture, Connection as DriverConnection, Driver, PlatformBox,
 };
 use php2rust_doctrine_dbal::exception::Exception;
-use php2rust_doctrine_dbal::schema::{DefaultSchemaManagerFactory, SchemaManagerFactory};
+use php2rust_doctrine_dbal::platforms::AbstractPlatform;
+use php2rust_doctrine_dbal::schema::{
+    DefaultSchemaManagerFactory, SchemaManagerFactory, TypeObject,
+};
 use php2rust_doctrine_dbal::tools::DsnParser;
+use php2rust_doctrine_dbal::types::{ConversionError, PhpMappingType, Type, get_type_registry};
 use php2rust_doctrine_dbal::{
-    Configuration, Connection, DriverManager, StaticServerVersionProvider,
+    Configuration, Connection, DriverManager, ParameterType, StaticServerVersionProvider,
 };
 use php2rust_doctrine_orm::run_now::run_now;
 use symfony_dependency_injection::container_interface::{ContainerProtected, InvalidBehavior};
+use symfony_dependency_injection::service_locator::ServiceLocator;
 use symfony_event_dispatcher::{
     Callable, EventDispatcherInterface, EventObject, EventSubscriber, Subscription, UndefinedMethod,
 };
@@ -90,8 +96,164 @@ fn get<'a>(array: &'a PhpArray, key: &str) -> Option<&'a Value> {
     array.get(&Key::from(key)).filter(|v| !v.is_null())
 }
 
+/// The bridge's date point types: symfony-rs does not port them, so
+/// [`ConnectionFactory`] leaves them out of the type registry.
+const UNPORTED_TYPES: [&str; 3] = [
+    "Symfony\\Bridge\\Doctrine\\Types\\DatePointType",
+    "Symfony\\Bridge\\Doctrine\\Types\\DayPointType",
+    "Symfony\\Bridge\\Doctrine\\Types\\TimePointType",
+];
+
+/// `$types->get($typeName)`, as a DBAL type.
+fn locator_type(locator: &ServiceLocator, type_name: &str) -> Result<Arc<dyn Type>, Thrown> {
+    let service = locator
+        .get(type_name)
+        .map_err(|e| Thrown::new(e.class(), e.message(), e.code()))?;
+    TypeObject::of(&service).cloned().ok_or_else(|| {
+        Thrown::new(
+            "TypeError",
+            format!(
+                "Doctrine\\DBAL\\Types\\TypeRegistry::register(): Argument #2 ($type) must be of type Doctrine\\DBAL\\Types\\Type, {} given",
+                service.debug_type()
+            ),
+            0,
+        )
+    })
+}
+
+/// The type to register under `type_name`: the container's instance, or,
+/// when the container is creating a service (the connection, whose
+/// factory registers the types) and cannot give it yet, a
+/// [`DeferredType`] that gets it at its first use.
+fn registered_type(
+    locator: &Arc<ServiceLocator>,
+    type_name: &str,
+    class: &str,
+) -> Result<Arc<dyn Type>, Thrown> {
+    match locator_type(locator, type_name) {
+        Ok(dbal_type) => Ok(dbal_type),
+        Err(e) if e.class.ends_with("LogicException") => Ok(Arc::new(DeferredType {
+            class: class.to_owned(),
+            types: Arc::clone(locator),
+            type_name: type_name.to_owned(),
+            type_: OnceLock::new(),
+        })),
+        Err(e) => Err(e),
+    }
+}
+
+/// A type of the container that the builder could not create while it
+/// was busy (this port's container builder creates one service at a
+/// time): the service is got at the first call, then each call goes to
+/// it. PHP registers the instance itself.
+struct DeferredType {
+    class: String,
+    types: Arc<ServiceLocator>,
+    type_name: String,
+    type_: OnceLock<Arc<dyn Type>>,
+}
+
+impl fmt::Debug for DeferredType {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("DeferredType")
+            .field("class", &self.class)
+            .finish_non_exhaustive()
+    }
+}
+
+impl DeferredType {
+    /// The container's instance.
+    fn get(&self) -> Result<&Arc<dyn Type>, Thrown> {
+        if let Some(type_) = self.type_.get() {
+            return Ok(type_);
+        }
+        let type_ = locator_type(&self.types, &self.type_name)?;
+        Ok(self.type_.get_or_init(|| type_))
+    }
+
+    /// The container's instance for a method that cannot fail; `None`
+    /// (the `Type` defaults) when the container cannot give it.
+    fn try_get(&self) -> Option<&Arc<dyn Type>> {
+        self.get().ok()
+    }
+}
+
+impl Type for DeferredType {
+    fn class(&self) -> &str {
+        &self.class
+    }
+
+    fn convert_to_database_value(
+        &self,
+        value: &Value,
+        platform: &dyn AbstractPlatform,
+    ) -> Result<Value, ConversionError> {
+        self.get()?.convert_to_database_value(value, platform)
+    }
+
+    fn convert_to_php_value(
+        &self,
+        value: &Value,
+        platform: &dyn AbstractPlatform,
+    ) -> Result<Value, ConversionError> {
+        self.get()?.convert_to_php_value(value, platform)
+    }
+
+    fn get_sql_declaration(
+        &self,
+        column: &PhpArray,
+        platform: &dyn AbstractPlatform,
+    ) -> Result<PhpString, Exception> {
+        self.get()
+            .map_err(|e| Exception::new(UNRESOLVED_TYPE, e.message))?
+            .get_sql_declaration(column, platform)
+    }
+
+    fn get_binding_type(&self) -> ParameterType {
+        self.try_get()
+            .map_or(ParameterType::String, |type_| type_.get_binding_type())
+    }
+
+    fn convert_to_database_value_sql(
+        &self,
+        sql_expr: &[u8],
+        platform: &dyn AbstractPlatform,
+    ) -> PhpString {
+        self.try_get().map_or_else(
+            || PhpString::from(sql_expr),
+            |type_| type_.convert_to_database_value_sql(sql_expr, platform),
+        )
+    }
+
+    fn convert_to_php_value_sql(
+        &self,
+        sql_expr: &[u8],
+        platform: &dyn AbstractPlatform,
+    ) -> PhpString {
+        self.try_get().map_or_else(
+            || PhpString::from(sql_expr),
+            |type_| type_.convert_to_php_value_sql(sql_expr, platform),
+        )
+    }
+
+    fn get_mapped_database_types(&self, platform: &dyn AbstractPlatform) -> Vec<PhpString> {
+        self.try_get()
+            .map_or_else(Vec::new, |type_| type_.get_mapped_database_types(platform))
+    }
+
+    fn php_mapping_type(&self) -> Option<PhpMappingType> {
+        self.try_get().and_then(|type_| type_.php_mapping_type())
+    }
+}
+
+/// The class of the exception `getSQLDeclaration()` throws for a
+/// [`DeferredType`] the container cannot give.
+const UNRESOLVED_TYPE: &str = "Symfony\\Component\\DependencyInjection\\Exception\\LogicException";
+
 /// `final class ConnectionFactory`.
 pub struct ConnectionFactory {
+    /// `$types`, until `initializeTypes()` registered them.
+    types: Mutex<Option<Arc<ServiceLocator>>>,
     dsn_parser: DsnParser,
 }
 
@@ -104,10 +266,42 @@ impl fmt::Debug for ConnectionFactory {
 impl ConnectionFactory {
     /// `new ConnectionFactory($types, $dsnParser)`.
     #[must_use]
-    pub fn new(dsn_parser: Option<DsnParser>) -> Self {
+    pub fn new(types: Option<Arc<ServiceLocator>>, dsn_parser: Option<DsnParser>) -> Self {
         Self {
+            types: Mutex::new(types),
             dsn_parser: dsn_parser.unwrap_or_else(|| DsnParser::new(DEFAULT_SCHEME_MAP.to_vec())),
         }
+    }
+
+    /// `initializeTypes()`: registers the types built by the container in
+    /// the global type registry.
+    ///
+    /// The types are registered as instances, so they keep the
+    /// dependencies injected by the container. They are registered
+    /// globally too, because Doctrine ORM before 3.8 resolves them through
+    /// the global registry instead of the type provider of the connection.
+    fn initialize_types(&self) -> Result<(), Thrown> {
+        let Some(locator) = lock(&self.types).take() else {
+            return Ok(());
+        };
+
+        let registry = get_type_registry();
+
+        for (type_name, definition) in locator.get_provided_services() {
+            let class = definition.trim_start_matches('?');
+            if UNPORTED_TYPES.contains(&class) {
+                continue;
+            }
+            let dbal_type = registered_type(&locator, &type_name, class)?;
+
+            let registered = if registry.has(&type_name) {
+                registry.override_type(&type_name, dbal_type)
+            } else {
+                registry.register(&type_name, dbal_type)
+            };
+            registered.map_err(|e| Thrown::new(e.class(), e.message(), 0))?;
+        }
+        Ok(())
     }
 
     /// `createConnection($params, $config, $mappingTypes)`.
@@ -117,6 +311,8 @@ impl ConnectionFactory {
         config: Option<Configuration>,
         mapping_types: &PhpArray,
     ) -> Result<Connection, Thrown> {
+        self.initialize_types()?;
+
         let mut params = self.parse_database_url(params)?;
 
         // URL support for PrimaryReplicaConnection

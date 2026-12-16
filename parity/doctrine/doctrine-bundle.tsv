@@ -14,7 +14,7 @@ tests/Command/DropDatabaseDoctrineTest.php	DropDatabaseDoctrineTest::testExecute
 tests/Command/DropDatabaseDoctrineTest.php	DropDatabaseDoctrineTest::testExecuteWithoutOptionForceWillFailWithAttentionMessage	pending	
 tests/Command/DropDatabaseDoctrineTest.php	DropDatabaseDoctrineTest::testItThrowsWhenUsingIfExistsWithAnIncompatibleDriver	pending	
 tests/Command/Proxy/InfoDoctrineCommandTest.php	InfoDoctrineCommandTest::testExecute	pending	
-tests/ConnectionFactoryTest.php	ConnectionFactoryTest::testConfigTypesAreRegisteredAsInstances	pending	
+tests/ConnectionFactoryTest.php	ConnectionFactoryTest::testConfigTypesAreRegisteredAsInstances	ported	crates/doctrine-bundle/tests/connection_factory_test.rs::testConfigTypesAreRegisteredAsInstances
 tests/ConnectionFactoryTest.php	ConnectionFactoryTest::testConnectionCharsetFromUrl	pending	
 tests/ConnectionFactoryTest.php	ConnectionFactoryTest::testDbnameSuffix	pending	
 tests/ConnectionFactoryTest.php	ConnectionFactoryTest::testDbnameSuffixForReplicas	pending	
@@ -22,8 +22,8 @@ tests/ConnectionFactoryTest.php	ConnectionFactoryTest::testDbnameSuffixWithChars
 tests/ConnectionFactoryTest.php	ConnectionFactoryTest::testDefaultCharsetMySql	pending	
 tests/ConnectionFactoryTest.php	ConnectionFactoryTest::testDefaultCharsetNonMySql	pending	
 tests/ConnectionFactoryTest.php	ConnectionFactoryTest::testDefaultCollationMySql	pending	
-tests/ConnectionFactoryTest.php	ConnectionFactoryTest::testServiceTypesAreRegisteredAsInstances	pending	
-tests/ConnectionFactoryTest.php	ConnectionFactoryTest::testServiceTypesAreRegisteredWithoutDeprecation	pending	
+tests/ConnectionFactoryTest.php	ConnectionFactoryTest::testServiceTypesAreRegisteredAsInstances	n/a: requiresTypeProvider() skips it below DBAL 4.6; the DBAL port has no type provider	
+tests/ConnectionFactoryTest.php	ConnectionFactoryTest::testServiceTypesAreRegisteredWithoutDeprecation	n/a: requiresTypeProvider() skips it below DBAL 4.6; the DBAL port has no type provider	
 tests/ContainerTest.php	ContainerTest::testContainer	pending	
 tests/ContainerTest.php	ContainerTest::testEntityValueResolverExpressionLanguageUsesTheSystemCache	pending	
 tests/DataCollector/DoctrineDataCollectorTest.php	DoctrineDataCollectorTest::testCollectDoesNotInitializeUnusedLazyManagers	pending	

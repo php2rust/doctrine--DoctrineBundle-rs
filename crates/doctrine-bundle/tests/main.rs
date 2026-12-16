@@ -11,5 +11,6 @@
 )]
 
 mod configuration_recorded;
+mod connection_factory_test;
 mod dump;
 mod extension_recorded;
