@@ -4,9 +4,10 @@
 //! second level cache.
 //!
 //! The bridge's collector is held, not extended: `collect()` runs it
-//! first, and its data (`getQueries()`) is read through it. A Rust
-//! manager is never an uninitialized lazy object, so every manager is
-//! inspected. A class has no source file, so `file` and `line` of an
+//! first, and its data (`getQueries()`) is read through it. A manager
+//! that is an uninitialized lazy ghost (the ORM's
+//! `EntityManager::is_uninitialized_lazy_object()`) is not inspected.
+//! A class has no source file, so `file` and `line` of an
 //! entity are `false`, as for a PHP internal class. The cache loggers of
 //! the ORM cannot be told apart (`CacheLogger` has no downcast), so the
 //! statistics logger is never found: `log_enabled` stays `false` and the
@@ -29,7 +30,6 @@ use php2rust_doctrine_orm::entity_manager_interface::{EntityManagerInterface, en
 use php2rust_doctrine_orm::mapping::ClassMetadata;
 use php2rust_doctrine_orm::tools::schema_validator::SchemaValidator;
 use php2rust_doctrine_persistence::ManagerRegistry;
-use php2rust_doctrine_persistence::mapping::AbstractClassMetadataFactory as _;
 use symfony_doctrine_bridge::data_collector::DoctrineDataCollector as BaseCollector;
 use symfony_doctrine_bridge::middleware::debug::DebugDataHolder;
 use symfony_http_foundation::request::Request;
@@ -46,6 +46,8 @@ pub struct DoctrineDataCollector {
     parent: BaseCollector,
     registry: Arc<dyn ManagerRegistry>,
     should_validate_schema: bool,
+    /// `$secondLevelCacheManagers`.
+    second_level_cache_managers: Vec<String>,
     /// `$this->data` beyond the bridge's: `entities`, `errors`, `caches`
     /// and `entityCounts`.
     data: PhpArray,
@@ -126,14 +128,13 @@ impl DoctrineDataCollector {
     /// $debugDataHolder, $secondLevelCacheManagers)`.
     ///
     /// `$secondLevelCacheManagers` names the managers whose second level
-    /// cache is reported while they are uninitialized lazy objects: no
-    /// Rust manager is one, so it is not read.
+    /// cache is reported while they are uninitialized lazy objects.
     #[must_use]
     pub fn new(
         registry: Arc<dyn ManagerRegistry>,
         should_validate_schema: bool,
         debug_data_holder: Option<Arc<DebugDataHolder>>,
-        _second_level_cache_managers: &[String],
+        second_level_cache_managers: &[String],
     ) -> Self {
         let debug_data_holder =
             debug_data_holder.unwrap_or_else(|| Arc::new(DebugDataHolder::new()));
@@ -142,6 +143,7 @@ impl DoctrineDataCollector {
             parent: BaseCollector::new(Arc::clone(&registry), debug_data_holder),
             registry,
             should_validate_schema,
+            second_level_cache_managers: second_level_cache_managers.to_vec(),
             data: PhpArray::new(),
             invalid_entity_count: None,
             managed_entity_count: None,
@@ -343,6 +345,17 @@ impl DataCollectorInterface for DoctrineDataCollector {
             let key = Key::from(name.as_str());
             if self.should_validate_schema {
                 entities.insert(key.clone(), Value::Array(PhpArray::new()));
+            }
+
+            entity_counts.insert(key.clone(), Value::Array(PhpArray::new()));
+
+            // A manager that was not used during the request has nothing to report
+            if em.is_uninitialized_lazy_object() {
+                if self.second_level_cache_managers.contains(&name) {
+                    caches.insert("enabled", Value::Bool(true));
+                }
+
+                continue;
             }
 
             if self.should_validate_schema {
