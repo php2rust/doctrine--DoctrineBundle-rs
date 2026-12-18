@@ -26,7 +26,7 @@ use symfony_dependency_injection::compiler::{
     CompilerPassInterface, Pass, PassType, ResolveChildDefinitionsPass,
 };
 use symfony_dependency_injection::{
-    ContainerBuilder, Definition, InvalidBehavior, ParameterBag, Result,
+    ContainerBuilder, Definition, ParameterBag, Result,
 };
 use symfony_doctrine_bridge::dependency_injection::compiler_pass::RegisterEventListenersAndSubscribersPass;
 
@@ -89,14 +89,6 @@ fn aliased_definition(container: &ContainerBuilder, id: &str) -> Definition {
         .get_alias(id)
         .unwrap_or_else(|e| panic!("{id}: {}", e.message()));
     definition(container, &alias.id())
-}
-
-/// `$container->get($id)`.
-fn service(container: &mut ContainerBuilder, id: &str) -> Value {
-    container
-        .get(id, InvalidBehavior::Exception)
-        .unwrap_or_else(|e| panic!("{id}: {}: {}", e.class(), e.message()))
-        .unwrap_or_else(|| panic!("{id}: no service"))
 }
 
 /// A compiler pass for `loadContainer()`.
