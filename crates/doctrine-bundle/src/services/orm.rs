@@ -39,10 +39,13 @@ use php2rust_doctrine_event_manager::{
     EventArgs, EventListener, EventListenerRegistry, EventManager, ListenerError,
 };
 use php2rust_doctrine_orm::cache::pool::{ArrayAdapter, CacheItemPool};
+use php2rust_doctrine_orm::cache::{CacheConfiguration, CacheFactory, RegionsConfiguration};
 use php2rust_doctrine_orm::configuration::Configuration;
 use php2rust_doctrine_orm::entity_manager::EntityManager;
+use php2rust_doctrine_orm::entity_manager_interface::EntityManagerInterface;
 use php2rust_doctrine_orm::event::LoadClassMetadataEventArgs;
 use php2rust_doctrine_orm::mapping::ClassMetadata as OrmClassMetadata;
+use php2rust_doctrine_orm::query::SqlFilter;
 use php2rust_doctrine_orm::mapping::driver::{AttributeDriver, XmlDriver};
 use php2rust_doctrine_orm::mapping::entity_listener_resolver::EntityListenerResolver;
 use php2rust_doctrine_orm::mapping::naming_strategy::NamingStrategy;
@@ -306,14 +309,110 @@ pub fn bundle_mapping_driver(
 }
 
 /// `Doctrine\Bundle\DoctrineBundle\ManagerConfigurator`: enables the
-/// configured filters. Filters are not ported: a configurator with
-/// filters is refused.
+/// configured filters of an entity manager, with their default
+/// parameters.
 #[derive(Debug, Default)]
-pub struct ManagerConfigurator;
+pub struct ManagerConfigurator {
+    enabled_filters: Vec<String>,
+    filters_parameters: Vec<(String, PhpArray)>,
+}
+
+impl ManagerConfigurator {
+    /// `new ManagerConfigurator($enabledFilters, $filtersParameters)`.
+    #[must_use]
+    pub const fn new(
+        enabled_filters: Vec<String>,
+        filters_parameters: Vec<(String, PhpArray)>,
+    ) -> Self {
+        Self {
+            enabled_filters,
+            filters_parameters,
+        }
+    }
+
+    /// `configure($entityManager)`.
+    pub fn configure(&self, entity_manager: &dyn EntityManagerInterface) -> Result<(), Thrown> {
+        self.enable_filters(entity_manager)
+    }
+
+    /// `enableFilters($entityManager)`: enables filters for a given entity
+    /// manager.
+    fn enable_filters(&self, entity_manager: &dyn EntityManagerInterface) -> Result<(), Thrown> {
+        if self.enabled_filters.is_empty() {
+            return Ok(());
+        }
+
+        let filter_collection = entity_manager.get_filters();
+        for filter in &self.enabled_filters {
+            self.set_filter_parameters(filter, &filter_collection.enable(filter)?)?;
+        }
+        Ok(())
+    }
+
+    /// `setFilterParameters($name, $filter)`: sets default parameters for a
+    /// given filter.
+    fn set_filter_parameters(&self, name: &str, filter: &SqlFilter) -> Result<(), Thrown> {
+        let Some((_, parameters)) = self
+            .filters_parameters
+            .iter()
+            .find(|(filter, parameters)| filter == name && !parameters.is_empty())
+        else {
+            return Ok(());
+        };
+
+        for (param_name, param_value) in parameters.iter() {
+            let param_name = param_name.to_value();
+            filter.set_parameter(&string(&param_name), param_value.clone(), None)?;
+        }
+        Ok(())
+    }
+}
 
 /// `ManagerConfigurator::configure($entityManager)`.
 pub const MANAGER_CONFIGURATOR_METHODS: &[Method<ManagerConfigurator>] =
-    &[("configure", |_, _| Ok(Value::Null))];
+    &[("configure", |configurator, args| {
+        let entity_manager = arg(args, 0);
+        let entity_manager = ObjectManagerObject::entity_manager_of(&entity_manager).ok_or_else(|| {
+            Thrown::new(
+                "TypeError",
+                format!(
+                    "Doctrine\\Bundle\\DoctrineBundle\\ManagerConfigurator::configure(): Argument #1 ($entityManager) must be of type Doctrine\\ORM\\EntityManagerInterface, {} given",
+                    entity_manager.debug_type()
+                ),
+                0,
+            )
+        })?;
+        configurator.configure(entity_manager.as_ref())?;
+        Ok(Value::Null)
+    })];
+
+/// The second level cache configuration's setters the container calls.
+pub const CACHE_CONFIGURATION_METHODS: &[Method<CacheConfiguration>] = &[
+    ("setCacheFactory", |config, args| {
+        let factory = object(
+            args,
+            "Doctrine\\ORM\\Cache\\CacheConfiguration::setCacheFactory",
+            0,
+            "factory",
+            "Doctrine\\ORM\\Cache\\CacheFactory",
+            ServiceObject::<dyn CacheFactory>::of,
+        )?;
+        config.set_cache_factory(factory);
+        Ok(Value::Null)
+    }),
+    ("setRegionsConfiguration", |config, args| {
+        let regions = object(
+            args,
+            "Doctrine\\ORM\\Cache\\CacheConfiguration::setRegionsConfiguration",
+            0,
+            "regionsConfig",
+            "Doctrine\\ORM\\Cache\\RegionsConfiguration",
+            ServiceObject::<RegionsConfiguration>::of,
+        )?;
+        config.set_regions_configuration(regions);
+        Ok(Value::Null)
+    }),
+];
 
 /// The ORM configuration setters the container calls.
 pub const CONFIGURATION_METHODS: &[Method<Configuration>] = &[
@@ -325,6 +424,26 @@ pub const CONFIGURATION_METHODS: &[Method<Configuration>] = &[
             "entityNamespaces",
         )?;
         config.set_entity_namespaces(string_map(&namespaces));
+        Ok(Value::Null)
+    }),
+    ("addFilter", |config, args| {
+        config.add_filter(&string(&arg(args, 0)), &string(&arg(args, 1)));
+        Ok(Value::Null)
+    }),
+    ("setSecondLevelCacheEnabled", |config, args| {
+        config.set_second_level_cache_enabled(arg(args, 0).is_truthy());
+        Ok(Value::Null)
+    }),
+    ("setSecondLevelCacheConfiguration", |config, args| {
+        let cache_config = object(
+            args,
+            "Doctrine\\ORM\\Configuration::setSecondLevelCacheConfiguration",
+            0,
+            "cacheConfig",
+            "Doctrine\\ORM\\Cache\\CacheConfiguration",
+            ServiceObject::<CacheConfiguration>::of,
+        )?;
+        config.set_second_level_cache_configuration(cache_config);
         Ok(Value::Null)
     }),
     ("enableNativeLazyObjects", |config, args| {
@@ -488,8 +607,36 @@ fn cache(args: &[Value], method: &str) -> Result<Arc<dyn CacheItemPool>, Thrown>
         0,
         "cache",
         "Psr\\Cache\\CacheItemPoolInterface",
-        |value| ServiceObject::<dyn CacheItemPool>::of(value).or_else(|| symfony_array_pool(value)),
+        cache_pool,
     )
+}
+
+/// The ORM pool of a PSR-6 cache service, whose class
+/// [`pool_class()`] tells afterwards.
+pub fn cache_pool(value: &Value) -> Option<Arc<dyn CacheItemPool>> {
+    let pool = ServiceObject::<dyn CacheItemPool>::of(value).or_else(|| symfony_array_pool(value))?;
+    if let Value::Object(object) = value {
+        let mut classes = POOL_CLASSES.lock().unwrap_or_else(super::ignore_poison);
+        classes.retain(|(pool, _)| pool.strong_count() > 0);
+        classes.push((Arc::downgrade(&pool), object.class().to_owned()));
+    }
+    Some(pool)
+}
+
+/// The service class of each pool a setter got.
+static POOL_CLASSES: Mutex<Vec<(Weak<dyn CacheItemPool>, String)>> = Mutex::new(Vec::new());
+
+/// `get_class($cache)`: the class of the cache service an ORM pool came
+/// from (Rust: the pool is the Rust object, the service PHP's).
+#[must_use]
+pub fn pool_class(pool: &Arc<dyn CacheItemPool>) -> Option<String> {
+    POOL_CLASSES
+        .lock()
+        .unwrap_or_else(super::ignore_poison)
+        .iter()
+        .rev()
+        .find(|(known, _)| ptr::addr_eq(known.as_ptr(), Arc::as_ptr(pool)))
+        .map(|(_, class)| class.clone())
 }
 
 /// `Symfony\Component\Cache\Adapter\ArrayAdapter`.

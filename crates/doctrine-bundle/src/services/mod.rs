@@ -33,6 +33,9 @@ use php2rust_doctrine_dbal::logging::Middleware as LoggingMiddleware;
 use php2rust_doctrine_dbal::schema::SchemaManagerFactory;
 use php2rust_doctrine_dbal::tools::DsnParser;
 use php2rust_doctrine_event_manager::{EventListener, ListenerError};
+use php2rust_doctrine_orm::cache::{
+    CacheConfiguration, CacheFactory, DefaultCacheFactory, RegionsConfiguration,
+};
 use php2rust_doctrine_orm::configuration::Configuration as OrmConfiguration;
 use php2rust_doctrine_orm::mapping::entity_listener_resolver::EntityListenerResolver;
 use php2rust_doctrine_orm::mapping::naming_strategy::{DefaultNamingStrategy, NamingStrategy};
@@ -85,6 +88,10 @@ const DEBUG_DATA_HOLDER: &str =
 const ARRAY_OBJECT: &str = "ArrayObject";
 const ORM_CONFIGURATION: &str = "Doctrine\\ORM\\Configuration";
 const ARRAY_ADAPTER: &str = "Symfony\\Component\\Cache\\Adapter\\ArrayAdapter";
+const PHP_ARRAY_ADAPTER: &str = "Symfony\\Component\\Cache\\Adapter\\PhpArrayAdapter";
+const CACHE_CONFIGURATION: &str = "Doctrine\\ORM\\Cache\\CacheConfiguration";
+const REGIONS_CONFIGURATION: &str = "Doctrine\\ORM\\Cache\\RegionsConfiguration";
+const DEFAULT_CACHE_FACTORY: &str = "Doctrine\\ORM\\Cache\\DefaultCacheFactory";
 const NAMING_STRATEGY: &str = "Doctrine\\ORM\\Mapping\\DefaultNamingStrategy";
 const QUOTE_STRATEGY: &str = "Doctrine\\ORM\\Mapping\\DefaultQuoteStrategy";
 const TYPED_FIELD_MAPPER: &str = "Doctrine\\ORM\\Mapping\\DefaultTypedFieldMapper";
@@ -534,6 +541,55 @@ const CONNECTION_FACTORY_METHODS: &[object::Method<ConnectionFactory>] = &[(
 )];
 
 #[expect(clippy::too_many_lines, reason = "one constructor per service class")]
+/// The second level cache's configuration, regions configuration and
+/// default cache factory (without regions or loggers of their own).
+fn register_second_level_cache(registry: &mut ClassRegistry) {
+    add(registry, CACHE_CONFIGURATION, |_| {
+        Ok(ServiceObject::with_methods(
+            CACHE_CONFIGURATION,
+            &[],
+            Arc::new(CacheConfiguration::new()),
+            orm::CACHE_CONFIGURATION_METHODS,
+        ))
+    });
+    add(registry, REGIONS_CONFIGURATION, |arguments| {
+        let int = |position, name| match argument(arguments, position, name) {
+            Value::Int(value) => value,
+            other => other.to_php_string().and_then(|s| s.to_string_lossy().parse().ok()).unwrap_or_default(),
+        };
+        let regions = RegionsConfiguration::new(int(0, "defaultLifetime"), int(1, "defaultLockLifetime"));
+        Ok(ServiceObject::value(
+            REGIONS_CONFIGURATION,
+            &[],
+            Arc::new(regions),
+        ))
+    });
+    add(registry, DEFAULT_CACHE_FACTORY, |arguments| {
+        let regions = required(
+            arguments,
+            DEFAULT_CACHE_FACTORY,
+            0,
+            "cacheConfig",
+            REGIONS_CONFIGURATION,
+            ServiceObject::<RegionsConfiguration>::of,
+        )?;
+        let pool = required(
+            arguments,
+            DEFAULT_CACHE_FACTORY,
+            1,
+            "cacheItemPool",
+            "Psr\\Cache\\CacheItemPoolInterface",
+            orm::cache_pool,
+        )?;
+        let factory: Arc<dyn CacheFactory> = Arc::new(DefaultCacheFactory::new(regions, pool));
+        Ok(ServiceObject::value(
+            DEFAULT_CACHE_FACTORY,
+            &["Doctrine\\ORM\\Cache\\CacheFactory"],
+            factory,
+        ))
+    });
+}
+
 fn register_orm(registry: &mut ClassRegistry) {
     add(registry, ORM_CONFIGURATION, |_| {
         Ok(ServiceObject::with_methods(
@@ -558,6 +614,27 @@ fn register_orm(registry: &mut ClassRegistry) {
             pool,
         ))
     });
+    add(registry, PHP_ARRAY_ADAPTER, |arguments| {
+        // The values the ORM caches are Rust objects, which the PHP file
+        // cannot hold: the adapter is its fallback pool.
+        let pool = required(
+            arguments,
+            PHP_ARRAY_ADAPTER,
+            1,
+            "fallbackPool",
+            "Symfony\\Component\\Cache\\Adapter\\AdapterInterface",
+            ServiceObject::<dyn CacheItemPool>::of,
+        )?;
+        Ok(ServiceObject::value(
+            PHP_ARRAY_ADAPTER,
+            &[
+                "Psr\\Cache\\CacheItemPoolInterface",
+                "Symfony\\Contracts\\Cache\\CacheInterface",
+            ],
+            pool,
+        ))
+    });
+    register_second_level_cache(registry);
     add(registry, NAMING_STRATEGY, |_| {
         let strategy: Arc<dyn NamingStrategy> = Arc::new(DefaultNamingStrategy::new());
         Ok(ServiceObject::value(
@@ -625,13 +702,24 @@ fn register_orm(registry: &mut ClassRegistry) {
         ))
     });
     add(registry, MANAGER_CONFIGURATOR, |arguments| {
-        if !array(arguments, MANAGER_CONFIGURATOR, 0, "enabledFilters")?.is_empty() {
-            return Err(not_ported(MANAGER_CONFIGURATOR, "an enabled filter"));
-        }
+        let enabled_filters = array(arguments, MANAGER_CONFIGURATOR, 0, "enabledFilters")?
+            .values()
+            .map(string)
+            .collect();
+        let filters_parameters = array(arguments, MANAGER_CONFIGURATOR, 1, "filtersParameters")?
+            .iter()
+            .map(|(name, parameters)| {
+                let parameters = match parameters {
+                    Value::Array(parameters) => parameters.clone(),
+                    _ => PhpArray::new(),
+                };
+                (string(&name.to_value()), parameters)
+            })
+            .collect();
         Ok(ServiceObject::with_methods(
             MANAGER_CONFIGURATOR,
             &[],
-            Arc::new(ManagerConfigurator),
+            Arc::new(ManagerConfigurator::new(enabled_filters, filters_parameters)),
             orm::MANAGER_CONFIGURATOR_METHODS,
         ))
     });

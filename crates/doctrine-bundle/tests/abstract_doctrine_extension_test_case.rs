@@ -25,6 +25,7 @@ use doctrine_bundle::dependency_injection::compiler::{
 };
 use doctrine_bundle::services::dbal::ConnectionService;
 use doctrine_bundle::services::object::ServiceObject;
+use doctrine_bundle::services::orm::pool_class;
 use php_value::{Key, PhpArray, Value, php_array};
 use symfony_dependency_injection::compiler::{
     CompilerPassInterface, Pass, PassType, ResolveChildDefinitionsPass,
@@ -33,6 +34,7 @@ use symfony_dependency_injection::{
     ContainerBuilder, Definition, InvalidBehavior, ParameterBag, Result,
 };
 use symfony_doctrine_bridge::dependency_injection::compiler_pass::RegisterEventListenersAndSubscribersPass;
+use symfony_doctrine_bridge::form::values::ObjectManagerObject;
 
 use crate::di_support::{
     TESTS, arr, assert_dic_constructor_arguments, assert_dic_definition_class,
@@ -824,6 +826,41 @@ pub trait AbstractDoctrineExtensionTestCase {
         clippy::too_many_lines,
         reason = "upstream's test, assertion by assertion"
     )]
+    fn testCacheConfig(
+        &self,
+        expected_class: Option<&str>,
+        entity_manager_name: &str,
+        cache_getter: Option<&str>,
+    ) {
+        let mut container = self.load_container("orm_caches");
+
+        let entity_manager_id = format!("doctrine.orm.{entity_manager_name}_entity_manager");
+
+        let em = container
+            .get(&entity_manager_id, InvalidBehavior::Exception)
+            .unwrap_or_else(|e| panic!("{entity_manager_id}: {}: {}", e.class(), e.message()))
+            .and_then(|em| ObjectManagerObject::entity_manager_of(&em))
+            .unwrap_or_else(|| panic!("{entity_manager_id} is not an EntityManager"));
+
+        let Some(cache_getter) = cache_getter else {
+            return;
+        };
+
+        let configuration = em.get_configuration();
+        let cache = match cache_getter {
+            "getMetadataCache" => configuration.get_metadata_cache(),
+            other => panic!("{other} is not a cache getter of the provider"),
+        };
+
+        match expected_class {
+            None => assert!(cache.is_none()),
+            Some(expected_class) => {
+                let cache = cache.expect("a cache");
+                assert_eq!(Some(expected_class.to_owned()), pool_class(&cache));
+            }
+        }
+    }
+
     fn testSecondLevelCache(&self) {
         let container = self.load_container("orm_second_level_cache");
 
@@ -962,6 +999,33 @@ pub trait AbstractDoctrineExtensionTestCase {
                 "Symfony\\Bundle\\DoctrineBundle\\Tests\\DependencyInjection\\TestHydrator"
             ]),
         );
+    }
+
+    fn testAddFilter(&self) {
+        let mut container = self.load_container("orm_filters");
+
+        let def = definition(&container, "doctrine.orm.default_configuration");
+        let args = [
+            php_array!["soft_delete", test_class("TestFilter")],
+            php_array!["myFilter", test_class("TestFilter")],
+        ];
+        assert_dic_definition_method_call_count(&def, "addFilter", &args, 2);
+
+        let def = definition(&container, "doctrine.orm.default_manager_configurator");
+        assert_dic_constructor_arguments(
+            &def,
+            php_array![
+                php_array!["soft_delete", "myFilter"],
+                php_array!["myFilter" => php_array!["myParameter" => "myValue", "mySecondParameter" => "mySecondValue"]],
+            ],
+        );
+
+        let entity_manager = container
+            .get("doctrine.orm.entity_manager", InvalidBehavior::Exception)
+            .unwrap_or_else(|e| panic!("{}: {}", e.class(), e.message()))
+            .and_then(|em| ObjectManagerObject::entity_manager_of(&em))
+            .expect("doctrine.orm.entity_manager is an entity manager");
+        assert_eq!(2, entity_manager.get_filters().get_enabled_filters().len());
     }
 
     fn testResolveTargetEntity(&self) {
@@ -1529,6 +1593,14 @@ pub trait AbstractDoctrineExtensionTestCase {
         assert_same(false, at(&collector_definition.arguments(), 1), "");
     }
 
+    fn testNativeLazyObjectsWithoutConfig(&self) {
+        assert!(native_lazy_objects_enabled(&mut self.load_container("orm_native_lazy_objects_default")));
+    }
+
+    fn testNativeLazyObjectsWithConfigTrue(&self) {
+        assert!(native_lazy_objects_enabled(&mut self.load_container("orm_native_lazy_objects_enable")));
+    }
+
     fn testNativeLazyObjectsWithConfigFalse(&self) {
         assert_throws(
             self.try_load_container("orm_native_lazy_objects_disable", &["XmlBundle"], None),
@@ -1573,6 +1645,17 @@ pub trait AbstractDoctrineExtensionTestCase {
 
         Ok(container)
     }
+}
+
+/// `$container->get('doctrine.orm.entity_manager')->getConfiguration()->isNativeLazyObjectsEnabled()`.
+fn native_lazy_objects_enabled(container: &mut ContainerBuilder) -> bool {
+    container
+        .get("doctrine.orm.entity_manager", InvalidBehavior::Exception)
+        .unwrap_or_else(|e| panic!("{}: {}", e.class(), e.message()))
+        .and_then(|em| ObjectManagerObject::entity_manager_of(&em))
+        .expect("doctrine.orm.entity_manager is an entity manager")
+        .get_configuration()
+        .is_native_lazy_objects_enabled()
 }
 
 /// `$container->addCompilerPass($pass)`.

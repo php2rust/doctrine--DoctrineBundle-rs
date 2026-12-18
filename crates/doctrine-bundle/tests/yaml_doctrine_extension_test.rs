@@ -15,6 +15,7 @@
 use std::sync::{Arc, LazyLock};
 
 use php_value::Value;
+use rstest::rstest;
 use symfony_config::FileLocator;
 use symfony_dependency_injection::loader::{
     IgnoreErrors, YamlFileLoader, from_config_error, shared,
@@ -24,6 +25,10 @@ use symfony_yaml::inline::Environment;
 
 use crate::abstract_doctrine_extension_test_case::AbstractDoctrineExtensionTestCase;
 use crate::di_support::dir;
+
+/// `ArrayAdapter::class`, `PhpArrayAdapter::class`.
+const ARRAY_ADAPTER: &str = "Symfony\\Component\\Cache\\Adapter\\ArrayAdapter";
+const PHP_ARRAY_ADAPTER: &str = "Symfony\\Component\\Cache\\Adapter\\PhpArrayAdapter";
 
 /// The constants the fixtures name with `!php/const`.
 static YAML_ENVIRONMENT: LazyLock<Arc<Environment>> = LazyLock::new(|| {
@@ -285,4 +290,38 @@ fn testNativeLazyObjectsWithConfigFalse() {
 #[test]
 fn testDbalSchemaFilterNewConfig() {
     run(YamlDoctrineExtensionTest::testDbalSchemaFilterNewConfig);
+}
+
+#[test]
+fn testAddFilter() {
+    run(YamlDoctrineExtensionTest::testAddFilter);
+}
+
+/// `cacheConfigProvider()`.
+#[rstest]
+#[case::metadata_cache_none(Some(PHP_ARRAY_ADAPTER), "metadata_cache_none", Some("getMetadataCache"))]
+#[case::metadata_cache_pool(Some(ARRAY_ADAPTER), "metadata_cache_pool", Some("getMetadataCache"))]
+#[case::metadata_cache_service_psr6(
+    Some(ARRAY_ADAPTER),
+    "metadata_cache_service_psr6",
+    Some("getMetadataCache")
+)]
+#[case::second_level_cache_pool(None, "second_level_cache_pool", None)]
+#[case::second_level_cache_service_psr6(None, "second_level_cache_service_psr6", None)]
+fn testCacheConfig(
+    #[case] expected_class: Option<&str>,
+    #[case] entity_manager_name: &str,
+    #[case] cache_getter: Option<&str>,
+) {
+    run(|test| test.testCacheConfig(expected_class, entity_manager_name, cache_getter));
+}
+
+#[test]
+fn testNativeLazyObjectsWithoutConfig() {
+    run(YamlDoctrineExtensionTest::testNativeLazyObjectsWithoutConfig);
+}
+
+#[test]
+fn testNativeLazyObjectsWithConfigTrue() {
+    run(YamlDoctrineExtensionTest::testNativeLazyObjectsWithConfigTrue);
 }
