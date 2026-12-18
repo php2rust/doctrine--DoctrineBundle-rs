@@ -18,7 +18,7 @@
 )]
 
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, LazyLock, PoisonError};
+use std::sync::{Arc, LazyLock, Once, PoisonError};
 use std::{env, fs, process};
 
 use doctrine_bundle::DoctrineBundle;
@@ -101,6 +101,26 @@ fn platform() -> Platform {
     }
 }
 
+/// The files of symfony/validator's constraint validators, empty:
+/// FrameworkBundle's `validator.php` loads `{validators_dir}/*Validator.php`
+/// as services, which globs the directory.
+fn validator_files() {
+    const DIR: &str = "ROOT/vendor/symfony/validator/Constraints/";
+    fs::create_dir_all(DIR.replace("ROOT", &ROOT)).expect("validator dir");
+    for file in DATA["classes"]
+        .as_array()
+        .expect("classes")
+        .iter()
+        .filter_map(|class| class["file"].as_str())
+    {
+        if let Some(name) = file.strip_prefix(DIR)
+            && !name.contains('/')
+        {
+            fs::write(file.replace("ROOT", &ROOT), b"").expect("validator file");
+        }
+    }
+}
+
 /// What a test's subclass adds to `registerContainerConfiguration()`.
 type Configure = Box<dyn Fn(&mut ContainerBuilder) -> Result<()> + Send + Sync>;
 
@@ -117,8 +137,10 @@ impl TestKernel {
     /// `new TestKernel()`.
     pub fn new() -> Self {
         static KERNELS: AtomicUsize = AtomicUsize::new(0);
+        static FILES: Once = Once::new();
         install();
         orm_fixtures::declare();
+        FILES.call_once(validator_files);
         Self {
             classes: Arc::new(classes()),
             // symfony/console is installed.
