@@ -14,6 +14,9 @@ mod abstract_doctrine_extension_test_case;
 mod bundle_configuration_builder;
 mod bundle_test;
 mod cache_schema_subscriber_test;
+mod cache_warmer {
+    mod doctrine_metadata_cache_warmer_test;
+}
 mod command {
     mod create_database_doctrine_test;
     mod drop_database_doctrine_test;

@@ -27,6 +27,8 @@ php2rust-doctrine-persistence = { workspace = true }
 php2rust-regex = { workspace = true }
 psr-container = { workspace = true }
 psr-log = { workspace = true }
+# PhpArrayAdapter, for the metadata cache warmer.
+symfony-cache = { workspace = true }
 symfony-config = { workspace = true }
 # The commands (src/Command).
 symfony-console = { workspace = true }
