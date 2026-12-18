@@ -154,6 +154,11 @@ impl TestKernel {
                     symfony_console_dependency_injection::CONSOLE_BUNDLE,
                     symfony_console_dependency_injection::ConsoleBundle::required_bundles(),
                     || Arc::new(symfony_console_dependency_injection::ConsoleBundle::bundle()),
+                )
+                .with(
+                    FrameworkBundle::CLASS,
+                    FrameworkBundle::required_bundles(),
+                    || Arc::new(FrameworkBundle::new(platform())),
                 ),
             project_dir: format!(
                 "{}/sf_kernel_{}",
