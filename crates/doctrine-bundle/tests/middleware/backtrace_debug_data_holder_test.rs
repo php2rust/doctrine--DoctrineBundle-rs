@@ -90,7 +90,11 @@ impl BacktraceDebugDataHolderTest {
             panic!("a backtrace");
         };
         let last_call = at(&backtrace, 0);
-        assert_eq!(string(&field(&last_call, "class")), type_name::<Self>());
+        assert_eq!(
+            string(&field(&last_call, "class")),
+            type_name::<Self>(),
+            "{backtrace:?}"
+        );
         assert_eq!(string(&field(&last_call, "function")), "testBacktracesEnabled");
     }
 
