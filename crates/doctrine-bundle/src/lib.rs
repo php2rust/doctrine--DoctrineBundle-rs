@@ -7,8 +7,10 @@ pub mod config;
 pub mod container;
 pub mod dbal;
 pub mod dependency_injection;
+pub mod deprecations;
 pub mod doctrine_bundle;
 pub mod mapping;
+pub mod repository;
 pub mod services;
 pub mod twig;
 

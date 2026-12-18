@@ -18,6 +18,7 @@ path = "tests/main.rs"
 [dependencies]
 dbal-psr-log = { workspace = true }
 php-value = { workspace = true }
+php2rust-doctrine-collections = { workspace = true }
 php2rust-doctrine-dbal = { workspace = true }
 php2rust-doctrine-event-manager = { workspace = true }
 php2rust-doctrine-orm = { workspace = true }

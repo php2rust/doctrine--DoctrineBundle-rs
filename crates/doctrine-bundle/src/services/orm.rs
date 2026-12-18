@@ -3,8 +3,7 @@
 //! `DoctrineBundle`'s configuration defines them: the ORM `Configuration` with the setters
 //! the container calls, the mapping drivers (attribute, simplified XML,
 //! the chain and the bundle's `MappingDriver`), the caches, the
-//! strategies, the bundle's `ContainerRepositoryFactory` and
-//! `ManagerConfigurator`, the event
+//! strategies, the bundle's `ManagerConfigurator`, the event
 //! manager and the entity manager.
 //!
 //! Rust differences:
@@ -24,7 +23,6 @@
 //! distributed under MIT.
 //!
 //! Upstream: doctrine/doctrine-bundle src/Mapping/MappingDriver.php
-//! Upstream: doctrine/doctrine-bundle src/Repository/ContainerRepositoryFactory.php
 //! Upstream: doctrine/doctrine-bundle src/ManagerConfigurator.php
 
 #![expect(
@@ -43,8 +41,6 @@ use php2rust_doctrine_event_manager::{
 use php2rust_doctrine_orm::cache::pool::{ArrayAdapter, CacheItemPool};
 use php2rust_doctrine_orm::configuration::Configuration;
 use php2rust_doctrine_orm::entity_manager::EntityManager;
-use php2rust_doctrine_orm::entity_manager_interface::EntityManagerInterface;
-use php2rust_doctrine_orm::entity_repository::EntityRepository;
 use php2rust_doctrine_orm::event::LoadClassMetadataEventArgs;
 use php2rust_doctrine_orm::mapping::ClassMetadata as OrmClassMetadata;
 use php2rust_doctrine_orm::mapping::driver::{AttributeDriver, XmlDriver};
@@ -52,7 +48,7 @@ use php2rust_doctrine_orm::mapping::entity_listener_resolver::EntityListenerReso
 use php2rust_doctrine_orm::mapping::naming_strategy::NamingStrategy;
 use php2rust_doctrine_orm::mapping::quote_strategy::QuoteStrategy;
 use php2rust_doctrine_orm::mapping::typed_field_mapper::TypedFieldMapper;
-use php2rust_doctrine_orm::repository::{DefaultRepositoryFactory, RepositoryFactory};
+use php2rust_doctrine_orm::repository::RepositoryFactory;
 use php2rust_doctrine_orm::tools::attach_entity_listeners_listener::AttachEntityListenersListener;
 use php2rust_doctrine_persistence::mapping::ClassMetadata;
 use php2rust_doctrine_persistence::mapping::driver::{
@@ -307,56 +303,6 @@ pub fn bundle_mapping_driver(
 ) -> Value {
     let driver: Arc<dyn MappingDriver> = Arc::new(BundleMappingDriver::new(driver, locator));
     DriverObject::value(BUNDLE_MAPPING_DRIVER, DRIVER_INTERFACES, driver)
-}
-
-/// `Doctrine\Bundle\DoctrineBundle\Repository\ContainerRepositoryFactory`.
-///
-/// A repository class that is a service of the locator is not ported;
-/// other repositories are made as the ORM's default factory makes them.
-pub struct ContainerRepositoryFactory {
-    container: Arc<ServiceLocator>,
-    default: DefaultRepositoryFactory,
-}
-
-impl fmt::Debug for ContainerRepositoryFactory {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("ContainerRepositoryFactory")
-            .finish_non_exhaustive()
-    }
-}
-
-impl ContainerRepositoryFactory {
-    /// `new ContainerRepositoryFactory($container)`.
-    #[must_use]
-    pub fn new(container: Arc<ServiceLocator>) -> Self {
-        Self {
-            container,
-            default: DefaultRepositoryFactory::new(),
-        }
-    }
-}
-
-impl RepositoryFactory for ContainerRepositoryFactory {
-    fn get_repository(
-        &self,
-        entity_manager: &Arc<dyn EntityManagerInterface>,
-        entity_name: &str,
-    ) -> Result<Arc<EntityRepository>, Thrown> {
-        let metadata = entity_manager.get_class_metadata(entity_name)?;
-        let custom = metadata.read().custom_repository_class_name.clone();
-        if let Some(custom) = custom
-            && self.container.has(&custom)
-        {
-            return Err(Thrown::new(
-                "LogicException",
-                format!(
-                    "Doctrine\\Bundle\\DoctrineBundle\\Repository\\ContainerRepositoryFactory: the repository service \"{custom}\" is not ported."
-                ),
-                0,
-            ));
-        }
-        self.default.get_repository(entity_manager, entity_name)
-    }
 }
 
 /// `Doctrine\Bundle\DoctrineBundle\ManagerConfigurator`: enables the

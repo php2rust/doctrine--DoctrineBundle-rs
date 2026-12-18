@@ -35,7 +35,13 @@ mod mapping {
 mod middleware {
     mod idle_connection_middleware_test;
 }
+mod orm_fixtures;
 mod registry_test;
+mod repository {
+    mod container_repository_factory_test;
+    mod service_entity_repository_test;
+    mod stub_entity_manager;
+}
 mod twig {
     mod doctrine_extension_test;
 }

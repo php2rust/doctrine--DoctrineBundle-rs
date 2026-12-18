@@ -11,7 +11,7 @@
 # (COMPOSER_PREFER_SOURCE=1 installs from Git where dist archives are not
 # reachable; CA_BUNDLE names a CA file for a proxy).
 #
-# Targets: configuration, extension
+# Targets: configuration, extension, orm-fixtures
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
@@ -50,5 +50,6 @@ install
 case "$target" in
     configuration) record configuration configuration.json ;;
     extension) record extension extension.json ;;
+    orm-fixtures) record orm_fixtures orm_fixtures.json ;;
     *) echo "unknown target: $target" >&2; exit 2 ;;
 esac

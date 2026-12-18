@@ -61,12 +61,13 @@ use self::dbal::{
 };
 pub use self::object::ServiceObject;
 use self::orm::{
-    AttachEntityListeners, ContainerRepositoryFactory, DriverObject, EventManagerService,
+    AttachEntityListeners, DriverObject, EventManagerService,
     ListenerObject, ManagerConfigurator, SchemaListener,
 };
 use self::registry::{Registry, RegistryService};
 use crate::container::psr_container_of;
 use crate::mapping::{ContainerEntityListenerResolver, EntityListenerServiceResolver};
+use crate::repository::ContainerRepositoryFactory;
 
 const CONNECTION_FACTORY: &str = "Doctrine\\Bundle\\DoctrineBundle\\ConnectionFactory";
 const DSN_PARSER: &str = "Doctrine\\DBAL\\Tools\\DsnParser";
@@ -518,16 +519,16 @@ fn register_orm(registry: &mut ClassRegistry) {
         ))
     });
     add(registry, REPOSITORY_FACTORY, |arguments| {
-        let locator = required(
+        let container = required(
             arguments,
             REPOSITORY_FACTORY,
             0,
             "container",
             "Psr\\Container\\ContainerInterface",
-            arc_of::<ServiceLocator>,
+            psr_container_of,
         )?;
         let factory: Arc<dyn RepositoryFactory> =
-            Arc::new(ContainerRepositoryFactory::new(locator));
+            Arc::new(ContainerRepositoryFactory::new(container));
         Ok(ServiceObject::value(
             REPOSITORY_FACTORY,
             &["Doctrine\\ORM\\Repository\\RepositoryFactory"],
