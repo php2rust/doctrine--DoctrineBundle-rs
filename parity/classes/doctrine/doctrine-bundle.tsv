@@ -16,13 +16,13 @@ src/ConnectionFactory.php	ConnectionFactory	173	ported	crates/doctrine-bundle/sr
 src/Controller/ProfilerController.php	ProfilerController	86	pending	
 src/DataCollector/DoctrineDataCollector.php	DoctrineDataCollector	275	pending	
 src/Dbal/ManagerRegistryAwareConnectionProvider.php	ManagerRegistryAwareConnectionProvider	25	pending	
-src/Dbal/RegexSchemaAssetFilter.php	RegexSchemaAssetFilter	19	pending	
-src/Dbal/SchemaAssetsFilterManager.php	SchemaAssetsFilterManager	20	pending	
+src/Dbal/RegexSchemaAssetFilter.php	RegexSchemaAssetFilter	19	ported	crates/doctrine-bundle/src/dbal/regex_schema_asset_filter.rs
+src/Dbal/SchemaAssetsFilterManager.php	SchemaAssetsFilterManager	20	ported	crates/doctrine-bundle/src/dbal/schema_assets_filter_manager.rs
 src/Dbal/TypeProviderGlobalFallback.php	TypeProviderGlobalFallback	42	pending	
 src/DependencyInjection/Compiler/CacheSchemaSubscriberPass.php	CacheSchemaSubscriberPass	27	ported	crates/doctrine-bundle/src/dependency_injection/compiler/cache_schema_subscriber_pass.rs
 src/DependencyInjection/Compiler/DbalSchemaFilterPass.php	DbalSchemaFilterPass	36	ported	crates/doctrine-bundle/src/dependency_injection/compiler/dbal_schema_filter_pass.rs
 src/DependencyInjection/Compiler/DecoratedEntityManagersPass.php	DecoratedEntityManagersPass	50	ported	crates/doctrine-bundle/src/dependency_injection/compiler/decorated_entity_managers_pass.rs
-src/DependencyInjection/Compiler/DoctrineOrmMappingsPass.php	DoctrineOrmMappingsPass	70	pending	
+src/DependencyInjection/Compiler/DoctrineOrmMappingsPass.php	DoctrineOrmMappingsPass	70	ported	crates/doctrine-bundle/src/dependency_injection/compiler/doctrine_orm_mappings_pass.rs
 src/DependencyInjection/Compiler/EntityAutoDiscoveryPass.php	EntityAutoDiscoveryPass	27	ported	crates/doctrine-bundle/src/dependency_injection/compiler/entity_auto_discovery_pass.rs
 src/DependencyInjection/Compiler/EntityListenerPass.php	EntityListenerPass	118	ported	crates/doctrine-bundle/src/dependency_injection/compiler/entity_listener_pass.rs
 src/DependencyInjection/Compiler/EntityValueResolverExpressionLanguageProviderPass.php	EntityValueResolverExpressionLanguageProviderPass	24	ported	crates/doctrine-bundle/src/dependency_injection/compiler/entity_value_resolver_expression_language_provider_pass.rs
@@ -37,8 +37,8 @@ src/DependencyInjection/DoctrineExtension.php	DoctrineExtension	1088	ported	crat
 src/DoctrineBundle.php	DoctrineBundle	116	ported	crates/doctrine-bundle/src/doctrine_bundle.rs
 src/ManagerConfigurator.php	ManagerConfigurator	36	ported	crates/doctrine-bundle/src/services/orm.rs
 src/Mapping/ClassMetadataFactory.php	ClassMetadataFactory	22	pending	
-src/Mapping/ContainerEntityListenerResolver.php	ContainerEntityListenerResolver	62	ported	crates/doctrine-bundle/src/services/orm.rs
-src/Mapping/EntityListenerServiceResolver.php	EntityListenerServiceResolver	7	pending	
+src/Mapping/ContainerEntityListenerResolver.php	ContainerEntityListenerResolver	62	ported	crates/doctrine-bundle/src/mapping/container_entity_listener_resolver.rs
+src/Mapping/EntityListenerServiceResolver.php	EntityListenerServiceResolver	7	ported	crates/doctrine-bundle/src/mapping/entity_listener_service_resolver.rs
 src/Mapping/MappingDriver.php	MappingDriver	41	ported	crates/doctrine-bundle/src/services/orm.rs
 src/Middleware/BacktraceDebugDataHolder.php	BacktraceDebugDataHolder	54	ported	crates/doctrine-bundle/src/services/dbal.rs
 src/Middleware/ConnectionNameAwareInterface.php	ConnectionNameAwareInterface	6	pending	
