@@ -40,8 +40,9 @@ mod registry_test;
 mod repository {
     mod container_repository_factory_test;
     mod service_entity_repository_test;
-    mod stub_entity_manager;
 }
+mod stub_entity_manager;
+mod test_kernel;
 mod twig {
     mod doctrine_extension_test;
 }

@@ -30,7 +30,7 @@ use php2rust_doctrine_orm::repository::RepositoryFactory;
 use php2rust_doctrine_persistence::php_reflection::{ClassInfo, register_class};
 use symfony_dependency_injection::Container;
 
-use super::stub_entity_manager::StubEntityManager;
+use crate::stub_entity_manager::StubEntityManager;
 
 /// `StubRepository::class`.
 const STUB_REPOSITORY: &str = "Doctrine\\Bundle\\DoctrineBundle\\Tests\\Repository\\Fixtures\\StubRepository";

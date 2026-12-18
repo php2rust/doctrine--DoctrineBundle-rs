@@ -29,8 +29,26 @@ namespace {
 
     /** The fixture files and directories, relative to upstream's tests/. */
     const FIXTURES = [
+        'DependencyInjection/Fixtures/Bundles/AttributesBundle/Entity',
+        'DependencyInjection/Fixtures/Bundles/RepositoryServiceBundle/Entity',
+        'DependencyInjection/Fixtures/Bundles/RepositoryServiceBundle/Repository',
+        'DependencyInjection/Fixtures/TestDefaultRepoEntityProxy.php',
         'Repository/Fixtures/Article.php',
     ];
+
+    // composer.json's autoload-dev
+    spl_autoload_register(static function (string $class): void {
+        foreach (['Doctrine\\Bundle\\DoctrineBundle\\Tests\\' => UPSTREAM.'/tests/', 'Fixtures\\' => UPSTREAM.'/tests/DependencyInjection/Fixtures/'] as $prefix => $dir) {
+            if (str_starts_with($class, $prefix)) {
+                $file = $dir.str_replace('\\', '/', substr($class, strlen($prefix))).'.php';
+                if (is_file($file)) {
+                    require $file;
+                }
+
+                return;
+            }
+        }
+    });
 
     /** Mapping attributes as [class, typed public properties]. */
     function attributes(array $reflectionAttributes): array

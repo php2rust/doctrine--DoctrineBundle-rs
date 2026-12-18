@@ -6,10 +6,12 @@
 //!
 //! The container holds the connections and managers as PHP objects: a
 //! connection is a [`ConnectionService`](super::dbal::ConnectionService)
-//! object and a manager the bridge's `ObjectManagerObject`. Rust has no
-//! lazy objects: an entity manager service is built or not
-//! (`isUninitialized()` is `!initialized()`), and resetting it removes
-//! the built one, so that the next `get()` builds a new one.
+//! object and a manager the bridge's `ObjectManagerObject`. A lazy
+//! entity manager service is the container's lazy proxy
+//! (`isUninitialized()` asks it); the registry hands out the manager it
+//! proxies, initialized. Resetting a manager removes the built service,
+//! so that the next `get()` builds a new one (PHP resets the lazy object
+//! in place).
 //!
 //! `new ReflectionClass($class)`: a class persistence's class registry
 //! declares is reflected there; another class the application's class
@@ -39,7 +41,9 @@ use php2rust_doctrine_persistence::{
 };
 use symfony_dependency_injection::container_interface::{ContainerProtected, InvalidBehavior};
 use symfony_dependency_injection::service_locator::ServiceLocator;
-use symfony_dependency_injection::service_object::initialize_lazy_object;
+use symfony_dependency_injection::service_object::{
+    initialize_lazy_object, is_uninitialized_lazy_object,
+};
 use symfony_doctrine_bridge::form::values::ObjectManagerObject;
 use symfony_doctrine_bridge::manager_registry::{ManagerContainer, ManagerRegistry};
 use symfony_doctrine_bridge::manager_registry_object::{ManagerRegistryObject, Method};
@@ -107,6 +111,7 @@ impl ManagerContainer for Container {
 /// `class Registry extends ManagerRegistry implements ResetInterface`.
 pub struct Registry {
     base: ManagerRegistry,
+    container: Arc<dyn ContainerProtected>,
     metadata_drivers: Option<Arc<ServiceLocator>>,
     decorated_managers: Vec<(String, String)>,
 }
@@ -141,7 +146,8 @@ impl Registry {
             Some(PROXY.to_owned()),
         );
         Self {
-            base: ManagerRegistry::new(state, Arc::new(Container(container))),
+            base: ManagerRegistry::new(state, Arc::new(Container(Arc::clone(&container)))),
+            container,
             metadata_drivers,
             decorated_managers,
         }
@@ -156,7 +162,8 @@ impl Registry {
     }
 
     fn reset_or_clear_manager(&self, manager_name: &str, service_id: &str) -> Result<(), Thrown> {
-        if !self.base.container().initialized(service_id) {
+        // `$r->isUninitializedLazyObject($manager)`
+        if self.is_uninitialized(service_id)? {
             return Ok(());
         }
         let Service::Manager(manager) = self.base.container().get(service_id)? else {
@@ -173,7 +180,6 @@ impl Registry {
                 1,
             ));
         };
-        // The manager is built (no uninitialized lazy object here).
         if entity_manager.is_open() {
             entity_manager.clear()?;
             return Ok(());
@@ -185,7 +191,7 @@ impl Registry {
     fn is_transient(&self, class: &str, name: &str, service_id: &str) -> Result<bool, Thrown> {
         if let Some(drivers) = &self.metadata_drivers
             && drivers.has(name)
-            && !self.base.container().initialized(service_id)
+            && self.is_uninitialized(service_id)?
         {
             let driver = drivers
                 .get(name)
@@ -211,6 +217,19 @@ impl Registry {
             }
         };
         manager.get_metadata_factory().is_transient(class)
+    }
+
+    /// `isUninitialized($serviceId)`: the service is not built, or is a
+    /// lazy object not initialized yet.
+    fn is_uninitialized(&self, service_id: &str) -> Result<bool, Thrown> {
+        if !self.container.initialized(service_id) {
+            return Ok(true);
+        }
+        let manager = self
+            .container
+            .get(service_id, InvalidBehavior::Exception)
+            .map_err(|e| Thrown::new(e.class(), e.message(), e.code()))?;
+        Ok(manager.is_some_and(|manager| is_uninitialized_lazy_object(&manager)))
     }
 }
 

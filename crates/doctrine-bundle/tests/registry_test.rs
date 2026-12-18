@@ -1,9 +1,10 @@
-//! `RegistryTest`: the unit tests over a plain container. The tests that
-//! boot `TestKernel` are not ported (see the parity table).
+//! `RegistryTest`: the unit tests over a plain container, and the tests
+//! that boot `TestKernel` ([`crate::test_kernel`]).
 //!
 //! `createStub(Connection::class)` is a `Connection` over an in-memory
-//! SQLite database, and `createStub(ObjectManager::class)` an object
-//! manager whose methods return their defaults.
+//! SQLite database, `createStub(ObjectManager::class)` an object manager
+//! whose methods return their defaults, and
+//! `createMock(EntityManagerInterface::class)` a [`StubEntityManager`].
 //!
 //! Upstream: doctrine/doctrine-bundle tests/RegistryTest.php
 
@@ -16,15 +17,27 @@ use std::sync::Arc;
 
 use doctrine_bundle::services::dbal::{self, ConnectionFactory};
 use doctrine_bundle::services::object::ServiceObject;
-use doctrine_bundle::services::registry::{Registry, RegistryService};
+use doctrine_bundle::services::registry::{Registry, RegistryService, registry_of};
 use php_value::{Object, PhpArray, Thrown, Value, php_array};
 use php2rust_doctrine_dbal::{Configuration, Connection};
+use php2rust_doctrine_orm::entity_manager_interface::entity_manager_of;
+use php2rust_doctrine_orm::object::construct;
+use php2rust_doctrine_orm::run_now::run_now;
 use php2rust_doctrine_persistence::mapping::{ClassMetadata, ClassMetadataFactory};
 use php2rust_doctrine_persistence::{
     ConnectionRegistry, ManagerRegistry, ObjectManager, ObjectRepository,
 };
 use symfony_dependency_injection::Container;
+use symfony_dependency_injection::container_interface::ContainerInterface;
+use symfony_dependency_injection::kernel::KernelInterface as _;
+use symfony_dependency_injection::service_object::{
+    ServiceObject as LazyServiceObject, initialize_lazy_object, is_uninitialized_lazy_object,
+};
 use symfony_doctrine_bridge::form::values::ObjectManagerObject;
+
+use crate::orm_fixtures;
+use crate::stub_entity_manager::StubEntityManager;
+use crate::test_kernel::{TestKernel, doctrine_orm, get};
 
 /// `createStub(ObjectManager::class)`.
 struct StubObjectManager;
@@ -271,4 +284,247 @@ fn testResetUnknownEntityManager() {
         registry.reset_manager(Some("default")),
         "Doctrine ORM Manager named \"default\" does not exist.",
     );
+}
+
+/// `createMock(EntityManagerInterface::class)` with `isOpen()` returning
+/// `true` and `expects($this->once())->method('clear')`; the inner
+/// manager is `newLazyGhost()` of `EntityManager` with an empty
+/// initializer.
+#[test]
+fn testResetClearsDecoratedEntityManagerWhoseInnerManagerIsUnused() {
+    // A decorator can work on another entity manager than the one it decorates, which then stays uninitialized
+    let decorator = StubEntityManager::mock(true);
+
+    let inner_manager = LazyServiceObject::lazy(
+        "Doctrine\\ORM\\EntityManager",
+        Vec::new(),
+        Vec::new(),
+        || Ok(LazyServiceObject::new("Doctrine\\ORM\\EntityManager").into_value()),
+    )
+    .into_value();
+
+    let container = Container::new(None);
+    let manager: Arc<dyn ObjectManager> = decorator.clone();
+    container
+        .set(
+            "doctrine.orm.default_entity_manager",
+            Some(ObjectManagerObject::value(&manager)),
+        )
+        .unwrap();
+    container
+        .set("decorator.inner", Some(inner_manager))
+        .unwrap();
+
+    let registry = Registry::new(
+        container,
+        Vec::new(),
+        vec![(
+            "default".to_owned(),
+            "doctrine.orm.default_entity_manager".to_owned(),
+        )],
+        "default",
+        "default",
+        None,
+        vec![(
+            "doctrine.orm.default_entity_manager".to_owned(),
+            "decorator.inner".to_owned(),
+        )],
+    );
+    registry.reset().unwrap();
+
+    assert_eq!(decorator.clears(), 1);
+}
+
+/// `TestCustomClassRepoEntity::class`.
+const TEST_CUSTOM_CLASS_REPO_ENTITY: &str =
+    "Fixtures\\Bundles\\RepositoryServiceBundle\\Entity\\TestCustomClassRepoEntity";
+
+/// `TestCustomClassRepoRepository::class`.
+const TEST_CUSTOM_CLASS_REPO_REPOSITORY: &str =
+    "Fixtures\\Bundles\\RepositoryServiceBundle\\Repository\\TestCustomClassRepoRepository";
+
+/// `TestDefaultRepoEntity::class`.
+const TEST_DEFAULT_REPO_ENTITY: &str =
+    "Fixtures\\Bundles\\RepositoryServiceBundle\\Entity\\TestDefaultRepoEntity";
+
+/// `TestDefaultRepoEntityProxy::class`.
+const TEST_DEFAULT_REPO_ENTITY_PROXY: &str =
+    "Doctrine\\Bundle\\DoctrineBundle\\Tests\\DependencyInjection\\Fixtures\\TestDefaultRepoEntityProxy";
+
+/// `TestCustomIdGeneratorEntity::class`.
+const TEST_CUSTOM_ID_GENERATOR_ENTITY: &str =
+    "Fixtures\\Bundles\\AttributesBundle\\Entity\\TestCustomIdGeneratorEntity";
+
+/// `TestClass::class`.
+const TEST_CLASS: &str = "Fixtures\\Bundles\\AttributesBundle\\Entity\\TestClass";
+
+/// The `doctrine` service, as the registry it is.
+fn doctrine(container: &Arc<dyn ContainerInterface>) -> Arc<dyn ManagerRegistry> {
+    registry_of(&get(container, "doctrine")).expect("a Registry")
+}
+
+/// `assertSame($em, $manager)`, `$em` the container's (lazy) service:
+/// the registry hands out the manager the service proxies.
+fn same_manager(em: &Value, manager: Option<Arc<dyn ObjectManager>>) -> bool {
+    let em = initialize_lazy_object(em).unwrap();
+    let em = ObjectManagerObject::manager_of(&em).expect("an object manager");
+    manager.is_some_and(|manager| same(&em, &manager))
+}
+
+/// `self::isUninitialized($manager)`.
+fn is_uninitialized(manager: &Value) -> bool {
+    is_uninitialized_lazy_object(manager)
+}
+
+/// `self::bootKernel($orm)`.
+fn boot_kernel(orm: PhpArray) -> Arc<dyn ContainerInterface> {
+    let kernel = TestKernel::with(move |container| doctrine_orm(container, orm.clone())).boot();
+    kernel.get_container().unwrap()
+}
+
+#[test]
+fn testIdentityMapsStayConsistentAfterReset() {
+    let kernel = TestKernel::new().boot();
+
+    let container = kernel.get_container().unwrap();
+    let registry = get(&container, "doctrine");
+    let entity_manager = entity_manager_of(
+        ObjectManagerObject::manager_of(
+            &initialize_lazy_object(&get(&container, "doctrine.orm.default_entity_manager"))
+                .unwrap(),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+
+    let repository = entity_manager
+        .get_repository(TEST_CUSTOM_CLASS_REPO_ENTITY)
+        .unwrap();
+    assert!(repository.instance_of(TEST_CUSTOM_CLASS_REPO_REPOSITORY));
+
+    let entity = construct(TEST_CUSTOM_CLASS_REPO_ENTITY, &[]).unwrap();
+    repository
+        .get_entity_manager()
+        .unwrap()
+        .persist(&entity)
+        .unwrap();
+
+    assert!(entity_manager.get_unit_of_work().is_entity_scheduled(&entity));
+    assert!(
+        repository
+            .get_entity_manager()
+            .unwrap()
+            .get_unit_of_work()
+            .is_entity_scheduled(&entity)
+    );
+
+    registry
+        .as_object()
+        .unwrap()
+        .call_method("reset", &[])
+        .unwrap()
+        .unwrap();
+
+    assert!(!entity_manager.get_unit_of_work().is_entity_scheduled(&entity));
+    assert!(
+        !repository
+            .get_entity_manager()
+            .unwrap()
+            .get_unit_of_work()
+            .is_entity_scheduled(&entity)
+    );
+
+    run_now(entity_manager.flush()).unwrap();
+}
+
+#[test]
+fn testGetManagerForClassDoesNotInitializeManagersThatDoNotMapTheClass() {
+    let container = boot_kernel(PhpArray::new());
+    let registry = doctrine(&container);
+    let em = get(&container, "doctrine.orm.default_entity_manager");
+
+    assert!(
+        registry
+            .get_manager_for_class(TEST_CUSTOM_CLASS_REPO_REPOSITORY)
+            .unwrap()
+            .is_none()
+    );
+    assert!(is_uninitialized(&em));
+
+    assert!(same_manager(
+        &em,
+        registry
+            .get_manager_for_class(TEST_CUSTOM_CLASS_REPO_ENTITY)
+            .unwrap()
+    ));
+    assert!(same_manager(
+        &em,
+        registry
+            .get_manager_for_class(TEST_DEFAULT_REPO_ENTITY_PROXY)
+            .unwrap()
+    ));
+}
+
+#[test]
+fn testGetManagerForClassWithSeveralManagers() {
+    let container = boot_kernel(php_array![
+        "entity_managers" => php_array![
+            "other" => php_array![
+                "mappings" => php_array![
+                    "AttributesBundle" => php_array![
+                        "type" => "attribute",
+                        "dir" => orm_fixtures::path("tests/DependencyInjection/Fixtures/Bundles/AttributesBundle/Entity"),
+                        "prefix" => "Fixtures\\Bundles\\AttributesBundle\\Entity",
+                    ],
+                    "RepositoryServiceBundle" => php_array![
+                        "type" => "attribute",
+                        "dir" => orm_fixtures::path("tests/DependencyInjection/Fixtures/Bundles/RepositoryServiceBundle/Entity"),
+                        "prefix" => "Fixtures\\Bundles\\RepositoryServiceBundle\\Entity",
+                    ],
+                ],
+            ],
+        ],
+    ]);
+
+    let registry = doctrine(&container);
+    let default = get(&container, "doctrine.orm.default_entity_manager");
+    let other = get(&container, "doctrine.orm.other_entity_manager");
+
+    assert!(same_manager(
+        &other,
+        registry
+            .get_manager_for_class(TEST_CUSTOM_ID_GENERATOR_ENTITY)
+            .unwrap()
+    ));
+    assert!(same_manager(
+        &default,
+        registry
+            .get_manager_for_class(TEST_DEFAULT_REPO_ENTITY)
+            .unwrap()
+    ));
+    assert!(registry.get_manager_for_class(TEST_CLASS).unwrap().is_none());
+    assert!(is_uninitialized(&default));
+    assert!(is_uninitialized(&other));
+
+    drop(
+        registry
+            .get_manager(Some("other"))
+            .unwrap()
+            .get_metadata_factory(),
+    );
+
+    assert!(same_manager(
+        &other,
+        registry
+            .get_manager_for_class(TEST_CUSTOM_ID_GENERATOR_ENTITY)
+            .unwrap()
+    ));
+    assert!(same_manager(
+        &default,
+        registry
+            .get_manager_for_class(TEST_DEFAULT_REPO_ENTITY)
+            .unwrap()
+    ));
+    assert!(registry.get_manager_for_class(TEST_CLASS).unwrap().is_none());
+    assert!(is_uninitialized(&default));
 }

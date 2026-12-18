@@ -1,4 +1,5 @@
-//! `createStub(EntityManagerInterface::class)` and
+//! `createStub(EntityManagerInterface::class)`,
+//! `createMock(EntityManagerInterface::class)` and
 //! `createStub(ManagerRegistry::class)`: test doubles whose configured
 //! methods (`$stub->method(...)->willReturn...`) answer as the test says,
 //! and whose other methods return their type's default (`null`, `false`,
@@ -14,6 +15,7 @@
 )]
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use php_value::{Object, PhpArray, Thrown, Value};
 use php2rust_doctrine_dbal::platforms::AbstractPlatform;
@@ -42,11 +44,14 @@ use php2rust_doctrine_persistence::{
 /// What `getClassMetadata()` answers.
 type ClassMetadataCallback = Box<dyn Fn(&str) -> Result<Arc<ClassMetadata>, Thrown> + Send + Sync>;
 
-/// `createStub(EntityManagerInterface::class)`, with `getClassMetadata()`
-/// and `getConfiguration()` configured.
+/// `createStub(EntityManagerInterface::class)`, with `getClassMetadata()`,
+/// `getConfiguration()` and `isOpen()` configured; it counts the calls of
+/// `clear()` (`expects($this->once())->method('clear')`).
 pub struct StubEntityManager {
     class_metadata: ClassMetadataCallback,
     configuration: Configuration,
+    open: bool,
+    clears: AtomicUsize,
 }
 
 /// A method the tests do not configure, whose result PHPUnit would stub.
@@ -63,7 +68,25 @@ impl StubEntityManager {
         Arc::new(Self {
             class_metadata: Box::new(class_metadata),
             configuration: Configuration::new(),
+            open: false,
+            clears: AtomicUsize::new(0),
         })
+    }
+
+    /// `createMock(EntityManagerInterface::class)` whose `isOpen()`
+    /// returns `open`.
+    pub fn mock(open: bool) -> Arc<Self> {
+        Arc::new(Self {
+            class_metadata: Box::new(|_| not_configured("getClassMetadata")),
+            configuration: Configuration::new(),
+            open,
+            clears: AtomicUsize::new(0),
+        })
+    }
+
+    /// How many times `clear()` was called.
+    pub fn clears(&self) -> usize {
+        self.clears.load(Ordering::SeqCst)
     }
 }
 
@@ -179,7 +202,7 @@ impl EntityManagerInterface for StubEntityManager {
     }
 
     fn is_open(&self) -> bool {
-        false
+        self.open
     }
 
     fn get_unit_of_work(&self) -> &UnitOfWork {
@@ -221,6 +244,7 @@ impl EntityManagerInterface for StubEntityManager {
     }
 
     fn clear(&self) -> Result<(), Thrown> {
+        self.clears.fetch_add(1, Ordering::SeqCst);
         Ok(())
     }
 

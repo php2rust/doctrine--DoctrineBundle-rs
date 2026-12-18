@@ -31,7 +31,7 @@ use php2rust_doctrine_orm::run_now::run_now;
 use php2rust_doctrine_orm::tools::SchemaTool;
 use php2rust_doctrine_persistence::{ManagerRegistry, ObjectManager};
 
-use super::stub_entity_manager::{StubEntityManager, StubManagerRegistry};
+use crate::stub_entity_manager::{StubEntityManager, StubManagerRegistry};
 use crate::orm_fixtures::{self, ARTICLE};
 
 /// `TestEntity::class` (no such class).

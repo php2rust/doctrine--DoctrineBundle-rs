@@ -16,7 +16,7 @@ use symfony_doctrine_bridge::test::recorded_classes;
 pub const ARTICLE: &str = "Doctrine\\Bundle\\DoctrineBundle\\Tests\\Repository\\Fixtures\\Article";
 
 /// Upstream's directory (`UPSTREAM` in the recording), with `/`.
-fn upstream() -> String {
+pub fn upstream() -> String {
     concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../upstream/doctrine/doctrine-bundle"
