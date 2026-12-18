@@ -269,3 +269,21 @@ pub fn doctrine_orm(container: &mut ContainerBuilder, orm: PhpArray) -> Result<(
     container.load_from_extension("doctrine", Some(php_array!["orm" => Value::Array(orm)]))?;
     Ok(())
 }
+
+#[test]
+fn debug_kernel_container() {
+    use symfony_http_kernel::kernel::KernelMethods as _;
+    let kernel = Kernel::create("test", true, TestKernel::new()).unwrap();
+    kernel.parent_initialize_bundles().unwrap();
+    let container = kernel.build_container().unwrap();
+    let mut container = container.lock().unwrap();
+    for id in ["event_dispatcher", "debug.event_dispatcher", "http_kernel"] {
+        eprintln!("DEF {id}: {:?}", container.has_definition(id));
+        if let Ok(d) = container.get_definition(id) {
+            eprintln!("  class {:?} decorated {:?} abstract {:?}", d.get_class(), d.get_decorated_service(), d.is_abstract());
+        }
+        eprintln!("ALIAS {id}: {:?}", container.has_alias(id));
+    }
+    let r = container.compile(false);
+    eprintln!("COMPILE {:?}", r.err());
+}
