@@ -1062,7 +1062,7 @@ pub trait AbstractDoctrineExtensionTestCase {
         assert_equals(
             calls[5].clone(),
             expected(
-                bar,
+                bar_entity,
                 "MyBundles\\Listeners\\LogDeleteEntityListener",
                 "postDelete",
                 "postDelete".into(),
