@@ -20,25 +20,31 @@ use doctrine_bundle::services::object::ServiceObject;
 use doctrine_bundle::services::registry::{Registry, RegistryService, registry_of};
 use php_value::{Object, PhpArray, Thrown, Value, php_array};
 use php2rust_doctrine_dbal::{Configuration, Connection};
-use php2rust_doctrine_orm::entity_manager_interface::entity_manager_of;
+use php2rust_doctrine_orm::decorator::{Decorated, EntityManagerDecorator};
+use php2rust_doctrine_orm::entity_manager_interface::{EntityManagerInterface, entity_manager_of};
 use php2rust_doctrine_orm::mapping::class_metadata_factory::{
     ClassMetadataFactory as OrmClassMetadataFactory, ClassMetadataFactorySubclass,
     register_class_metadata_factory_class,
 };
 use php2rust_doctrine_orm::object::construct;
+use php2rust_doctrine_orm::php_view::ClassView;
 use php2rust_doctrine_orm::run_now::run_now;
 use php2rust_doctrine_persistence::mapping::{ClassMetadata, ClassMetadataFactory};
 use php2rust_doctrine_persistence::{
     ConnectionRegistry, ManagerRegistry, ObjectManager, ObjectRepository,
 };
+use rstest::rstest;
 use symfony_dependency_injection::Container;
-use symfony_dependency_injection::container_interface::ContainerInterface;
+use symfony_dependency_injection::class_metadata::ClassMetadata as DiClassMetadata;
+use symfony_dependency_injection::container_interface::{ContainerInterface, InvalidBehavior};
 use symfony_dependency_injection::kernel::KernelInterface as _;
+use symfony_dependency_injection::reference::Reference;
 use symfony_dependency_injection::service_object::{
     ServiceObject as LazyServiceObject, initialize_lazy_object, is_uninitialized_lazy_object,
 };
 use symfony_doctrine_bridge::form::values::ObjectManagerObject;
 
+use crate::orm_fixtures;
 use crate::stub_entity_manager::StubEntityManager;
 use crate::test_kernel::{TestKernel, doctrine_orm, get};
 
@@ -355,16 +361,21 @@ fn doctrine(container: &Arc<dyn ContainerInterface>) -> Arc<dyn ManagerRegistry>
 }
 
 /// `assertSame($em, $manager)`, `$em` the container's (lazy) service:
-/// the registry hands out the manager the service proxies.
+/// the registry hands out that manager (the ORM's lazy ghost), or the one
+/// a lazy proxy of another class proxies.
 fn same_manager(em: &Value, manager: Option<Arc<dyn ObjectManager>>) -> bool {
     let em = initialize_lazy_object(em).unwrap();
     let em = ObjectManagerObject::manager_of(&em).expect("an object manager");
     manager.is_some_and(|manager| same(&em, &manager))
 }
 
-/// `self::isUninitialized($manager)`.
+/// `self::isUninitialized($manager)`: a lazy proxy not initialized yet,
+/// or the ORM's lazy ghost of an entity manager
+/// (`isUninitializedLazyObject()`).
 fn is_uninitialized(manager: &Value) -> bool {
     is_uninitialized_lazy_object(manager)
+        || ObjectManagerObject::entity_manager_of(manager)
+            .is_some_and(|manager| manager.is_uninitialized_lazy_object())
 }
 
 /// `self::bootKernel($orm)`.
@@ -497,4 +508,189 @@ fn testGetManagerForClassUsesCustomMetadataFactories() {
             .get_manager_for_class("stdClass")
             .unwrap()
     ));
+}
+
+/// `TestCustomIdGeneratorEntity::class`.
+const TEST_CUSTOM_ID_GENERATOR_ENTITY: &str =
+    "Fixtures\\Bundles\\AttributesBundle\\Entity\\TestCustomIdGeneratorEntity";
+
+/// `TestDefaultRepoEntity::class`.
+const TEST_DEFAULT_REPO_ENTITY: &str =
+    "Fixtures\\Bundles\\RepositoryServiceBundle\\Entity\\TestDefaultRepoEntity";
+
+/// `TestClass::class`.
+const TEST_CLASS: &str = "Fixtures\\Bundles\\AttributesBundle\\Entity\\TestClass";
+
+#[test]
+fn testGetManagerForClassWithSeveralManagers() {
+    let container = boot_kernel(php_array![
+        "entity_managers" => php_array![
+            "other" => php_array![
+                "mappings" => php_array![
+                    "AttributesBundle" => php_array![
+                        "type" => "attribute",
+                        "dir" => orm_fixtures::path("tests/DependencyInjection/Fixtures/Bundles/AttributesBundle/Entity"),
+                        "prefix" => "Fixtures\\Bundles\\AttributesBundle\\Entity",
+                    ],
+                    "RepositoryServiceBundle" => php_array![
+                        "type" => "attribute",
+                        "dir" => orm_fixtures::path("tests/DependencyInjection/Fixtures/Bundles/RepositoryServiceBundle/Entity"),
+                        "prefix" => "Fixtures\\Bundles\\RepositoryServiceBundle\\Entity",
+                    ],
+                ],
+            ],
+        ],
+    ]);
+
+    let registry = doctrine(&container);
+    let default = get(&container, "doctrine.orm.default_entity_manager");
+    let other = get(&container, "doctrine.orm.other_entity_manager");
+
+    assert!(same_manager(
+        &other,
+        registry
+            .get_manager_for_class(TEST_CUSTOM_ID_GENERATOR_ENTITY)
+            .unwrap()
+    ));
+    assert!(same_manager(
+        &default,
+        registry
+            .get_manager_for_class(TEST_DEFAULT_REPO_ENTITY)
+            .unwrap()
+    ));
+    assert!(
+        registry
+            .get_manager_for_class(TEST_CLASS)
+            .unwrap()
+            .is_none()
+    );
+    assert!(is_uninitialized(&default));
+    assert!(is_uninitialized(&other));
+
+    registry
+        .get_manager(Some("other"))
+        .unwrap()
+        .get_metadata_factory();
+
+    assert!(same_manager(
+        &other,
+        registry
+            .get_manager_for_class(TEST_CUSTOM_ID_GENERATOR_ENTITY)
+            .unwrap()
+    ));
+    assert!(same_manager(
+        &default,
+        registry
+            .get_manager_for_class(TEST_DEFAULT_REPO_ENTITY)
+            .unwrap()
+    ));
+    assert!(
+        registry
+            .get_manager_for_class(TEST_CLASS)
+            .unwrap()
+            .is_none()
+    );
+    assert!(is_uninitialized(&default));
+}
+
+/// `TestEntityManagerDecorator::class`.
+const TEST_ENTITY_MANAGER_DECORATOR: &str = "Doctrine\\Bundle\\DoctrineBundle\\Tests\\DependencyInjection\\Fixtures\\TestEntityManagerDecorator";
+
+/// `class TestEntityManagerDecorator extends EntityManagerDecorator`.
+struct TestEntityManagerDecorator(Arc<dyn EntityManagerInterface>);
+
+impl EntityManagerDecorator for TestEntityManagerDecorator {
+    fn wrapped(&self) -> &Arc<dyn EntityManagerInterface> {
+        &self.0
+    }
+
+    fn php_object(&self) -> Object {
+        ClassView::new(
+            TEST_ENTITY_MANAGER_DECORATOR,
+            &[
+                "Doctrine\\ORM\\Decorator\\EntityManagerDecorator",
+                "Doctrine\\ORM\\EntityManagerInterface",
+            ],
+        )
+        .object()
+    }
+}
+
+/// `createKernelWithDecoratedEntityManager()`: the decorator, with the
+/// Rust constructor of its class (PHP autoloads it).
+fn create_kernel_with_decorated_entity_manager() -> TestKernel {
+    TestKernel::with(|container| {
+        let mut classes = (*container.class_registry()).clone();
+        let class = classes
+            .class(TEST_ENTITY_MANAGER_DECORATOR)
+            .map_or_else(
+                || DiClassMetadata::class(TEST_ENTITY_MANAGER_DECORATOR),
+                |class| (*class).clone(),
+            )
+            .with_constructor(|arguments| {
+                let inner = arguments.values().next().cloned().unwrap_or_default();
+                let inner = initialize_lazy_object(&inner)?;
+                let wrapped = ObjectManagerObject::entity_manager_of(&inner)
+                    .expect("an EntityManagerInterface");
+                let decorator: Arc<dyn ObjectManager> =
+                    Arc::new(Decorated(TestEntityManagerDecorator(wrapped)));
+                Ok(ObjectManagerObject::value(&decorator))
+            });
+        classes.add_class(class);
+        container.set_class_registry(Arc::new(classes));
+
+        container
+            .register(
+                TEST_ENTITY_MANAGER_DECORATOR,
+                Some(TEST_ENTITY_MANAGER_DECORATOR),
+            )?
+            .set_decorated_service(
+                Some("doctrine.orm.default_entity_manager"),
+                None,
+                0,
+                InvalidBehavior::Exception,
+            )?
+            .set_arguments(php_array![Reference::new(".inner")]);
+        Ok(())
+    })
+}
+
+/// `resetProvider()`: `resetManager()`, and `kernel.reset` (`reset()`,
+/// then `getManager()`), on the `doctrine` service.
+fn reset_manager(registry: &Value) -> Arc<dyn ObjectManager> {
+    registry_of(registry).unwrap().reset_manager(None).unwrap()
+}
+
+/// `kernel.reset` of `resetProvider()`.
+fn kernel_reset(registry: &Value) -> Arc<dyn ObjectManager> {
+    registry
+        .as_object()
+        .unwrap()
+        .call_method("reset", &[])
+        .unwrap()
+        .unwrap();
+
+    registry_of(registry).unwrap().get_manager(None).unwrap()
+}
+
+#[rstest]
+#[case::resetManager(reset_manager)]
+#[case::kernel_reset(kernel_reset)]
+fn testResetClosedDecoratedEntityManager(#[case] reset: fn(&Value) -> Arc<dyn ObjectManager>) {
+    let kernel = create_kernel_with_decorated_entity_manager().boot();
+
+    let container = kernel.get_container().unwrap();
+    let registry = get(&container, "doctrine");
+
+    let entity_manager = registry_of(&registry).unwrap().get_manager(None).unwrap();
+    let decorator = entity_manager_of(Arc::clone(&entity_manager)).unwrap();
+    assert_eq!(
+        decorator.php_object().class(),
+        TEST_ENTITY_MANAGER_DECORATOR
+    );
+
+    decorator.close();
+
+    assert!(same(&entity_manager, &reset(&registry)));
+    assert!(decorator.is_open());
 }
