@@ -27,7 +27,10 @@ psr-container = { workspace = true }
 psr-log = { workspace = true }
 symfony-config = { workspace = true }
 symfony-dependency-injection = { workspace = true }
-symfony-doctrine-bridge = { workspace = true }
+# `security`: symfony-rs bff4f62's doctrine-bridge gates `schema_listener`
+# instead of `security` behind that feature (src/lib.rs), so it does not
+# build without it.
+symfony-doctrine-bridge = { workspace = true, features = ["security"] }
 symfony-event-dispatcher = { workspace = true }
 symfony-finder = { workspace = true }
 symfony-form = { workspace = true, features = ["dependency-injection"] }
