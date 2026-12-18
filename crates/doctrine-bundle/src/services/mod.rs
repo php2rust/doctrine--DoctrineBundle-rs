@@ -830,36 +830,41 @@ fn register_drivers(registry: &mut ClassRegistry) {
     });
 }
 
+/// A function that gets a service of `ContainerAwareEventManager`'s
+/// container.
+type GetService = Arc<dyn Fn(&str) -> StdResult<Value, ListenerError> + Send + Sync>;
+
+/// `ContainerAwareEventManager`'s `ContainerInterface $container`: a
+/// service locator, or the `service_container` itself.
+fn listener_container(container: &Value, class: &str) -> Result<GetService> {
+    if let Some(locator) = arc_of::<ServiceLocator>(container) {
+        return Ok(Arc::new(move |id: &str| {
+            locator
+                .get(id)
+                .map_err(|e| Box::new(Thrown::new(e.class(), e.message(), 0)) as ListenerError)
+        }));
+    }
+    if let Some(container) = container_of(container) {
+        return Ok(Arc::new(move |id: &str| {
+            container
+                .get(id, InvalidBehavior::Exception)
+                .map(Option::unwrap_or_default)
+                .map_err(|e| Box::new(Thrown::new(e.class(), e.message(), 0)) as ListenerError)
+        }));
+    }
+    Err(type_error(
+        class,
+        0,
+        "container",
+        "Psr\\Container\\ContainerInterface",
+        container,
+    ))
+}
+
 fn register_listeners(registry: &mut ClassRegistry) {
     add(registry, ContainerAwareEventManager::CLASS, |arguments| {
         let class = ContainerAwareEventManager::CLASS;
-        // a service locator, or the `service_container` itself
-        let container = argument(arguments, 0, "container");
-        let locator: Arc<dyn Fn(&str) -> StdResult<Value, ListenerError> + Send + Sync> =
-            if let Some(locator) = arc_of::<ServiceLocator>(&container) {
-                Arc::new(move |id: &str| {
-                    locator.get(id).map_err(|e| {
-                        Box::new(Thrown::new(e.class(), e.message(), 0)) as ListenerError
-                    })
-                })
-            } else if let Some(container) = container_of(&container) {
-                Arc::new(move |id: &str| {
-                    container
-                        .get(id, InvalidBehavior::Exception)
-                        .map(Option::unwrap_or_default)
-                        .map_err(|e| {
-                            Box::new(Thrown::new(e.class(), e.message(), 0)) as ListenerError
-                        })
-                })
-            } else {
-                return Err(type_error(
-                    class,
-                    0,
-                    "container",
-                    "Psr\\Container\\ContainerInterface",
-                    &container,
-                ));
-            };
+        let locator = listener_container(&argument(arguments, 0, "container"), class)?;
         let mut events: Vec<String> = Vec::new();
         let mut listeners = Vec::new();
         for entry in array(arguments, class, 1, "listeners")?.values() {
