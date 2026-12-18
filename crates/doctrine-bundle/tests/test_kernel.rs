@@ -22,11 +22,13 @@ use std::sync::{Arc, LazyLock, Once, PoisonError};
 use std::{env, fs, process};
 
 use doctrine_bundle::DoctrineBundle;
+use doctrine_bundle::dependency_injection::DoctrineExtension;
 use php_value::{PhpArray, Value, php_array};
 use serde_json::Value as Json;
 use symfony_config::composer;
 use symfony_config::loader::LoaderInterface;
 use symfony_dependency_injection::class_metadata::ClassRegistry;
+use symfony_dependency_injection::compiler::{Pass, PassType};
 use symfony_dependency_injection::container_builder::ContainerBuilder;
 use symfony_dependency_injection::container_interface::{ContainerInterface, InvalidBehavior};
 use symfony_dependency_injection::exception::Result;
@@ -37,10 +39,13 @@ use symfony_dependency_injection::loader::SharedContainer;
 use symfony_dependency_injection::{env_var_classes, recorded_classes, service_locator};
 use symfony_finder::fs::realpath;
 use symfony_framework_bundle::FrameworkBundle;
+use symfony_dependency_injection::extension::ExtensionInterface as _;
+use symfony_framework_bundle::dependency_injection::FrameworkExtension;
 use symfony_framework_bundle::dependency_injection::configuration::Platform;
 use symfony_http_kernel::kernel::{AppKernel, Kernel, KernelSubclass};
 
 use crate::orm_fixtures;
+use crate::test_case_all_public_compiler_pass::TestCaseAllPublicCompilerPass;
 
 /// `data/kernel.json`.
 pub static DATA: LazyLock<Json> = LazyLock::new(|| {
@@ -126,13 +131,15 @@ fn validator_files() {
 /// What a test's subclass adds to `registerContainerConfiguration()`.
 type Configure = Box<dyn Fn(&mut ContainerBuilder) -> Result<()> + Send + Sync>;
 
-/// `class TestKernel extends Kernel`, and the anonymous subclasses the
-/// tests make of it (`configure`).
+/// `class TestKernel extends Kernel`, the anonymous subclasses the tests
+/// make of it (`configure`), and `DbalTestKernel` (`dbal`).
 pub struct TestKernel {
     classes: Arc<ClassRegistry>,
     bundle_classes: BundleClasses,
     project_dir: String,
     configure: Option<Configure>,
+    /// `DbalTestKernel`'s `$dbalConfig`.
+    dbal: Option<PhpArray>,
 }
 
 impl TestKernel {
@@ -166,6 +173,16 @@ impl TestKernel {
                 KERNELS.fetch_add(1, Ordering::SeqCst)
             ),
             configure: None,
+            dbal: None,
+        }
+    }
+
+    /// `new DbalTestKernel($dbalConfig)`
+    /// (tests/DependencyInjection/Fixtures/DbalTestKernel.php).
+    pub fn dbal(dbal_config: PhpArray) -> Self {
+        Self {
+            dbal: Some(dbal_config),
+            ..Self::new()
         }
     }
 
@@ -211,6 +228,32 @@ impl KernelSubclass for TestKernel {
             reason = "a failed test leaves nothing to undo"
         )]
         let mut container = container.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(dbal_config) = &self.dbal {
+            // DbalTestKernel::registerContainerConfiguration()
+            container.load_from_extension(
+                "framework",
+                Some(php_array![
+                    "secret" => "F00",
+                    "http_method_override" => false,
+                ]),
+            )?;
+
+            container.load_from_extension(
+                "doctrine",
+                Some(php_array!["dbal" => Value::Array(dbal_config.clone())]),
+            )?;
+
+            // Register a NullLogger to avoid getting the stderr default logger of FrameworkBundle
+            container.register("logger", Some("Psr\\Log\\NullLogger"))?;
+
+            // make all Doctrine services public, so we can fetch them in the test
+            container.get_compiler_pass_config().add_pass(
+                Pass::new(TestCaseAllPublicCompilerPass),
+                PassType::BeforeOptimization,
+                0,
+            );
+            return Ok(());
+        }
         container.load_from_extension(
             "framework",
             Some(php_array![
@@ -275,20 +318,86 @@ pub fn doctrine_orm(container: &mut ContainerBuilder, orm: PhpArray) -> Result<(
     Ok(())
 }
 
-#[test]
-fn debug_kernel_container() {
-    use symfony_http_kernel::kernel::KernelMethods as _;
-    let kernel = Kernel::create("test", true, TestKernel::new()).unwrap();
-    kernel.parent_initialize_bundles().unwrap();
-    let container = kernel.build_container().unwrap();
-    let mut container = container.lock().unwrap();
-    for id in ["event_dispatcher", "debug.event_dispatcher", "http_kernel"] {
-        eprintln!("DEF {id}: {:?}", container.has_definition(id));
-        if let Ok(d) = container.get_definition(id) {
-            eprintln!("  class {:?} decorated {:?} abstract {:?}", d.class(), d.decorated_service(), d.is_abstract());
-        }
-        eprintln!("ALIAS {id}: {:?}", container.has_alias(id));
+/// The container that `ServiceRepositoryTest`, `CacheSchemaSubscriberTest`
+/// and `LockStoreSchemaListenerTest` build: `new ContainerBuilder(new
+/// ParameterBag([...]))` (`container.build_id` when `build_id`) on the
+/// recorded classes and `fixtures`, with `FrameworkExtension` loaded with
+/// `framework` (after the services symfony-rs splits out of it, its
+/// `ServicesBundle`) and `DoctrineExtension` with `doctrine`. symfony/cache
+/// has no `CacheBundle` in the recorded install.
+pub fn extensions_container(
+    bundles: PhpArray,
+    build_id: bool,
+    fixtures: impl FnOnce(&mut ClassRegistry),
+    framework: PhpArray,
+    doctrine: PhpArray,
+) -> ContainerBuilder {
+    install();
+    orm_fixtures::declare();
+    let temp = env::temp_dir().to_string_lossy().replace('\\', "/");
+    let src = format!("{}/tests/../../../../", orm_fixtures::upstream());
+    let mut parameters = php_array![
+        "kernel.debug" => false,
+        "kernel.bundles" => Value::Array(bundles),
+        "kernel.cache_dir" => temp.as_str(),
+        "kernel.build_dir" => temp.as_str(),
+        "kernel.environment" => "test",
+        "kernel.runtime_environment" => "%%env(default:kernel.environment:APP_RUNTIME_ENV)%%",
+        "kernel.runtime_mode.web" => false,
+        "kernel.root_dir" => src.as_str(), // src dir
+        "kernel.project_dir" => src.as_str(), // src dir
+        "kernel.share_dir" => temp.as_str(),
+        "kernel.bundles_metadata" => PhpArray::new(),
+        "kernel.charset" => "UTF-8",
+        "kernel.container_class" => "Symfony\\Component\\DependencyInjection\\ContainerBuilder",
+        "kernel.secret" => "test",
+    ];
+    if build_id {
+        parameters.insert("container.build_id", Value::from(format!("{:x}", process::id())));
     }
-    let r = container.compile(false);
-    eprintln!("COMPILE {:?}", r.err());
+    for (name, value) in [
+        ("env(base64:default::SYMFONY_DECRYPTION_SECRET)", Value::from("foo")),
+        ("env(bool:default::SYMFONY_TRUST_X_SENDFILE_TYPE_HEADER)", Value::from("")),
+        ("env(default::SYMFONY_TRUSTED_HOSTS)", Value::from("")),
+        ("env(default::SYMFONY_TRUSTED_PROXIES)", Value::from("")),
+        ("env(default::SYMFONY_TRUSTED_HEADERS)", Value::from("")),
+        ("debug.file_link_format", Value::Null),
+    ] {
+        parameters.insert(name, value);
+    }
+
+    let mut container = ContainerBuilder::new();
+    let mut registry = classes();
+    // PHP autoloads the bundle's service classes; DoctrineBundle::build()
+    // adds their Rust constructors, and no bundle is built here.
+    doctrine_bundle::services::register_classes(&mut registry);
+    fixtures(&mut registry);
+    container.set_class_registry(Arc::new(registry));
+    for (name, value) in parameters.iter() {
+        let name = name.to_value().to_php_string().expect("name");
+        container
+            .set_parameter(&name.to_string_lossy(), value.clone())
+            .expect("parameter");
+    }
+
+    ServicesBundle::bundle()
+        .get_container_extension()
+        .expect("ServicesBundle")
+        .expect("its extension")
+        .load(&[], &mut container)
+        .expect("ServicesBundle's services");
+
+    let extension = Arc::new(FrameworkExtension::new(platform()));
+    container.register_extension(extension.clone());
+    extension
+        .load(&[framework], &mut container)
+        .expect("FrameworkExtension::load()");
+
+    let extension = Arc::new(DoctrineExtension::new());
+    container.register_extension(extension.clone());
+    extension
+        .load(&[doctrine], &mut container)
+        .expect("DoctrineExtension::load()");
+
+    container
 }
