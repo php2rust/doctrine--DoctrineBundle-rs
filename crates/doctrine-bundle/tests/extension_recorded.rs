@@ -44,6 +44,11 @@ static DATA: LazyLock<Json> = LazyLock::new(|| {
 static CLASSES: LazyLock<Arc<ClassRegistry>> =
     LazyLock::new(|| Arc::new(registry(&DATA["classes"], "vendor:/")));
 
+/// The recorded classes (for the other extension tests).
+pub fn classes() -> &'static Arc<ClassRegistry> {
+    &CLASSES
+}
+
 /// The recorder's project directory.
 const PHP_PROJECT_DIR: &str = "/work/crates/doctrine-bundle/tests/data";
 
@@ -51,7 +56,7 @@ const PHP_PROJECT_DIR: &str = "/work/crates/doctrine-bundle/tests/data";
 const PROJECT_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data");
 
 /// The installed versions the tree asks Composer about.
-fn installed() {
+pub fn installed() {
     let versions = DATA["versions"].as_object().expect("versions");
     for (package, version) in versions {
         set_installed_versions([(package.as_str(), version.as_str())]);

@@ -47,6 +47,8 @@ serde_json = { workspace = true }
 # YamlReferenceDumper, for the recorded reference dumps.
 symfony-config = { workspace = true, features = ["yaml"] }
 symfony-deprecation-contracts = { workspace = true }
+# YamlDoctrineExtensionTest's loader environment (`!php/const`).
+symfony-yaml = { workspace = true }
 # recorded_classes, for the classes PHP declared.
 symfony-dependency-injection = { workspace = true, features = ["vectors"] }
 

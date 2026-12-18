@@ -2520,6 +2520,7 @@ dependencies = [
  "symfony-twig-bridge",
  "symfony-type-info",
  "symfony-validator",
+ "symfony-yaml",
 ]
 
 [[package]]
