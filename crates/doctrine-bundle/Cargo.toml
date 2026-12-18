@@ -21,7 +21,8 @@ php-value = { workspace = true }
 php2rust-doctrine-collections = { workspace = true }
 php2rust-doctrine-dbal = { workspace = true }
 php2rust-doctrine-event-manager = { workspace = true }
-php2rust-doctrine-orm = { workspace = true }
+# The ORM console commands, `config/orm.php`'s `console.command` services.
+php2rust-doctrine-orm = { workspace = true, features = ["console"] }
 php2rust-doctrine-persistence = { workspace = true }
 php2rust-regex = { workspace = true }
 psr-container = { workspace = true }

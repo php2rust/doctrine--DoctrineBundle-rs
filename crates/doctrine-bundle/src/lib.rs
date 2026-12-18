@@ -14,6 +14,7 @@ pub mod deprecations;
 pub mod doctrine_bundle;
 pub mod mapping;
 pub mod middleware;
+pub mod orm;
 pub mod repository;
 pub mod services;
 pub mod twig;

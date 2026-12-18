@@ -2759,11 +2759,13 @@ dependencies = [
  "libsqlite3-sys",
  "mysql",
  "php2rust-regex",
+ "php2rust-symfony-console",
  "php2rust-value",
  "psr-log",
  "rusqlite",
  "sha1 0.10.7",
  "sha2 0.10.9",
+ "tokio",
 ]
 
 [[package]]
@@ -2806,8 +2808,10 @@ dependencies = [
  "php2rust-doctrine-persistence",
  "php2rust-dom",
  "php2rust-regex",
+ "php2rust-symfony-console",
  "php2rust-value",
  "sha1 0.10.7",
+ "tokio",
 ]
 
 [[package]]
