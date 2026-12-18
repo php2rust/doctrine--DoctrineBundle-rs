@@ -16,15 +16,15 @@
     reason = "the registry shares its managers (Arc)"
 )]
 
+use std::any::Any;
 use std::sync::Arc;
 
 use doctrine_bundle::data_collector::DoctrineDataCollector;
 use php_value::{Key, PhpArray, Thrown, Value};
-use php2rust_doctrine_dbal::{Connection, DriverManager};
+use php2rust_doctrine_dbal::DriverManager;
 use php2rust_doctrine_event_manager::EventManager;
 use php2rust_doctrine_orm::configuration::Configuration;
 use php2rust_doctrine_orm::entity_manager::EntityManager;
-use php2rust_doctrine_orm::entity_manager_interface::EntityManagerInterface as _;
 use php2rust_doctrine_orm::mapping::ClassMetadata;
 use php2rust_doctrine_orm::mapping::driver::AttributeDriver;
 use php2rust_doctrine_persistence::mapping::AbstractClassMetadataFactory as _;
@@ -49,11 +49,11 @@ impl ConnectionRegistry for StubRegistry {
         "default".to_owned()
     }
 
-    fn get_connection(&self, _name: Option<&str>) -> Result<Connection, Thrown> {
+    fn get_connection(&self, _name: Option<&str>) -> Result<Arc<dyn Any + Send + Sync>, Thrown> {
         Err(Thrown::new("LogicException", "no connection", 0))
     }
 
-    fn get_connections(&self) -> Result<Vec<(String, Connection)>, Thrown> {
+    fn get_connections(&self) -> Result<Vec<(String, Arc<dyn Any + Send + Sync>)>, Thrown> {
         Ok(Vec::new())
     }
 
