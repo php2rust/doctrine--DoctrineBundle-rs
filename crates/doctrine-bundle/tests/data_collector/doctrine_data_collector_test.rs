@@ -20,6 +20,7 @@ use std::any::Any;
 use std::sync::Arc;
 
 use doctrine_bundle::data_collector::DoctrineDataCollector;
+use php_value::clock::{mock_at, usleep};
 use php_value::{Key, PhpArray, Thrown, Value, php_array};
 use php2rust_doctrine_dbal::DriverManager;
 use php2rust_doctrine_event_manager::EventManager;
@@ -141,7 +142,7 @@ fn add_query(debug_data_holder: &DebugDataHolder, sql: &str, params: &PhpArray, 
     query.set_values(params);
     query.start();
     debug_data_holder.add_query("default", &query);
-    php_value::clock::usleep(execution_ms * 1_000);
+    usleep(execution_ms * 1_000);
     query.stop();
 }
 
@@ -211,7 +212,7 @@ fn testLateCollectValidatesMapping() {
         panic!("the entities of default");
     };
     assert_eq!(
-        default.keys().map(|key| key.to_value()).collect::<Vec<_>>(),
+        default.keys().map(Key::to_value).collect::<Vec<_>>(),
         [Value::from(FIRST_ENTITY)]
     );
     assert_eq!(collector.get_invalid_entity_count(), 1);
@@ -229,7 +230,7 @@ fn testLateCollectValidatesMapping() {
 
 #[test]
 fn testGetGroupedQueries() {
-    let _clock = php_value::clock::mock_at(1_500_000_000.0);
+    let _clock = mock_at(1_500_000_000.0);
     let debug_data_holder = Arc::new(DebugDataHolder::new());
 
     let sql = "SELECT * FROM foo WHERE bar = :bar";
@@ -261,7 +262,7 @@ fn testGetGroupedQueries() {
 
 #[test]
 fn testGetGroupedQueriesExecutionPercent() {
-    let _clock = php_value::clock::mock_at(1_500_000_000.0);
+    let _clock = mock_at(1_500_000_000.0);
     let debug_data_holder = Arc::new(DebugDataHolder::new());
 
     add_query(

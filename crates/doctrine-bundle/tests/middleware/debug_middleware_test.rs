@@ -15,6 +15,7 @@ use std::any::type_name;
 use std::sync::Arc;
 
 use doctrine_bundle::middleware::{BacktraceDebugDataHolder, DebugMiddleware};
+use php_value::ops::to_float;
 use php_value::{Key, PhpArray, Value};
 use php2rust_doctrine_dbal::schema::DefaultSchemaManagerFactory;
 use php2rust_doctrine_dbal::{Configuration, Connection, DriverManager, ParameterTypes};
@@ -31,8 +32,7 @@ fn field(record: &Value, key: &str) -> Value {
 fn string(value: &Value) -> String {
     value
         .to_php_string()
-        .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_default()
+        .map_or_else(String::new, |s| s.to_string_lossy().into_owned())
 }
 
 /// `$data['default'] ?? []`.
@@ -82,7 +82,7 @@ fn testData() {
     );
     assert_eq!(field(&current, "params"), Value::Array(PhpArray::new()));
     assert_eq!(field(&current, "types"), Value::Array(PhpArray::new()));
-    assert!(php_value::ops::to_float(&field(&current, "executionMS")) > 0.0);
+    assert!(to_float(&field(&current, "executionMS")) > 0.0);
     let backtrace = field(&current, "backtrace");
     let first = match &backtrace {
         Value::Array(backtrace) => backtrace.get(&Key::Int(0)).cloned().unwrap_or(Value::Null),

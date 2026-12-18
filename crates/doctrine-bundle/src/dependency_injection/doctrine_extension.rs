@@ -2281,7 +2281,8 @@ fn load_messenger_services(ctx: &Ctx) -> Result<()> {
     }
 
     if !exists(&ctx.classes, POSTGRE_SQL_NOTIFY_ON_IDLE_LISTENER, false) {
-        ctx.c().remove_definition("messenger.transport.doctrine.pg_notify_on_idle_listener");
+        ctx.c()
+            .remove_definition("messenger.transport.doctrine.pg_notify_on_idle_listener");
     }
 
     // The Doctrine transport component (symfony/doctrine-messenger) is optional.
@@ -2290,8 +2291,10 @@ fn load_messenger_services(ctx: &Ctx) -> Result<()> {
         return Ok(());
     }
 
-    ctx.c().remove_definition("messenger.transport.doctrine.factory");
-    ctx.c().remove_definition("doctrine.orm.messenger.doctrine_schema_listener");
+    ctx.c()
+        .remove_definition("messenger.transport.doctrine.factory");
+    ctx.c()
+        .remove_definition("doctrine.orm.messenger.doctrine_schema_listener");
     Ok(())
 }
 

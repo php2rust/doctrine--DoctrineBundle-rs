@@ -35,13 +35,16 @@ fn at(list: &PhpArray, index: i64) -> Value {
 fn string(value: &Value) -> String {
     value
         .to_php_string()
-        .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_default()
+        .map_or_else(String::new, |s| s.to_string_lossy().into_owned())
 }
 
 /// `class BacktraceDebugDataHolderTest extends TestCase`.
 struct BacktraceDebugDataHolderTest;
 
+#[expect(
+    clippy::unused_self,
+    reason = "PHPUnit's test methods: the frames name their type"
+)]
 impl BacktraceDebugDataHolderTest {
     fn testAddAndRetrieveData(&self) {
         let sut = BacktraceDebugDataHolder::new(Vec::new());

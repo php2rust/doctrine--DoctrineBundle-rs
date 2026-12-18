@@ -245,7 +245,7 @@ fn testBuiltinTypeClassesArePreloaded() {
 struct OtherPass;
 
 impl CompilerPassInterface for OtherPass {
-    fn class(&self) -> &str {
+    fn class(&self) -> &'static str {
         "CompilerPassInterface@anonymous"
     }
 

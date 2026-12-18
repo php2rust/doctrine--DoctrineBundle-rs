@@ -20,8 +20,8 @@
 )]
 
 use std::cmp::Ordering;
-use std::{fmt, mem};
 use std::sync::Arc;
+use std::{fmt, mem};
 
 use php_value::ops::to_float;
 use php_value::{Key, PhpArray, Value};
