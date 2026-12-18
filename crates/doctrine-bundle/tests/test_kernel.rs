@@ -30,7 +30,9 @@ use symfony_dependency_injection::class_metadata::ClassRegistry;
 use symfony_dependency_injection::container_builder::ContainerBuilder;
 use symfony_dependency_injection::container_interface::{ContainerInterface, InvalidBehavior};
 use symfony_dependency_injection::exception::Result;
-use symfony_dependency_injection::kernel::{BundleClasses, BundleInterface, KernelInterface as _};
+use symfony_dependency_injection::kernel::{
+    BundleClasses, BundleInterface, KernelInterface as _, SERVICES_BUNDLE, ServicesBundle,
+};
 use symfony_dependency_injection::loader::SharedContainer;
 use symfony_dependency_injection::{env_var_classes, recorded_classes, service_locator};
 use symfony_finder::fs::realpath;
@@ -144,11 +146,15 @@ impl TestKernel {
         Self {
             classes: Arc::new(classes()),
             // symfony/console is installed.
-            bundle_classes: BundleClasses::new().with(
-                symfony_console_dependency_injection::CONSOLE_BUNDLE,
-                symfony_console_dependency_injection::ConsoleBundle::required_bundles(),
-                || Arc::new(symfony_console_dependency_injection::ConsoleBundle::bundle()),
-            ),
+            bundle_classes: BundleClasses::new()
+                .with(SERVICES_BUNDLE, Vec::new(), || {
+                    Arc::new(ServicesBundle::bundle())
+                })
+                .with(
+                    symfony_console_dependency_injection::CONSOLE_BUNDLE,
+                    symfony_console_dependency_injection::ConsoleBundle::required_bundles(),
+                    || Arc::new(symfony_console_dependency_injection::ConsoleBundle::bundle()),
+                ),
             project_dir: format!(
                 "{}/sf_kernel_{}",
                 *ROOT,
