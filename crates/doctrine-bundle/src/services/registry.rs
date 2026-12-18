@@ -97,10 +97,11 @@ impl ManagerContainer for Container {
         self.0.initialized(id)
     }
 
-    fn reset(&self, id: &str) {
+    fn reset(&self, id: &str) -> Result<(), Thrown> {
         // A lazy manager is reset in place in PHP; here the next get()
         // builds a new one.
         let _ = self.0.set(id, None);
+        Ok(())
     }
 }
 
