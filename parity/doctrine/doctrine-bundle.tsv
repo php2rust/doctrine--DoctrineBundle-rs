@@ -153,55 +153,55 @@ tests/DependencyInjection/DoctrineExtensionTest.php	DoctrineExtensionTest::testS
 tests/DependencyInjection/DoctrineExtensionTest.php	DoctrineExtensionTest::testUseSchemaEditorApiIsNotSetByDefault	ported	crates/doctrine-bundle/tests/doctrine_extension_test.rs::testUseSchemaEditorApiIsNotSetByDefault
 tests/DependencyInjection/DoctrineExtensionTest.php	DoctrineExtensionTest::testXmlBundleMappingDetection	ported	crates/doctrine-bundle/tests/doctrine_extension_test.rs::testXmlBundleMappingDetection
 tests/DependencyInjection/XMLSchemaTest.php	XMLSchemaTest::testValidateSchema	pending	
-tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testAbstractEntityListener	pending	
-tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testAddCustomHydrationMode	pending	
-tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testAddFilter	pending	
-tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testAttachEntityListenerTag	pending	
-tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testAttachEntityListeners	pending	
-tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testAttachEntityListenersTwoConnections	pending	
-tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testAttachLazyEntityListener	pending	
-tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testAttachLazyEntityListenerForCustomResolver	pending	
-tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testCacheConfig	pending	
-tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testDbalAutoCommit	pending	
-tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testDbalDbnameSuffix	pending	
-tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testDbalDriverScheme	pending	
-tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testDbalLoadFromXmlMultipleConnections	pending	
-tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testDbalLoadFromXmlSingleConnections	pending	
-tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testDbalLoadSinglePrimaryReplicaConnection	pending	
-tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testDbalOracleConnectstring	pending	
-tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testDbalOracleInstancename	pending	
-tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testDbalResultCache	pending	
-tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testDbalSchemaFilterNewConfig	pending	
-tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testDbalSchemaManagerFactory	pending	
-tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testDisableSchemaValidation	pending	
-tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testEntityListenerResolver	pending	
-tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testEntityManagerMetadataCacheDriverConfiguration	pending	
-tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testFetchModeSubselectBatchSize	pending	
-tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testLazyEntityListenerResolverWithoutCorrectInterface	pending	
-tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testLoadMultipleConnections	pending	
-tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testLoadSimpleSingleConnection	pending	
-tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testLoadSimpleSingleConnectionWithoutDbName	pending	
-tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testLoadSingleConnection	pending	
-tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testMultipleEntityManagersMappingBundleDefinitions	pending	
-tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testNativeLazyObjectsWithConfigFalse	pending	
-tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testNativeLazyObjectsWithConfigTrue	pending	
-tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testNativeLazyObjectsWithoutConfig	pending	
-tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testPrivateLazyEntityListener	pending	
-tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testRepositoryFactory	pending	
-tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testResolveTargetEntity	pending	
-tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testSchemaIgnoreClasses	pending	
-tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testSecondLevelCache	pending	
-tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testSetCustomFunctions	pending	
-tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testSetIdentityGenerationPreferences	pending	
-tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testSetNamingStrategy	pending	
-tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testSetQuoteStrategy	pending	
-tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testSetTypedFieldMapper	pending	
-tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testSetTypes	pending	
-tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testSingleEMSetCustomFunctions	pending	
-tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testSingleEntityManagerDefaultTableOptions	pending	
-tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testSingleEntityManagerMultipleMappingBundleDefinitions	pending	
-tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testUseSchemaEditorApi	pending	
-tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testUseSchemaEditorApiRequiresDbal45	pending	
+tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testAbstractEntityListener	n/a: upstream skips (owner sign-off 2026-12-18): Symfony 8 removed the DI XmlFileLoader; PHP skips the whole class on symfony/dependency-injection 8.1	
+tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testAddCustomHydrationMode	n/a: upstream skips (owner sign-off 2026-12-18): Symfony 8 removed the DI XmlFileLoader; PHP skips the whole class on symfony/dependency-injection 8.1	
+tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testAddFilter	n/a: upstream skips (owner sign-off 2026-12-18): Symfony 8 removed the DI XmlFileLoader; PHP skips the whole class on symfony/dependency-injection 8.1	
+tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testAttachEntityListenerTag	n/a: upstream skips (owner sign-off 2026-12-18): Symfony 8 removed the DI XmlFileLoader; PHP skips the whole class on symfony/dependency-injection 8.1	
+tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testAttachEntityListeners	n/a: upstream skips (owner sign-off 2026-12-18): Symfony 8 removed the DI XmlFileLoader; PHP skips the whole class on symfony/dependency-injection 8.1	
+tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testAttachEntityListenersTwoConnections	n/a: upstream skips (owner sign-off 2026-12-18): Symfony 8 removed the DI XmlFileLoader; PHP skips the whole class on symfony/dependency-injection 8.1	
+tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testAttachLazyEntityListener	n/a: upstream skips (owner sign-off 2026-12-18): Symfony 8 removed the DI XmlFileLoader; PHP skips the whole class on symfony/dependency-injection 8.1	
+tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testAttachLazyEntityListenerForCustomResolver	n/a: upstream skips (owner sign-off 2026-12-18): Symfony 8 removed the DI XmlFileLoader; PHP skips the whole class on symfony/dependency-injection 8.1	
+tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testCacheConfig	n/a: upstream skips (owner sign-off 2026-12-18): Symfony 8 removed the DI XmlFileLoader; PHP skips the whole class on symfony/dependency-injection 8.1	
+tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testDbalAutoCommit	n/a: upstream skips (owner sign-off 2026-12-18): Symfony 8 removed the DI XmlFileLoader; PHP skips the whole class on symfony/dependency-injection 8.1	
+tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testDbalDbnameSuffix	n/a: upstream skips (owner sign-off 2026-12-18): Symfony 8 removed the DI XmlFileLoader; PHP skips the whole class on symfony/dependency-injection 8.1	
+tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testDbalDriverScheme	n/a: upstream skips (owner sign-off 2026-12-18): Symfony 8 removed the DI XmlFileLoader; PHP skips the whole class on symfony/dependency-injection 8.1	
+tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testDbalLoadFromXmlMultipleConnections	n/a: upstream skips (owner sign-off 2026-12-18): Symfony 8 removed the DI XmlFileLoader; PHP skips the whole class on symfony/dependency-injection 8.1	
+tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testDbalLoadFromXmlSingleConnections	n/a: upstream skips (owner sign-off 2026-12-18): Symfony 8 removed the DI XmlFileLoader; PHP skips the whole class on symfony/dependency-injection 8.1	
+tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testDbalLoadSinglePrimaryReplicaConnection	n/a: upstream skips (owner sign-off 2026-12-18): Symfony 8 removed the DI XmlFileLoader; PHP skips the whole class on symfony/dependency-injection 8.1	
+tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testDbalOracleConnectstring	n/a: upstream skips (owner sign-off 2026-12-18): Symfony 8 removed the DI XmlFileLoader; PHP skips the whole class on symfony/dependency-injection 8.1	
+tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testDbalOracleInstancename	n/a: upstream skips (owner sign-off 2026-12-18): Symfony 8 removed the DI XmlFileLoader; PHP skips the whole class on symfony/dependency-injection 8.1	
+tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testDbalResultCache	n/a: upstream skips (owner sign-off 2026-12-18): Symfony 8 removed the DI XmlFileLoader; PHP skips the whole class on symfony/dependency-injection 8.1	
+tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testDbalSchemaFilterNewConfig	n/a: upstream skips (owner sign-off 2026-12-18): Symfony 8 removed the DI XmlFileLoader; PHP skips the whole class on symfony/dependency-injection 8.1	
+tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testDbalSchemaManagerFactory	n/a: upstream skips (owner sign-off 2026-12-18): Symfony 8 removed the DI XmlFileLoader; PHP skips the whole class on symfony/dependency-injection 8.1	
+tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testDisableSchemaValidation	n/a: upstream skips (owner sign-off 2026-12-18): Symfony 8 removed the DI XmlFileLoader; PHP skips the whole class on symfony/dependency-injection 8.1	
+tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testEntityListenerResolver	n/a: upstream skips (owner sign-off 2026-12-18): Symfony 8 removed the DI XmlFileLoader; PHP skips the whole class on symfony/dependency-injection 8.1	
+tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testEntityManagerMetadataCacheDriverConfiguration	n/a: upstream skips (owner sign-off 2026-12-18): Symfony 8 removed the DI XmlFileLoader; PHP skips the whole class on symfony/dependency-injection 8.1	
+tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testFetchModeSubselectBatchSize	n/a: upstream skips (owner sign-off 2026-12-18): Symfony 8 removed the DI XmlFileLoader; PHP skips the whole class on symfony/dependency-injection 8.1	
+tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testLazyEntityListenerResolverWithoutCorrectInterface	n/a: upstream skips (owner sign-off 2026-12-18): Symfony 8 removed the DI XmlFileLoader; PHP skips the whole class on symfony/dependency-injection 8.1	
+tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testLoadMultipleConnections	n/a: upstream skips (owner sign-off 2026-12-18): Symfony 8 removed the DI XmlFileLoader; PHP skips the whole class on symfony/dependency-injection 8.1	
+tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testLoadSimpleSingleConnection	n/a: upstream skips (owner sign-off 2026-12-18): Symfony 8 removed the DI XmlFileLoader; PHP skips the whole class on symfony/dependency-injection 8.1	
+tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testLoadSimpleSingleConnectionWithoutDbName	n/a: upstream skips (owner sign-off 2026-12-18): Symfony 8 removed the DI XmlFileLoader; PHP skips the whole class on symfony/dependency-injection 8.1	
+tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testLoadSingleConnection	n/a: upstream skips (owner sign-off 2026-12-18): Symfony 8 removed the DI XmlFileLoader; PHP skips the whole class on symfony/dependency-injection 8.1	
+tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testMultipleEntityManagersMappingBundleDefinitions	n/a: upstream skips (owner sign-off 2026-12-18): Symfony 8 removed the DI XmlFileLoader; PHP skips the whole class on symfony/dependency-injection 8.1	
+tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testNativeLazyObjectsWithConfigFalse	n/a: upstream skips (owner sign-off 2026-12-18): Symfony 8 removed the DI XmlFileLoader; PHP skips the whole class on symfony/dependency-injection 8.1	
+tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testNativeLazyObjectsWithConfigTrue	n/a: upstream skips (owner sign-off 2026-12-18): Symfony 8 removed the DI XmlFileLoader; PHP skips the whole class on symfony/dependency-injection 8.1	
+tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testNativeLazyObjectsWithoutConfig	n/a: upstream skips (owner sign-off 2026-12-18): Symfony 8 removed the DI XmlFileLoader; PHP skips the whole class on symfony/dependency-injection 8.1	
+tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testPrivateLazyEntityListener	n/a: upstream skips (owner sign-off 2026-12-18): Symfony 8 removed the DI XmlFileLoader; PHP skips the whole class on symfony/dependency-injection 8.1	
+tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testRepositoryFactory	n/a: upstream skips (owner sign-off 2026-12-18): Symfony 8 removed the DI XmlFileLoader; PHP skips the whole class on symfony/dependency-injection 8.1	
+tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testResolveTargetEntity	n/a: upstream skips (owner sign-off 2026-12-18): Symfony 8 removed the DI XmlFileLoader; PHP skips the whole class on symfony/dependency-injection 8.1	
+tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testSchemaIgnoreClasses	n/a: upstream skips (owner sign-off 2026-12-18): Symfony 8 removed the DI XmlFileLoader; PHP skips the whole class on symfony/dependency-injection 8.1	
+tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testSecondLevelCache	n/a: upstream skips (owner sign-off 2026-12-18): Symfony 8 removed the DI XmlFileLoader; PHP skips the whole class on symfony/dependency-injection 8.1	
+tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testSetCustomFunctions	n/a: upstream skips (owner sign-off 2026-12-18): Symfony 8 removed the DI XmlFileLoader; PHP skips the whole class on symfony/dependency-injection 8.1	
+tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testSetIdentityGenerationPreferences	n/a: upstream skips (owner sign-off 2026-12-18): Symfony 8 removed the DI XmlFileLoader; PHP skips the whole class on symfony/dependency-injection 8.1	
+tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testSetNamingStrategy	n/a: upstream skips (owner sign-off 2026-12-18): Symfony 8 removed the DI XmlFileLoader; PHP skips the whole class on symfony/dependency-injection 8.1	
+tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testSetQuoteStrategy	n/a: upstream skips (owner sign-off 2026-12-18): Symfony 8 removed the DI XmlFileLoader; PHP skips the whole class on symfony/dependency-injection 8.1	
+tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testSetTypedFieldMapper	n/a: upstream skips (owner sign-off 2026-12-18): Symfony 8 removed the DI XmlFileLoader; PHP skips the whole class on symfony/dependency-injection 8.1	
+tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testSetTypes	n/a: upstream skips (owner sign-off 2026-12-18): Symfony 8 removed the DI XmlFileLoader; PHP skips the whole class on symfony/dependency-injection 8.1	
+tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testSingleEMSetCustomFunctions	n/a: upstream skips (owner sign-off 2026-12-18): Symfony 8 removed the DI XmlFileLoader; PHP skips the whole class on symfony/dependency-injection 8.1	
+tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testSingleEntityManagerDefaultTableOptions	n/a: upstream skips (owner sign-off 2026-12-18): Symfony 8 removed the DI XmlFileLoader; PHP skips the whole class on symfony/dependency-injection 8.1	
+tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testSingleEntityManagerMultipleMappingBundleDefinitions	n/a: upstream skips (owner sign-off 2026-12-18): Symfony 8 removed the DI XmlFileLoader; PHP skips the whole class on symfony/dependency-injection 8.1	
+tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testUseSchemaEditorApi	n/a: upstream skips (owner sign-off 2026-12-18): Symfony 8 removed the DI XmlFileLoader; PHP skips the whole class on symfony/dependency-injection 8.1	
+tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testUseSchemaEditorApiRequiresDbal45	n/a: upstream skips (owner sign-off 2026-12-18): Symfony 8 removed the DI XmlFileLoader; PHP skips the whole class on symfony/dependency-injection 8.1	
 tests/DependencyInjection/YamlDoctrineExtensionTest.php	YamlDoctrineExtensionTest::testAbstractEntityListener	ported	crates/doctrine-bundle/tests/yaml_doctrine_extension_test.rs::testAbstractEntityListener
 tests/DependencyInjection/YamlDoctrineExtensionTest.php	YamlDoctrineExtensionTest::testAddCustomHydrationMode	ported	crates/doctrine-bundle/tests/yaml_doctrine_extension_test.rs::testAddCustomHydrationMode
 tests/DependencyInjection/YamlDoctrineExtensionTest.php	YamlDoctrineExtensionTest::testAddFilter	ported	crates/doctrine-bundle/tests/yaml_doctrine_extension_test.rs::testAddFilter
