@@ -9,9 +9,11 @@
 # dependencies from a Composer install of oracle/composer.json, made in
 # upstream/oracle-vendor/ with the composer:2 image on first use
 # (COMPOSER_PREFER_SOURCE=1 installs from Git where dist archives are not
-# reachable; CA_BUNDLE names a CA file for a proxy).
+# reachable; CA_BUNDLE names a CA file for a proxy). The messenger target
+# uses its own install, of oracle/messenger/composer.json, in
+# upstream/oracle-vendor-messenger/.
 #
-# Targets: configuration, extension
+# Targets: configuration, extension, messenger
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
@@ -19,11 +21,14 @@ cd "$root"
 docker=${DOCKER:-docker}
 data=crates/doctrine-bundle/tests/data
 
+vendor=upstream/oracle-vendor
+composer=oracle/composer.json
+
 install() {
-    local dir=upstream/oracle-vendor
+    local dir=$vendor
     [[ -f $dir/vendor/autoload.php ]] && return 0
     mkdir -p "$dir"
-    cp oracle/composer.json "$dir/composer.json"
+    cp "$composer" "$dir/composer.json"
     local ca=() prefer=()
     [[ -f ${CA_BUNDLE:-} ]] && ca=(-v "$CA_BUNDLE:/ca.crt:ro" -e SSL_CERT_FILE=/ca.crt -e GIT_SSL_CAINFO=/ca.crt -e COMPOSER_CAFILE=/ca.crt)
     [[ -n ${COMPOSER_PREFER_SOURCE:-} ]] && prefer=(--prefer-source)
@@ -32,7 +37,7 @@ install() {
 }
 
 oracle() { # recorder
-    $docker run --rm -v "$root:/work:ro" -v "$root/upstream/oracle-vendor:/oracle:ro" \
+    $docker run --rm -v "$root:/work:ro" -v "$root/$vendor:/oracle:ro" \
         -w /work php:8.4.27-cli-bookworm php -d display_errors=stderr "$@"
 }
 
@@ -46,9 +51,14 @@ record() { # target output
 }
 
 target=${1:?usage: scripts/record.sh TARGET}
+if [[ $target == messenger ]]; then
+    vendor=upstream/oracle-vendor-messenger
+    composer=oracle/messenger/composer.json
+fi
 install
 case "$target" in
     configuration) record configuration configuration.json ;;
     extension) record extension extension.json ;;
+    messenger) record messenger messenger.json ;;
     *) echo "unknown target: $target" >&2; exit 2 ;;
 esac
