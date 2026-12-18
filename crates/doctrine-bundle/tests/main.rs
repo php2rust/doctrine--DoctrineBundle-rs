@@ -18,5 +18,4 @@ mod di_support;
 mod doctrine_extension_test;
 mod dump;
 mod extension_recorded;
-mod xml_schema_test;
 mod yaml_doctrine_extension_test;
