@@ -386,12 +386,13 @@ impl ConnectionFactory {
                 }
             }
 
-            let wrapper_class = if let Some(class) = wrapper_class {
-                params.insert("wrapperClass", Value::String(class.clone()));
-                class
-            } else {
-                PhpString::from(CONNECTION)
-            };
+            let wrapper_class = wrapper_class.map_or_else(
+                || PhpString::from(CONNECTION),
+                |class| {
+                    params.insert("wrapperClass", Value::String(class.clone()));
+                    class
+                },
+            );
 
             new_connection(wrapper_class.as_bytes(), params, driver, config)
                 .map_err(|e| dbal_error(&e))?
