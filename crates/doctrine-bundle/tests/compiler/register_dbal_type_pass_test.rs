@@ -1,16 +1,19 @@
 //! `RegisterDbalTypePassTest`: the tests of DBAL before 4.6 (no type
-//! provider), which the recorded DBAL (4.5) runs too. The tests that
-//! need the type provider, the ORM's reading of it, the bridge's
-//! `RegisterDatePointTypePass` or a booted kernel are not ported (see the
-//! parity table).
+//! provider), which the recorded DBAL (4.5) runs too, and the order of
+//! the bridge's `RegisterDatePointTypePass`. The tests that need the type
+//! provider, the ORM's reading of it or a booted kernel are not ported
+//! (see the parity table).
 //!
 //! Upstream: doctrine/doctrine-bundle tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php
 
+use doctrine_bundle::DoctrineBundle;
 use doctrine_bundle::dependency_injection::compiler::RegisterDbalTypePass;
 use php_value::{Key, PhpArray, Value, php_array};
 use symfony_dependency_injection::argument::ServiceClosureArgument;
 use symfony_dependency_injection::class_metadata::ClassMetadata;
-use symfony_dependency_injection::compiler::{Pass, PassType};
+use symfony_dependency_injection::compiler::{CompilerPassInterface, Pass, PassType};
+use symfony_dependency_injection::kernel::BundleInterface;
+use symfony_doctrine_bridge::dependency_injection::compiler_pass::RegisterDatePointTypePass;
 use symfony_dependency_injection::{ContainerBuilder, Definition, Reference};
 
 use super::support::{container, kernel_debug_false, register_extension};
@@ -234,5 +237,65 @@ fn testBuiltinTypeClassesArePreloaded() {
             .values()
             .filter_map(|tag| tag.as_array()?.get(&Key::from("class")).cloned())
             .any(|class| class == Value::from("Doctrine\\DBAL\\Types\\BigIntType"))
+    );
+}
+
+/// A pass added by another bundle (`new class () implements
+/// CompilerPassInterface`).
+struct OtherPass;
+
+impl CompilerPassInterface for OtherPass {
+    fn class(&self) -> &str {
+        "CompilerPassInterface@anonymous"
+    }
+
+    fn process(&mut self, _container: &mut ContainerBuilder) -> symfony_dependency_injection::Result<()> {
+        Ok(())
+    }
+}
+
+#[test]
+fn testTypesAddedByOtherPassesAreCollected() {
+    // new ContainerBuilder(), on the installed classes (class_exists())
+    let mut container = container(&PhpArray::new(), Vec::new());
+    assert!(
+        container
+            .class_registry()
+            .class(RegisterDatePointTypePass::CLASS)
+            .is_some(),
+        "This test requires the Doctrine bridge."
+    );
+    DoctrineBundle::new().build(&mut container).unwrap();
+
+    // A pass added by another bundle with the default priority, after the bundle is built.
+    let other_pass = Pass::new(OtherPass);
+    container
+        .add_compiler_pass(other_pass.clone(), PassType::BeforeOptimization, 0)
+        .unwrap();
+
+    let mut order = Vec::new();
+    for pass in container
+        .get_compiler_pass_config()
+        .get_before_optimization_passes()
+    {
+        if pass.ptr_eq(&other_pass) {
+            order.push("other pass".to_owned());
+        } else if pass.class() == RegisterDatePointTypePass::CLASS
+            || pass.class() == RegisterDbalTypePass::CLASS
+        {
+            order.push(pass.class());
+        }
+    }
+
+    // The pass of the bridge adds date_point, day_point and time_point to the types of the
+    // connection factory, so it must run before the types are collected for the connections.
+    // The negative priority of the pass also keeps it after the passes that other bundles add.
+    assert_eq!(
+        order,
+        [
+            RegisterDatePointTypePass::CLASS,
+            "other pass",
+            RegisterDbalTypePass::CLASS
+        ]
     );
 }

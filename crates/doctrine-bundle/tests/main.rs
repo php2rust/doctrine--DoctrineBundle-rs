@@ -25,6 +25,9 @@ mod compiler {
 }
 mod configuration_recorded;
 mod connection_factory_test;
+mod data_collector {
+    mod doctrine_data_collector_test;
+}
 mod dbal {
     mod regex_schema_asset_filter_test;
     mod schema_assets_filter_manager_test;

@@ -5,6 +5,7 @@
 
 pub mod config;
 pub mod container;
+pub mod data_collector;
 pub mod dbal;
 pub mod dependency_injection;
 pub mod doctrine_bundle;
