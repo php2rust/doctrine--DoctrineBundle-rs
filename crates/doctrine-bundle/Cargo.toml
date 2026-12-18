@@ -22,6 +22,7 @@ php2rust-doctrine-dbal = { workspace = true }
 php2rust-doctrine-event-manager = { workspace = true }
 php2rust-doctrine-orm = { workspace = true }
 php2rust-doctrine-persistence = { workspace = true }
+php2rust-regex = { workspace = true }
 psr-log = { workspace = true }
 symfony-config = { workspace = true }
 symfony-dependency-injection = { workspace = true }

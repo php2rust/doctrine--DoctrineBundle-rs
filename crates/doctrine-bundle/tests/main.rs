@@ -12,5 +12,12 @@
 
 mod configuration_recorded;
 mod connection_factory_test;
+mod dbal {
+    mod regex_schema_asset_filter_test;
+    mod schema_assets_filter_manager_test;
+}
 mod dump;
 mod extension_recorded;
+mod twig {
+    mod doctrine_extension_test;
+}
