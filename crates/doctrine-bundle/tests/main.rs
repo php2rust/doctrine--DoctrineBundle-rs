@@ -14,6 +14,11 @@ mod abstract_doctrine_extension_test_case;
 mod bundle_configuration_builder;
 mod bundle_test;
 mod cache_schema_subscriber_test;
+mod command {
+    mod create_database_doctrine_test;
+    mod drop_database_doctrine_test;
+    mod support;
+}
 mod compiler {
     mod decorated_entity_managers_pass_test;
     mod doctrine_orm_mappings_pass_test;

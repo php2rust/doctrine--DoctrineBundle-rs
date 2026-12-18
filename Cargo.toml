@@ -27,6 +27,7 @@ symfony-property-info = { git = "https://github.com/php2rust/symfony--symfony-rs
 symfony-type-info = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "bff4f625bdab79aeca72f27ef3405448b277657b" }
 symfony-twig-bridge = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "bff4f625bdab79aeca72f27ef3405448b277657b" }
 twig = { package = "php2rust-twig", git = "https://github.com/php2rust/twigphp--Twig-rs", rev = "b86307de6f19a24373076b7e1ba0546651ee3623" }
+symfony-console = { package = "php2rust-symfony-console", git = "https://github.com/php2rust/symfony--symfony-rs", rev = "bff4f625bdab79aeca72f27ef3405448b277657b" }
 symfony-stopwatch = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "bff4f625bdab79aeca72f27ef3405448b277657b" }
 symfony-yaml = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "bff4f625bdab79aeca72f27ef3405448b277657b" }
 symfony-finder = { git = "https://github.com/php2rust/symfony--symfony-rs", rev = "bff4f625bdab79aeca72f27ef3405448b277657b" }

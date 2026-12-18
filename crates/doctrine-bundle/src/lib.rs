@@ -3,6 +3,7 @@
 //!
 //! Upstream: none
 
+pub mod command;
 pub mod config;
 pub mod container;
 pub mod data_collector;

@@ -28,6 +28,8 @@ php2rust-regex = { workspace = true }
 psr-container = { workspace = true }
 psr-log = { workspace = true }
 symfony-config = { workspace = true }
+# The commands (src/Command).
+symfony-console = { workspace = true }
 symfony-dependency-injection = { workspace = true }
 # `security`: symfony-rs bff4f62's doctrine-bridge gates `schema_listener`
 # instead of `security` behind that feature (src/lib.rs), so it does not
