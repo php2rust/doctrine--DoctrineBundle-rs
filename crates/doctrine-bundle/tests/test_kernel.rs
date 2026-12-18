@@ -23,6 +23,7 @@ use std::{env, fs, process};
 
 use doctrine_bundle::DoctrineBundle;
 use doctrine_bundle::dependency_injection::DoctrineExtension;
+use doctrine_bundle::services;
 use php_value::{PhpArray, Value, php_array};
 use serde_json::Value as Json;
 use symfony_config::composer;
@@ -32,6 +33,7 @@ use symfony_dependency_injection::compiler::{Pass, PassType};
 use symfony_dependency_injection::container_builder::ContainerBuilder;
 use symfony_dependency_injection::container_interface::{ContainerInterface, InvalidBehavior};
 use symfony_dependency_injection::exception::Result;
+use symfony_dependency_injection::extension::ExtensionInterface as _;
 use symfony_dependency_injection::kernel::{
     BundleClasses, BundleInterface, KernelInterface as _, SERVICES_BUNDLE, ServicesBundle,
 };
@@ -39,7 +41,6 @@ use symfony_dependency_injection::loader::SharedContainer;
 use symfony_dependency_injection::{env_var_classes, recorded_classes, service_locator};
 use symfony_finder::fs::realpath;
 use symfony_framework_bundle::FrameworkBundle;
-use symfony_dependency_injection::extension::ExtensionInterface as _;
 use symfony_framework_bundle::dependency_injection::FrameworkExtension;
 use symfony_framework_bundle::dependency_injection::configuration::Platform;
 use symfony_http_kernel::kernel::{AppKernel, Kernel, KernelSubclass};
@@ -109,7 +110,7 @@ fn platform() -> Platform {
 }
 
 /// The files of symfony/validator's constraint validators, empty:
-/// FrameworkBundle's `validator.php` loads `{validators_dir}/*Validator.php`
+/// `FrameworkBundle`'s `validator.php` loads `{validators_dir}/*Validator.php`
 /// as services, which globs the directory.
 fn validator_files() {
     const DIR: &str = "ROOT/vendor/symfony/validator/Constraints/";
@@ -197,37 +198,8 @@ impl TestKernel {
         }
     }
 
-    /// `$kernel->boot()`: the kernel, booted.
-    pub fn boot(self) -> Arc<AppKernel<Self>> {
-        let kernel = Kernel::create("test", true, self).expect("new TestKernel()");
-        kernel.boot().expect("boot()");
-        kernel
-    }
-}
-
-impl KernelSubclass for TestKernel {
-    fn class(&self) -> &'static str {
-        "Doctrine\\Bundle\\DoctrineBundle\\Tests\\DependencyInjection\\Fixtures\\TestKernel"
-    }
-
-    fn register_bundles(&self, _kernel: &AppKernel<Self>) -> Result<Vec<Arc<dyn BundleInterface>>> {
-        Ok(vec![
-            Arc::new(FrameworkBundle::new(platform())),
-            Arc::new(DoctrineBundle::new()),
-        ])
-    }
-
-    fn register_container_configuration(
-        &self,
-        _kernel: &AppKernel<Self>,
-        container: &SharedContainer,
-        _loader: &Arc<dyn LoaderInterface>,
-    ) -> Result<()> {
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "a failed test leaves nothing to undo"
-        )]
-        let mut container = container.lock().unwrap_or_else(PoisonError::into_inner);
+    /// The closure `registerContainerConfiguration()` loads.
+    fn load(&self, container: &mut ContainerBuilder) -> Result<()> {
         if let Some(dbal_config) = &self.dbal {
             // DbalTestKernel::registerContainerConfiguration()
             container.load_from_extension(
@@ -286,9 +258,42 @@ impl KernelSubclass for TestKernel {
         container.register("logger", Some("Psr\\Log\\NullLogger"))?;
 
         if let Some(configure) = &self.configure {
-            configure(&mut container)?;
+            configure(container)?;
         }
         Ok(())
+    }
+
+    /// `$kernel->boot()`: the kernel, booted.
+    pub fn boot(self) -> Arc<AppKernel<Self>> {
+        let kernel = Kernel::create("test", true, self).expect("new TestKernel()");
+        kernel.boot().expect("boot()");
+        kernel
+    }
+}
+
+impl KernelSubclass for TestKernel {
+    fn class(&self) -> &'static str {
+        "Doctrine\\Bundle\\DoctrineBundle\\Tests\\DependencyInjection\\Fixtures\\TestKernel"
+    }
+
+    fn register_bundles(&self, _kernel: &AppKernel<Self>) -> Result<Vec<Arc<dyn BundleInterface>>> {
+        Ok(vec![
+            Arc::new(FrameworkBundle::new(platform())),
+            Arc::new(DoctrineBundle::new()),
+        ])
+    }
+
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "a failed test leaves nothing to undo"
+    )]
+    fn register_container_configuration(
+        &self,
+        _kernel: &AppKernel<Self>,
+        container: &SharedContainer,
+        _loader: &Arc<dyn LoaderInterface>,
+    ) -> Result<()> {
+        self.load(&mut container.lock().unwrap_or_else(PoisonError::into_inner))
     }
 
     fn get_project_dir(&self, _kernel: &AppKernel<Self>) -> Result<String> {
@@ -353,11 +358,20 @@ pub fn extensions_container(
         "kernel.secret" => "test",
     ];
     if build_id {
-        parameters.insert("container.build_id", Value::from(format!("{:x}", process::id())));
+        parameters.insert(
+            "container.build_id",
+            Value::from(format!("{:x}", process::id())),
+        );
     }
     for (name, value) in [
-        ("env(base64:default::SYMFONY_DECRYPTION_SECRET)", Value::from("foo")),
-        ("env(bool:default::SYMFONY_TRUST_X_SENDFILE_TYPE_HEADER)", Value::from("")),
+        (
+            "env(base64:default::SYMFONY_DECRYPTION_SECRET)",
+            Value::from("foo"),
+        ),
+        (
+            "env(bool:default::SYMFONY_TRUST_X_SENDFILE_TYPE_HEADER)",
+            Value::from(""),
+        ),
         ("env(default::SYMFONY_TRUSTED_HOSTS)", Value::from("")),
         ("env(default::SYMFONY_TRUSTED_PROXIES)", Value::from("")),
         ("env(default::SYMFONY_TRUSTED_HEADERS)", Value::from("")),
@@ -370,7 +384,7 @@ pub fn extensions_container(
     let mut registry = classes();
     // PHP autoloads the bundle's service classes; DoctrineBundle::build()
     // adds their Rust constructors, and no bundle is built here.
-    doctrine_bundle::services::register_classes(&mut registry);
+    services::register_classes(&mut registry);
     fixtures(&mut registry);
     container.set_class_registry(Arc::new(registry));
     for (name, value) in parameters.iter() {

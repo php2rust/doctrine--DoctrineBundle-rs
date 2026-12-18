@@ -33,7 +33,8 @@ use symfony_dependency_injection::Container;
 use crate::stub_entity_manager::StubEntityManager;
 
 /// `StubRepository::class`.
-const STUB_REPOSITORY: &str = "Doctrine\\Bundle\\DoctrineBundle\\Tests\\Repository\\Fixtures\\StubRepository";
+const STUB_REPOSITORY: &str =
+    "Doctrine\\Bundle\\DoctrineBundle\\Tests\\Repository\\Fixtures\\StubRepository";
 
 /// `StubServiceRepository::class`.
 const STUB_SERVICE_REPOSITORY: &str =
@@ -111,7 +112,10 @@ fn assert_runtime_exception<T>(result: Result<T, Thrown>, message: &str) {
 fn testGetRepositoryReturnsService() {
     let em = create_entity_manager(&[("Foo\\CoolEntity", Some("my_repo"))]);
     let repo = new_repository(STUB_REPOSITORY, &em, "Foo\\CoolEntity");
-    let container = create_container(vec![("my_repo", RepositoryObject::value(Arc::clone(&repo)))]);
+    let container = create_container(vec![(
+        "my_repo",
+        RepositoryObject::value(Arc::clone(&repo)),
+    )]);
 
     let factory = ContainerRepositoryFactory::new(container);
     assert!(Arc::ptr_eq(
@@ -175,7 +179,10 @@ fn testServiceRepositoriesCanNotExtendsEntityRepository() {
     let em = create_entity_manager(&[("Foo\\CoolEntity", Some("my_repo"))]);
     let repo = new_repository(ENTITY_REPOSITORY, &em, "Foo\\CoolEntity");
 
-    let container = create_container(vec![("my_repo", RepositoryObject::value(Arc::clone(&repo)))]);
+    let container = create_container(vec![(
+        "my_repo",
+        RepositoryObject::value(Arc::clone(&repo)),
+    )]);
 
     let factory = ContainerRepositoryFactory::new(container);
     factory.get_repository(&em, "Foo\\CoolEntity").unwrap();

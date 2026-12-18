@@ -31,8 +31,8 @@
 )]
 
 use std::any::Any;
-use std::sync::{Arc, Mutex, Weak};
 use std::ptr;
+use std::sync::{Arc, Mutex, Weak};
 
 use php_value::{PhpArray, PhpObject, Thrown, Value};
 use php2rust_doctrine_event_manager::{

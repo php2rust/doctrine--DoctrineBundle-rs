@@ -265,9 +265,7 @@ impl ServiceEntityRepository {
 
     /// `getClassMetadata()`.
     pub fn get_class_metadata(&self) -> Result<Arc<ClassMetadata>, Thrown> {
-        Ok(Arc::clone(
-            self.entity_repository()?.get_class_metadata(),
-        ))
+        Ok(Arc::clone(self.entity_repository()?.get_class_metadata()))
     }
 
     /// `matching($criteria)`.

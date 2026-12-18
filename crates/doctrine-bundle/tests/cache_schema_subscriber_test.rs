@@ -2,7 +2,7 @@
 //! schema listener the `doctrine_dbal` cache pools of a container that
 //! `FrameworkExtension` and `DoctrineExtension` load
 //! ([`extensions_container`]). symfony/cache has no `CacheBundle` in the
-//! recorded install: the pools are FrameworkBundle's `cache` config.
+//! recorded install: the pools are `FrameworkBundle`'s `cache` config.
 //!
 //! Upstream: doctrine/doctrine-bundle tests/CacheSchemaSubscriberTest.php
 

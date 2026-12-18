@@ -100,7 +100,7 @@ fn connection(container: &Arc<dyn ContainerInterface>, id: &str) -> Arc<Connecti
     ServiceObject::<ConnectionService>::of(&get(container, id)).expect("a Connection")
 }
 
-/// Runs a DBAL call now (pdo_sqlite does not wait).
+/// Runs a DBAL call now (`pdo_sqlite` does not wait).
 fn now<T>(future: impl Future<Output = Result<T, Exception>>) -> T {
     run_now(async {
         future

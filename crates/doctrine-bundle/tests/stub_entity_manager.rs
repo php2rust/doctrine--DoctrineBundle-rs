@@ -295,7 +295,7 @@ pub struct StubManagerRegistry {
 
 impl StubManagerRegistry {
     /// The stub whose `getManagerForClass()` gives `manager`, or `null`.
-    pub fn new(manager: Option<Arc<dyn ObjectManager>>) -> Arc<dyn ManagerRegistry> {
+    pub fn registry(manager: Option<Arc<dyn ObjectManager>>) -> Arc<dyn ManagerRegistry> {
         Arc::new(Self { manager })
     }
 }

@@ -24,7 +24,8 @@ use crate::test_case_all_public_compiler_pass::TestCaseAllPublicCompilerPass;
 use crate::test_kernel::{TestKernel, doctrine_orm, get};
 
 /// `DoctrineExtractor::class` (the bundle's).
-const DOCTRINE_EXTRACTOR: &str = "Doctrine\\Bundle\\DoctrineBundle\\PropertyInfo\\DoctrineExtractor";
+const DOCTRINE_EXTRACTOR: &str =
+    "Doctrine\\Bundle\\DoctrineBundle\\PropertyInfo\\DoctrineExtractor";
 
 /// `TestCustomClassRepoRepository::class`.
 const TEST_CUSTOM_CLASS_REPO_REPOSITORY: &str =

@@ -31,8 +31,8 @@ use php2rust_doctrine_orm::run_now::run_now;
 use php2rust_doctrine_orm::tools::SchemaTool;
 use php2rust_doctrine_persistence::{ManagerRegistry, ObjectManager};
 
-use crate::stub_entity_manager::{StubEntityManager, StubManagerRegistry};
 use crate::orm_fixtures::{self, ARTICLE};
+use crate::stub_entity_manager::{StubEntityManager, StubManagerRegistry};
 
 /// `TestEntity::class` (no such class).
 const TEST_ENTITY: &str = "Doctrine\\Bundle\\DoctrineBundle\\Tests\\Repository\\TestEntity";
@@ -65,7 +65,7 @@ fn expect_no_deprecation_with_identifier(identifier: &str, then: impl FnOnce()) 
 
 #[test]
 fn testConstructorThrowsExceptionWhenNoManagerFound() {
-    let registry = StubManagerRegistry::new(None);
+    let registry = StubManagerRegistry::registry(None);
     let repo = ServiceEntityRepository::new(registry, TEST_ENTITY);
     let error = repo.get_class_name().unwrap_err();
     assert_eq!(error.class, "LogicException");
@@ -107,7 +107,7 @@ fn create_registry() -> Arc<dyn ManagerRegistry> {
     let em = StubEntityManager::new(|_| Ok(Arc::new(ClassMetadata::new(TEST_ENTITY, None, None))));
 
     let em: Arc<dyn ObjectManager> = em;
-    StubManagerRegistry::new(Some(em))
+    StubManagerRegistry::registry(Some(em))
 }
 
 #[test]
@@ -133,11 +133,7 @@ fn testFindDoesNotRefreshAManagedEntity() {
     )
     .unwrap();
 
-    let article = construct(
-        ARTICLE,
-        &[Value::Int(1), Value::string("Original title")],
-    )
-    .unwrap();
+    let article = construct(ARTICLE, &[Value::Int(1), Value::string("Original title")]).unwrap();
     em_interface.persist(&article).unwrap();
     run_now(em_interface.flush()).unwrap();
 
@@ -149,7 +145,7 @@ fn testFindDoesNotRefreshAManagedEntity() {
     );
 
     let manager: Arc<dyn ObjectManager> = em;
-    let registry = StubManagerRegistry::new(Some(manager));
+    let registry = StubManagerRegistry::registry(Some(manager));
 
     let repository = ServiceEntityRepository::new(registry, ARTICLE);
 

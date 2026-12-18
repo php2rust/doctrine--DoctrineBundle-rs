@@ -343,8 +343,7 @@ const TEST_CUSTOM_CLASS_REPO_REPOSITORY: &str =
     "Fixtures\\Bundles\\RepositoryServiceBundle\\Repository\\TestCustomClassRepoRepository";
 
 /// `TestDefaultRepoEntityProxy::class`.
-const TEST_DEFAULT_REPO_ENTITY_PROXY: &str =
-    "Doctrine\\Bundle\\DoctrineBundle\\Tests\\DependencyInjection\\Fixtures\\TestDefaultRepoEntityProxy";
+const TEST_DEFAULT_REPO_ENTITY_PROXY: &str = "Doctrine\\Bundle\\DoctrineBundle\\Tests\\DependencyInjection\\Fixtures\\TestDefaultRepoEntityProxy";
 
 /// The `doctrine` service, as the registry it is.
 fn doctrine(container: &Arc<dyn ContainerInterface>) -> Arc<dyn ManagerRegistry> {
@@ -397,7 +396,11 @@ fn testIdentityMapsStayConsistentAfterReset() {
         .persist(&entity)
         .unwrap();
 
-    assert!(entity_manager.get_unit_of_work().is_entity_scheduled(&entity));
+    assert!(
+        entity_manager
+            .get_unit_of_work()
+            .is_entity_scheduled(&entity)
+    );
     assert!(
         repository
             .get_entity_manager()
@@ -413,7 +416,11 @@ fn testIdentityMapsStayConsistentAfterReset() {
         .unwrap()
         .unwrap();
 
-    assert!(!entity_manager.get_unit_of_work().is_entity_scheduled(&entity));
+    assert!(
+        !entity_manager
+            .get_unit_of_work()
+            .is_entity_scheduled(&entity)
+    );
     assert!(
         !repository
             .get_entity_manager()

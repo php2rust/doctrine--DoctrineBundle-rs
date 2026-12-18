@@ -93,10 +93,7 @@ impl ContainerRepositoryFactory {
             )
         };
         // `spl_object_id($entityManager)`
-        let repository_hash = format!(
-            "{name}#{}",
-            Arc::as_ptr(entity_manager).cast::<()>().addr()
-        );
+        let repository_hash = format!("{name}#{}", Arc::as_ptr(entity_manager).cast::<()>().addr());
         if let Some(repository) = lock(&self.managed_repositories).get(&repository_hash)
             // a repository of a manager that is gone had another object id
             && repository.get_entity_manager().is_ok()
@@ -104,13 +101,11 @@ impl ContainerRepositoryFactory {
             return Ok(Arc::clone(repository));
         }
 
-        let repository_class_name = custom
-            .filter(|class| !class.is_empty())
-            .unwrap_or_else(|| {
-                entity_manager
-                    .get_configuration()
-                    .get_default_repository_class_name()
-            });
+        let repository_class_name = custom.filter(|class| !class.is_empty()).unwrap_or_else(|| {
+            entity_manager
+                .get_configuration()
+                .get_default_repository_class_name()
+        });
 
         // `new $repositoryClassName(...)`, returned as an `EntityRepository`
         if !repository_class_name.eq_ignore_ascii_case(ENTITY_REPOSITORY) {
@@ -153,10 +148,7 @@ impl RepositoryFactory for ContainerRepositoryFactory {
         let metadata = entity_manager.get_class_metadata(entity_name)?;
         let (metadata_name, custom_repository_name) = {
             let info = metadata.read();
-            (
-                info.name.clone(),
-                info.custom_repository_class_name.clone(),
-            )
+            (info.name.clone(), info.custom_repository_class_name.clone())
         };
         let repository_service_id = custom_repository_name.clone().unwrap_or_default();
 
@@ -177,8 +169,7 @@ impl RepositoryFactory for ContainerRepositoryFactory {
             }
 
             // if not in the container but the class/id implements the interface, throw an error
-            if php_reflection::is_a(&custom_repository_name, SERVICE_ENTITY_REPOSITORY_INTERFACE)
-            {
+            if php_reflection::is_a(&custom_repository_name, SERVICE_ENTITY_REPOSITORY_INTERFACE) {
                 return Err(runtime_exception(format!(
                     "The \"{custom_repository_name}\" entity repository implements \"{SERVICE_ENTITY_REPOSITORY_INTERFACE}\", but its service could not be found. Make sure the service exists and is tagged with \"{REPOSITORY_SERVICE_TAG}\"."
                 )));
