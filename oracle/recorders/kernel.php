@@ -1,8 +1,9 @@
 <?php
 // The containers upstream's functional tests build, on the oracle's
 // Composer install (scripts/record.sh kernel): tests/DependencyInjection/
-// Fixtures/TestKernel.php booted as RegistryTest, ContainerTest and
-// BundleTest boot it (with its project directory under /tmp), and the
+// Fixtures/TestKernel.php booted as RegistryTest, ContainerTest,
+// BundleTest and DoctrineExtractorTest boot it (with its project
+// directory under /tmp), and the
 // containers CacheSchemaSubscriberTest, LockStoreSchemaListenerTest,
 // IdGeneratorPassTest and ServiceRepositoryTest compile
 // (FrameworkExtension and DoctrineExtension loaded into a
@@ -39,7 +40,10 @@ use Doctrine\Bundle\DoctrineBundle\Tests\DependencyInjection\Fixtures\CustomClas
 use Doctrine\Bundle\DoctrineBundle\Tests\DependencyInjection\Fixtures\CustomIdGenerator;
 use Doctrine\Bundle\DoctrineBundle\Tests\DependencyInjection\Fixtures\TestEntityManagerDecorator;
 use Doctrine\Bundle\DoctrineBundle\Tests\DependencyInjection\Fixtures\TestKernel;
+use Doctrine\Bundle\DoctrineBundle\Tests\PropertyInfo\Fixtures\AliasClassMetadataFactory;
+use Doctrine\Bundle\DoctrineBundle\Tests\PropertyInfo\Fixtures\TestEmbeddable;
 use Fixtures\Bundles\AttributesBundle\AttributesBundle;
+use Fixtures\Bundles\RepositoryServiceBundle\Entity\TestDefaultRepoEntity;
 use Fixtures\Bundles\RepositoryServiceBundle\Repository\TestCustomServiceRepoRepository;
 use Fixtures\Bundles\RepositoryServiceBundle\RepositoryServiceBundle;
 use Symfony\Bundle\FrameworkBundle\DependencyInjection\FrameworkExtension;
@@ -49,6 +53,7 @@ use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBag;
 use Symfony\Component\DependencyInjection\Reference;
+use Symfony\Component\Security\Core\User\UserInterface;
 
 const UPSTREAM = '/work/upstream/doctrine/doctrine-bundle';
 const KERNEL_DIR = '/tmp/doctrine-bundle-kernel';
@@ -132,6 +137,29 @@ foreach ($kernels as $kernel) {
     $registry = $kernel->getContainer()->get('doctrine');
     $registry->getManagerForClass(\stdClass::class);
     $registry->reset();
+    $kernel->shutdown();
+    restore_exception_handler();
+}
+// DoctrineExtractorTest::testClassesTheEntityManagerResolves: the
+// entity manager of each kernel resolves the class (as the extractor asks
+// it for the class's metadata).
+$extractorKernels = [
+    'resolve' => [['resolve_target_entities' => [UserInterface::class => TestDefaultRepoEntity::class]], UserInterface::class],
+    'alias' => [['class_metadata_factory_name' => AliasClassMetadataFactory::class], \stdClass::class],
+    'embeddable' => [[
+        'mappings' => [
+            'PropertyInfo' => [
+                'type' => 'attribute',
+                'dir' => UPSTREAM.'/tests/PropertyInfo/Fixtures',
+                'prefix' => 'Doctrine\\Bundle\\DoctrineBundle\\Tests\\PropertyInfo\\Fixtures',
+            ],
+        ],
+    ], TestEmbeddable::class],
+];
+foreach ($extractorKernels as $dir => [$orm, $class]) {
+    $kernel = kernel_with($orm, KERNEL_DIR.'/'.$dir);
+    $kernel->boot();
+    $kernel->getContainer()->get('doctrine')->getManager()->getClassMetadata($class);
     $kernel->shutdown();
     restore_exception_handler();
 }
