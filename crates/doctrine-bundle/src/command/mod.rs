@@ -23,7 +23,6 @@ use std::thread::{self, Thread};
 use php_value::{Key, PhpArray, Thrown, Value};
 use php2rust_doctrine_dbal::platforms::{PostgreSQL120Platform, PostgreSQLPlatform};
 use php2rust_doctrine_dbal::{Configuration, Connection, Exception};
-use php2rust_doctrine_persistence::ConnectionRegistry as _;
 use symfony_console::exception::{ConsoleError, Result};
 use symfony_console::input::input::Input;
 

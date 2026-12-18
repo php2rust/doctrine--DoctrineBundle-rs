@@ -19,7 +19,7 @@ use std::sync::Arc;
 
 use php_value::Thrown;
 use php2rust_doctrine_dbal::Connection;
-use php2rust_doctrine_persistence::{ConnectionRegistry as _, ManagerRegistry};
+use php2rust_doctrine_persistence::ManagerRegistry;
 use symfony_console::exception::ConsoleError;
 
 /// `abstract class DoctrineCommand extends Command`.

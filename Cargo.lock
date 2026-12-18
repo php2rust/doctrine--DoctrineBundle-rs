@@ -2698,6 +2698,7 @@ dependencies = [
  "php2rust-doctrine-orm",
  "php2rust-doctrine-persistence",
  "php2rust-regex",
+ "php2rust-symfony-console",
  "php2rust-symfony-deprecation-contracts 0.1.0 (git+https://github.com/php2rust/symfony--symfony-rs?rev=bff4f625bdab79aeca72f27ef3405448b277657b)",
  "php2rust-twig",
  "php2rust-value",
