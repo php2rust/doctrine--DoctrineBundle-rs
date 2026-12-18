@@ -411,7 +411,7 @@ fn register_middlewares(registry: &mut ClassRegistry) {
             "Psr\\Log\\LoggerInterface",
             logger_of,
         )?;
-        let middleware = LoggingMiddleware::new(Arc::new(dbal::DbalLogger(logger)));
+        let middleware = LoggingMiddleware::new(logger);
         Ok(middleware_value(
             LOGGING_MIDDLEWARE,
             MiddlewareService::Other(Arc::new(middleware)),

@@ -844,34 +844,3 @@ pub const MIDDLEWARE_METHODS: &[Method<MiddlewareService>] = &[(
         Ok(Value::Null)
     },
 )];
-
-/// The container's logger as the logger of DBAL's logging middleware
-/// (another revision of psr-log, the same interface).
-pub struct DbalLogger(pub Arc<dyn psr_log::LoggerInterface>);
-
-impl dbal_psr_log::LoggerInterface for DbalLogger {
-    fn log(&self, level: dbal_psr_log::LogLevel, message: &str, context: dbal_psr_log::Context) {
-        let level = match level {
-            dbal_psr_log::LogLevel::Emergency => psr_log::LogLevel::Emergency,
-            dbal_psr_log::LogLevel::Alert => psr_log::LogLevel::Alert,
-            dbal_psr_log::LogLevel::Critical => psr_log::LogLevel::Critical,
-            dbal_psr_log::LogLevel::Error => psr_log::LogLevel::Error,
-            dbal_psr_log::LogLevel::Warning => psr_log::LogLevel::Warning,
-            dbal_psr_log::LogLevel::Notice => psr_log::LogLevel::Notice,
-            dbal_psr_log::LogLevel::Info => psr_log::LogLevel::Info,
-            dbal_psr_log::LogLevel::Debug => psr_log::LogLevel::Debug,
-        };
-        let context = context
-            .into_iter()
-            .map(|(key, value)| {
-                let value = match value {
-                    dbal_psr_log::ContextValue::String(s) => psr_log::ContextValue::String(s),
-                    dbal_psr_log::ContextValue::Exception(e) => psr_log::ContextValue::Exception(e),
-                    dbal_psr_log::ContextValue::Value(v) => psr_log::ContextValue::Value(v),
-                };
-                (key, value)
-            })
-            .collect();
-        self.0.log(level, message, context);
-    }
-}

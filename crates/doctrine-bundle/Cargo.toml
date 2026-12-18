@@ -17,7 +17,6 @@ path = "tests/main.rs"
 
 [dependencies]
 backtrace = { workspace = true }
-dbal-psr-log = { workspace = true }
 php-value = { workspace = true }
 php2rust-doctrine-collections = { workspace = true }
 php2rust-doctrine-dbal = { workspace = true }
@@ -33,9 +32,8 @@ symfony-config = { workspace = true }
 # The commands (src/Command).
 symfony-console = { workspace = true }
 symfony-dependency-injection = { workspace = true }
-# `security`: symfony-rs bff4f62's doctrine-bridge gates `schema_listener`
-# instead of `security` behind that feature (src/lib.rs), so it does not
-# build without it.
+# `security`: the remember-me token provider's schema listener
+# (`RememberMeTokenProviderDoctrineSchemaListener`).
 symfony-doctrine-bridge = { workspace = true, features = ["security"] }
 symfony-event-dispatcher = { workspace = true }
 symfony-finder = { workspace = true }
