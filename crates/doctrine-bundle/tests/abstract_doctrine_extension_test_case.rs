@@ -15,26 +15,24 @@
     reason = "extensions and compiler passes are shared as an Arc, as the container holds them"
 )]
 
+use std::env;
 use std::sync::Arc;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use doctrine_bundle::dependency_injection::DoctrineExtension;
-use doctrine_bundle::dependency_injection::compiler::{
-    EntityListenerPass, RegisterDbalTypePass,
-};
-use php_value::{PhpArray, Value, php_array};
+use doctrine_bundle::dependency_injection::compiler::{EntityListenerPass, RegisterDbalTypePass};
+use php_value::{Key, PhpArray, Value, php_array};
 use symfony_dependency_injection::compiler::{
     CompilerPassInterface, Pass, PassType, ResolveChildDefinitionsPass,
 };
-use symfony_dependency_injection::{
-    ContainerBuilder, Definition, ParameterBag, Result,
-};
+use symfony_dependency_injection::{ContainerBuilder, Definition, ParameterBag, Result};
 use symfony_doctrine_bridge::dependency_injection::compiler_pass::RegisterEventListenersAndSubscribersPass;
 
 use crate::di_support::{
-    TESTS, arr, assert_dic_constructor_arguments, assert_throws, instance_of, assert_dic_definition_class,
+    TESTS, arr, assert_dic_constructor_arguments, assert_dic_definition_class,
     assert_dic_definition_method_call_at, assert_dic_definition_method_call_count,
-    assert_dic_definition_method_call_once, assert_equals, assert_same, at, bundles, classes,
-    dir, method_calls, reference,
+    assert_dic_definition_method_call_once, assert_equals, assert_same, assert_throws, at, bundles,
+    classes, dir, instance_of, method_calls, reference,
 };
 
 const ENTITY_MANAGER: &str = "Doctrine\\ORM\\EntityManager";
@@ -715,7 +713,11 @@ pub trait AbstractDoctrineExtensionTestCase {
             "",
         );
         assert!(
-            !argument(&definition(&container, "doctrine.dbal.connection_factory"), 0).is_null()
+            !argument(
+                &definition(&container, "doctrine.dbal.connection_factory"),
+                0
+            )
+            .is_null()
         );
     }
 
@@ -731,7 +733,10 @@ pub trait AbstractDoctrineExtensionTestCase {
         assert_dic_definition_method_call_once(
             &def,
             "addCustomNumericFunction",
-            Some(php_array!["test_numeric", test_class("TestNumericFunction")]),
+            Some(php_array![
+                "test_numeric",
+                test_class("TestNumericFunction")
+            ]),
         );
         assert_dic_definition_method_call_once(
             &def,
@@ -809,6 +814,7 @@ pub trait AbstractDoctrineExtensionTestCase {
         );
     }
 
+    #[expect(clippy::too_many_lines, reason = "upstream's test, assertion by assertion")]
     fn testSecondLevelCache(&self) {
         let container = self.load_container("orm_second_level_cache");
 
@@ -1018,36 +1024,39 @@ pub trait AbstractDoctrineExtensionTestCase {
         );
 
         let expected = |entity: &str, listener: &str, event: &str, method: Value| {
-            php_array!["addEntityListener", php_array![entity, listener, event, method]]
+            php_array![
+                "addEntityListener",
+                php_array![entity, listener, event, method]
+            ]
         };
-        let foo = "ExternalBundles\\Entities\\FooEntity";
-        let bar = "ExternalBundles\\Entities\\BarEntity";
+        let foo_entity = "ExternalBundles\\Entities\\FooEntity";
+        let bar_entity = "ExternalBundles\\Entities\\BarEntity";
         let foo_listener = "MyBundles\\Listeners\\FooEntityListener";
         let bar_listener = "MyBundles\\Listeners\\BarEntityListener";
 
         assert_equals(
             calls[0].clone(),
-            expected(foo, foo_listener, "prePersist", Value::Null),
+            expected(foo_entity, foo_listener, "prePersist", Value::Null),
             "",
         );
         assert_equals(
             calls[1].clone(),
-            expected(foo, foo_listener, "postPersist", "postPersist".into()),
+            expected(foo_entity, foo_listener, "postPersist", "postPersist".into()),
             "",
         );
         assert_equals(
             calls[2].clone(),
-            expected(foo, foo_listener, "postLoad", "postLoadHandler".into()),
+            expected(foo_entity, foo_listener, "postLoad", "postLoadHandler".into()),
             "",
         );
         assert_equals(
             calls[3].clone(),
-            expected(bar, bar_listener, "prePersist", "prePersist".into()),
+            expected(bar_entity, bar_listener, "prePersist", "prePersist".into()),
             "",
         );
         assert_equals(
             calls[4].clone(),
-            expected(bar, bar_listener, "prePersist", "prePersistHandler".into()),
+            expected(bar_entity, bar_listener, "prePersist", "prePersistHandler".into()),
             "",
         );
         assert_equals(
@@ -1309,7 +1318,7 @@ pub trait AbstractDoctrineExtensionTestCase {
         let service_locator_map = arr(&argument(&service_locator_definition, 0));
         assert_same(
             php_array!["entity_listener1", "entity_listener4"],
-            PhpArray::list(service_locator_map.keys().map(|k| k.to_value())),
+            PhpArray::list(service_locator_map.keys().map(Key::to_value)),
             "",
         );
 
@@ -1391,9 +1400,15 @@ pub trait AbstractDoctrineExtensionTestCase {
             .unwrap_or_else(|e| panic!("{}: {}", e.class(), e.message()));
 
         match compile_container(&mut container) {
-            Ok(()) => panic!("Failed asserting that exception of type \"InvalidArgumentException\" is thrown."),
+            Ok(()) => panic!(
+                "Failed asserting that exception of type \"InvalidArgumentException\" is thrown."
+            ),
             Err(e) => {
-                assert!(instance_of(&e.class(), "InvalidArgumentException"), "{}", e.class());
+                assert!(
+                    instance_of(&e.class(), "InvalidArgumentException"),
+                    "{}",
+                    e.class()
+                );
                 let message = e.message();
                 // '/The service ".*" must not be abstract\./'
                 assert!(
@@ -1489,7 +1504,7 @@ fn add_pass(container: &mut ContainerBuilder, pass: Pass) {
 pub fn get_container(bundles: &[&str]) -> ContainerBuilder {
     let dir = dir().expect("upstream/");
     let (map, metadata_map) = self::bundles(bundles);
-    let temp_dir = std::env::temp_dir()
+    let temp_dir = env::temp_dir()
         .to_string_lossy()
         .trim_end_matches(['/', '\\'])
         .to_owned();
@@ -1522,8 +1537,8 @@ pub fn get_container(bundles: &[&str]) -> ContainerBuilder {
 
 /// `uniqid()`.
 fn uniqid() -> String {
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
         .unwrap_or_default();
     format!("{:08x}{:05x}", now.as_secs(), now.subsec_micros())
 }
@@ -1560,10 +1575,8 @@ fn is_reference(value: &Value) -> bool {
 
 /// `(string) $reference`.
 fn reference_id(value: &Value) -> String {
-    symfony_dependency_injection::Reference::from_value(value).map_or_else(
-        || string(value),
-        |reference| reference.id().to_owned(),
-    )
+    symfony_dependency_injection::Reference::from_value(value)
+        .map_or_else(|| string(value), |reference| reference.id().to_owned())
 }
 
 /// `(string) $value`.

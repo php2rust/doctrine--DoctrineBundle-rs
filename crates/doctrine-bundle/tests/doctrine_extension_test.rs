@@ -18,6 +18,7 @@
     reason = "the class registry is shared as an Arc, as the container holds it"
 )]
 
+use std::env;
 use std::sync::Arc;
 
 use doctrine_bundle::dependency_injection::DoctrineExtension;
@@ -28,8 +29,8 @@ use symfony_dependency_injection::class_metadata::{
     AttributeMetadata, ClassMetadata, ClassRegistry, Reflector,
 };
 use symfony_dependency_injection::compiler::{Pass, ResolveChildDefinitionsPass};
-use symfony_dependency_injection::extension::ExtensionInterface;
 use symfony_dependency_injection::container_builder::AttributeConfigurator;
+use symfony_dependency_injection::extension::ExtensionInterface;
 use symfony_dependency_injection::{
     ContainerBuilder, Definition, InvalidBehavior, ParameterBag, Reference,
 };
@@ -37,8 +38,8 @@ use symfony_dependency_injection::{
 use crate::bundle_configuration_builder::BundleConfigurationBuilder;
 use crate::di_support::{
     TESTS, arr, assert_dic_constructor_arguments, assert_dic_definition_method_call_at,
-    assert_dic_definition_method_call_once, assert_equals, assert_same, assert_throws, at,
-    bundles, classes, dir, reference,
+    assert_dic_definition_method_call_once, assert_equals, assert_same, assert_throws, at, bundles,
+    classes, dir, equals, reference,
 };
 
 const CONNECTION: &str = "Doctrine\\DBAL\\Connection";
@@ -121,7 +122,7 @@ fn get_container(bundles: &[&str]) -> ContainerBuilder {
 fn get_container_with(bundles: &[&str], classes: Arc<ClassRegistry>) -> ContainerBuilder {
     let dir = dir().expect("upstream/");
     let (map, metadata_map) = self::bundles(bundles);
-    let temp_dir = std::env::temp_dir()
+    let temp_dir = env::temp_dir()
         .to_string_lossy()
         .trim_end_matches(['/', '\\'])
         .to_owned();
@@ -265,7 +266,7 @@ fn contains_call(definition: &Definition, method: &str, arguments: PhpArray) -> 
     definition
         .method_calls()
         .values()
-        .any(|call| call.identical(&expected) || crate::di_support::equals(&expected, call))
+        .any(|call| call.identical(&expected) || equals(&expected, call))
 }
 
 /// The attribute configurators registered for `$class`
@@ -280,7 +281,11 @@ fn attribute_configurator(container: &ContainerBuilder, class: &str) -> Attribut
 
 /// `$reflector->getAttributes($attribute)[0]->newInstance()` and the
 /// reflector.
-fn class_attribute(container: &ContainerBuilder, class: &str, attribute: &str) -> (AttributeMetadata, Reflector) {
+fn class_attribute(
+    container: &ContainerBuilder,
+    class: &str,
+    attribute: &str,
+) -> (AttributeMetadata, Reflector) {
     let metadata = container
         .class_registry()
         .class(class)
@@ -298,7 +303,10 @@ fn class_attribute(container: &ContainerBuilder, class: &str, attribute: &str) -
 fn middleware_tag_attributes(container: &ContainerBuilder, id: &str) -> Vec<Value> {
     let mut middleware_tag_attributes = Vec::new();
     for (tag, attributes) in definition(container, id).tags().iter() {
-        if !tag.to_value().identical(&Value::from("doctrine.middleware")) {
+        if !tag
+            .to_value()
+            .identical(&Value::from("doctrine.middleware"))
+        {
             continue;
         }
 
@@ -314,7 +322,7 @@ fn in_array(needle: &PhpArray, haystack: &[Value]) -> bool {
 }
 
 /// The extension can be loaded without building the bundle, for instance
-/// in the tests of a package that depends on DoctrineBundle. The types
+/// in the tests of a package that depends on `DoctrineBundle`. The types
 /// argument of the connection factory must not leave the container in a
 /// state that fails when the factory is created.
 #[test]
@@ -648,7 +656,11 @@ fn testAutoDiscoverEntities() {
             "doctrine.orm.default_auto_discover_metadata_driver",
         );
         assert_same(ATTRIBUTE_DRIVER, class(&driver_def), "");
-        assert_equals(php_array![reference(locator_id)], driver_def.arguments(), "");
+        assert_equals(
+            php_array![reference(locator_id)],
+            driver_def.arguments(),
+            "",
+        );
 
         assert!(contains_call(
             &definition(&container, "doctrine.orm.default_metadata_driver"),
@@ -931,8 +943,7 @@ fn testDependencyInjectionConfigurationDefaults() {
             at(&arguments, 0),
             "",
         );
-        let wrapped_definition =
-            Definition::from_value(&at(&arguments, 1)).expect("a Definition");
+        let wrapped_definition = Definition::from_value(&at(&arguments, 1)).expect("a Definition");
         assert_same(ARRAY_ADAPTER, class(&wrapped_definition), "");
 
         let def = definition(
@@ -1254,7 +1265,10 @@ fn testAttributesBundleMappingDetection() {
             ]),
         );
 
-        let attribute_driver = service(&mut container, "doctrine.orm.default_attribute_metadata_driver");
+        let attribute_driver = service(
+            &mut container,
+            "doctrine.orm.default_attribute_metadata_driver",
+        );
         assert_eq!(
             ATTRIBUTE_DRIVER,
             attribute_driver.as_object().expect("an object").class()
@@ -1434,11 +1448,7 @@ fn testCacheConfiguration(
         load(&extension, &[config], &mut container);
 
         assert!(container.has_alias(expected_alias_name));
-        assert_equals(
-            expected_target,
-            alias(&container, expected_alias_name),
-            "",
-        );
+        assert_equals(expected_target, alias(&container, expected_alias_name), "");
     });
 }
 

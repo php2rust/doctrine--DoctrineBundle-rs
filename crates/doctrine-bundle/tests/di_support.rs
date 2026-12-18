@@ -17,15 +17,16 @@
     reason = "the container's class registry is shared as an Arc"
 )]
 
+use std::path::Path;
 use std::sync::{Arc, LazyLock};
 
 use doctrine_bundle::services;
 use php_value::vectors::phpunit_equals;
 use php_value::{Key, PhpArray, Value};
-use symfony_dependency_injection::class_metadata::{
-    ClassMetadata, ClassRegistry, MethodMetadata,
-};
+use symfony_dependency_injection::class_metadata::{ClassMetadata, ClassRegistry, MethodMetadata};
+use symfony_dependency_injection::service_locator::register_classes;
 use symfony_dependency_injection::{Definition, Reference};
+use symfony_finder::fs::realpath;
 
 use crate::extension_recorded;
 
@@ -39,11 +40,11 @@ static DIR: LazyLock<Option<String>> = LazyLock::new(|| {
         env!("CARGO_MANIFEST_DIR"),
         "/../../upstream/doctrine/doctrine-bundle/tests/DependencyInjection"
     );
-    if !std::path::Path::new(dir).is_dir() {
+    if !Path::new(dir).is_dir() {
         eprintln!("skipped: {dir} is not fetched (run scripts/fetch-upstream.sh)");
         return None;
     }
-    let real = symfony_finder::fs::realpath(dir.as_bytes()).expect("realpath");
+    let real = realpath(dir.as_bytes()).expect("realpath");
     Some(String::from_utf8(real).expect("UTF-8 path"))
 });
 
@@ -64,7 +65,7 @@ static CLASSES: LazyLock<Arc<ClassRegistry>> = LazyLock::new(|| {
     let mut registry = (**extension_recorded::classes()).clone();
     registry.adopt_implementations(&services::run_time_classes());
     // `$container->get()` of compiled containers with service locators.
-    symfony_dependency_injection::service_locator::register_classes(&mut registry);
+    register_classes(&mut registry);
     add_fixtures(&mut registry);
     Arc::new(registry)
 });
@@ -77,8 +78,14 @@ pub fn classes() -> Arc<ClassRegistry> {
 
 /// The fixture classes the extension and the compiler passes reflect.
 fn add_fixtures(registry: &mut ClassRegistry) {
-    registry.add_class(ClassMetadata::class(&fixture("TestType")).with_parent("Doctrine\\DBAL\\Types\\Type"));
-    for name in ["TestStringFunction", "TestNumericFunction", "TestDatetimeFunction"] {
+    registry.add_class(
+        ClassMetadata::class(&fixture("TestType")).with_parent("Doctrine\\DBAL\\Types\\Type"),
+    );
+    for name in [
+        "TestStringFunction",
+        "TestNumericFunction",
+        "TestDatetimeFunction",
+    ] {
         registry.add_class(
             ClassMetadata::class(&fixture(name))
                 .with_parent("Doctrine\\ORM\\Query\\AST\\Functions\\FunctionNode"),
@@ -126,7 +133,10 @@ pub fn bundles(bundles: &[&str]) -> (PhpArray, PhpArray) {
     for bundle in bundles {
         let bundle_dir = format!("{dir}/Fixtures/Bundles/{bundle}");
         let bundle_namespace = format!("Fixtures\\Bundles\\{bundle}");
-        map.insert(*bundle, Value::from(format!("{bundle_namespace}\\{bundle}")));
+        map.insert(
+            *bundle,
+            Value::from(format!("{bundle_namespace}\\{bundle}")),
+        );
         metadata_map.insert(
             *bundle,
             Value::from(php_value::php_array![
@@ -200,7 +210,10 @@ pub fn reference(id: &str) -> Value {
 /// PHPUnit's `assertEquals($expected, $actual)`, with references and
 /// definitions compared by what they hold.
 pub fn equals(expected: &Value, actual: &Value) -> bool {
-    match (Reference::from_value(expected), Reference::from_value(actual)) {
+    match (
+        Reference::from_value(expected),
+        Reference::from_value(actual),
+    ) {
         (Some(e), Some(a)) => return e == a,
         // A string and an object with __toString() compare as strings.
         (Some(r), None) if matches!(actual, Value::String(_)) => {
@@ -211,19 +224,24 @@ pub fn equals(expected: &Value, actual: &Value) -> bool {
         }
         _ => {}
     }
-    if let (Some(e), Some(a)) = (Definition::from_value(expected), Definition::from_value(actual)) {
+    if let (Some(e), Some(a)) = (
+        Definition::from_value(expected),
+        Definition::from_value(actual),
+    ) {
         return e.class() == a.class()
             && e.is_public() == a.is_public()
             && e.is_abstract() == a.is_abstract()
             && equals(&Value::from(e.arguments()), &Value::from(a.arguments()))
-            && equals(&Value::from(e.method_calls()), &Value::from(a.method_calls()))
+            && equals(
+                &Value::from(e.method_calls()),
+                &Value::from(a.method_calls()),
+            )
             && equals(&Value::from(e.tags()), &Value::from(a.tags()));
     }
     match (expected, actual) {
         (Value::Array(e), Value::Array(a)) => {
             e.len() == a.len()
-                && e
-                    .iter()
+                && e.iter()
                     .all(|(k, v)| a.get(k).is_some_and(|w| equals(v, w)))
         }
         _ => phpunit_equals(expected, actual),
@@ -291,7 +309,10 @@ pub fn assert_dic_definition_method_call_at(
 ) {
     let calls = method_calls(definition);
     let Some(call) = calls.get(pos) else {
-        assert!(!fail_when_missing, "Method call at position {pos} not found!");
+        assert!(
+            !fail_when_missing,
+            "Method call at position {pos} not found!"
+        );
         return;
     };
 
@@ -308,12 +329,18 @@ pub fn assert_dic_definition_method_call_at(
     assert_equals(
         params,
         at(call, 1),
-        &format!("Expected parameters to methods '{method_name}' do not match the actual parameters."),
+        &format!(
+            "Expected parameters to methods '{method_name}' do not match the actual parameters."
+        ),
     );
 }
 
 /// `assertDICDefinitionMethodCallOnce($definition, $methodName, $params)`.
 #[track_caller]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "the expected parameters, as upstream's assertion takes them"
+)]
 pub fn assert_dic_definition_method_call_once(
     definition: &Definition,
     method_name: &str,

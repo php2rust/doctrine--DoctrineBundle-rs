@@ -16,7 +16,9 @@ use std::sync::{Arc, LazyLock, PoisonError};
 
 use php_value::Value;
 use symfony_config::FileLocator;
-use symfony_dependency_injection::loader::{IgnoreErrors, YamlFileLoader, from_config_error, shared};
+use symfony_dependency_injection::loader::{
+    IgnoreErrors, YamlFileLoader, from_config_error, shared,
+};
 use symfony_dependency_injection::{ContainerBuilder, Error, Result};
 use symfony_yaml::inline::Environment;
 

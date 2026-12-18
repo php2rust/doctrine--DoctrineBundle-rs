@@ -30,7 +30,9 @@ impl BundleConfigurationBuilder {
 
     /// `createBuilderWithBaseValues()`.
     pub fn create_builder_with_base_values() -> Self {
-        Self::default().add_base_connection().add_base_entity_manager()
+        Self::default()
+            .add_base_connection()
+            .add_base_entity_manager()
     }
 
     /// `addBaseConnection()`.
