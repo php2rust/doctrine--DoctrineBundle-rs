@@ -258,6 +258,20 @@ const CHAIN_METHODS: &[Method<dyn MappingDriver>] = &[("addDriver", |chain, args
         chain.add_driver(driver, &namespace);
     }
     Ok(Value::Null)
+}), ("setDefaultDriver", |chain, args| {
+    const METHOD: &str = "Doctrine\\Persistence\\Mapping\\Driver\\MappingDriverChain::setDefaultDriver";
+    let driver = object(
+        args,
+        METHOD,
+        0,
+        "driver",
+        "Doctrine\\Persistence\\Mapping\\Driver\\MappingDriver",
+        DriverObject::of,
+    )?;
+    if let Some(chain) = chain.downcast_ref::<MappingDriverChain>() {
+        chain.set_default_driver(driver);
+    }
+    Ok(Value::Null)
 })];
 
 /// `Doctrine\Bundle\DoctrineBundle\Mapping\MappingDriver`: the driver,
