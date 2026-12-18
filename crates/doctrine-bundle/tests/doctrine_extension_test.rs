@@ -29,8 +29,8 @@ use doctrine_bundle::dependency_injection::DoctrineExtension;
 use doctrine_bundle::dependency_injection::compiler::entity_auto_discovery_pass;
 use php_value::version::version_compare;
 use php_value::{PhpArray, Value, php_array};
-use symfony_config::composer::get_version;
 use rstest::rstest;
+use symfony_config::composer::get_version;
 use symfony_dependency_injection::class_metadata::{
     AttributeMetadata, ClassMetadata, ClassRegistry, Reflector,
 };
@@ -1400,9 +1400,7 @@ fn testMessengerIntegration() {
         let has_dbal_middlewares = get_version("symfony/doctrine-bridge")
             .ok()
             .flatten()
-            .is_some_and(|version| {
-                version_compare(version.as_bytes(), b"8.2") >= 0
-            });
+            .is_some_and(|version| version_compare(version.as_bytes(), b"8.2") >= 0);
 
         for (middleware_id, argument_count) in dbal_middlewares {
             if has_dbal_middlewares {
