@@ -16,17 +16,18 @@ use doctrine_bundle::dependency_injection::DoctrineExtension;
 use php_value::{PhpArray, Value, php_array};
 use serde_json::Value as Json;
 use symfony_config::composer::set_installed_versions;
-use symfony_dependency_injection::class_metadata::{AttributeMetadata, ClassMetadata, ClassRegistry};
+use symfony_dependency_injection::class_metadata::{
+    AttributeMetadata, ClassMetadata, ClassRegistry,
+};
 use symfony_dependency_injection::recorded_classes::registry;
-use symfony_dependency_injection::{ContainerBuilder, Definition, Reference};
+use symfony_dependency_injection::{ContainerBuilder, Definition};
 
 static DATA: LazyLock<Json> = LazyLock::new(|| {
     serde_json::from_str(include_str!("../data/extension.json")).expect("extension.json")
 });
 
 /// The recorded classes.
-static CLASSES: LazyLock<ClassRegistry> =
-    LazyLock::new(|| registry(&DATA["classes"], "vendor:/"));
+static CLASSES: LazyLock<ClassRegistry> = LazyLock::new(|| registry(&DATA["classes"], "vendor:/"));
 
 /// The installed versions the configuration tree asks Composer about.
 fn installed() {
@@ -92,11 +93,6 @@ pub fn method_calls(definition: &Definition) -> Vec<(String, PhpArray)> {
             (method.to_string_lossy().into_owned(), arguments)
         })
         .collect()
-}
-
-/// `(string) $reference`.
-pub fn reference_id(value: &Value) -> String {
-    Reference::from_value(value).unwrap().id().to_owned()
 }
 
 /// `['kernel.debug' => false]`.

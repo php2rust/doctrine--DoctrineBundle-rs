@@ -21,20 +21,15 @@ const NAMESPACE: &str = "Doctrine\\Bundle\\DoctrineBundle\\Tests\\DependencyInje
 const PHP7_MIDDLEWARE: &str =
     "Doctrine\\Bundle\\DoctrineBundle\\Tests\\DependencyInjection\\Compiler\\PHP7Middleware";
 /// `ConnectionAwarePHP7Middleware::class`.
-const CONNECTION_AWARE_PHP7_MIDDLEWARE: &str =
-    "Doctrine\\Bundle\\DoctrineBundle\\Tests\\DependencyInjection\\Compiler\\ConnectionAwarePHP7Middleware";
+const CONNECTION_AWARE_PHP7_MIDDLEWARE: &str = "Doctrine\\Bundle\\DoctrineBundle\\Tests\\DependencyInjection\\Compiler\\ConnectionAwarePHP7Middleware";
 /// `AutoconfiguredPHP7Middleware::class`.
-const AUTOCONFIGURED_PHP7_MIDDLEWARE: &str =
-    "Doctrine\\Bundle\\DoctrineBundle\\Tests\\DependencyInjection\\Compiler\\AutoconfiguredPHP7Middleware";
+const AUTOCONFIGURED_PHP7_MIDDLEWARE: &str = "Doctrine\\Bundle\\DoctrineBundle\\Tests\\DependencyInjection\\Compiler\\AutoconfiguredPHP7Middleware";
 /// `AutoconfiguredMiddleware::class`.
-const AUTOCONFIGURED_MIDDLEWARE: &str =
-    "Doctrine\\Bundle\\DoctrineBundle\\Tests\\DependencyInjection\\Compiler\\AutoconfiguredMiddleware";
+const AUTOCONFIGURED_MIDDLEWARE: &str = "Doctrine\\Bundle\\DoctrineBundle\\Tests\\DependencyInjection\\Compiler\\AutoconfiguredMiddleware";
 /// `AutoconfiguredMiddlewareWithConnection::class`.
-const AUTOCONFIGURED_MIDDLEWARE_WITH_CONNECTION: &str =
-    "Doctrine\\Bundle\\DoctrineBundle\\Tests\\DependencyInjection\\Compiler\\AutoconfiguredMiddlewareWithConnection";
+const AUTOCONFIGURED_MIDDLEWARE_WITH_CONNECTION: &str = "Doctrine\\Bundle\\DoctrineBundle\\Tests\\DependencyInjection\\Compiler\\AutoconfiguredMiddlewareWithConnection";
 /// `AutoconfiguredMiddlewareWithPriority::class`.
-const AUTOCONFIGURED_MIDDLEWARE_WITH_PRIORITY: &str =
-    "Doctrine\\Bundle\\DoctrineBundle\\Tests\\DependencyInjection\\Compiler\\AutoconfiguredMiddlewareWithPriority";
+const AUTOCONFIGURED_MIDDLEWARE_WITH_PRIORITY: &str = "Doctrine\\Bundle\\DoctrineBundle\\Tests\\DependencyInjection\\Compiler\\AutoconfiguredMiddlewareWithPriority";
 
 /// `IdleConnectionMiddleware::class`.
 const IDLE_CONNECTION_MIDDLEWARE: &str =
@@ -72,7 +67,10 @@ fn fixtures() -> Vec<ClassMetadata> {
     ]
 }
 
-fn create_container(func: impl FnOnce(&mut ContainerBuilder), add_connections: bool) -> ContainerBuilder {
+fn create_container(
+    func: impl FnOnce(&mut ContainerBuilder),
+    add_connections: bool,
+) -> ContainerBuilder {
     let mut container = container(kernel_debug_false(), fixtures());
 
     let logger_def = Definition::new(None, php_array![]);
@@ -129,7 +127,10 @@ fn register_autoconfigured(container: &mut ContainerBuilder, id: &str, class: &s
 /// avoids removal and inlining.
 fn alias_configuration(container: &mut ContainerBuilder, alias: &str, conn: &str) {
     container
-        .set_alias(alias, format!("doctrine.dbal.{conn}_connection.configuration"))
+        .set_alias(
+            alias,
+            format!("doctrine.dbal.{conn}_connection.configuration"),
+        )
         .unwrap()
         .set_public(true);
 }
@@ -179,7 +180,11 @@ fn assert_middleware_injected(
     }
 }
 
-fn assert_middleware_not_injected(container: &ContainerBuilder, conn_name: &str, middleware_class: &str) {
+fn assert_middleware_not_injected(
+    container: &ContainerBuilder,
+    conn_name: &str,
+    middleware_class: &str,
+) {
     let middleware_found = get_middlewares_for_conn(container, conn_name, Some(middleware_class));
 
     assert_eq!(
@@ -189,7 +194,11 @@ fn assert_middleware_not_injected(container: &ContainerBuilder, conn_name: &str,
     );
 }
 
-fn assert_middleware_ordering(container: &ContainerBuilder, conn_name: &str, expected_order: &[String]) {
+fn assert_middleware_ordering(
+    container: &ContainerBuilder,
+    conn_name: &str,
+    expected_order: &[String],
+) {
     let middleware_found = get_middlewares_for_conn(container, conn_name, None);
     let classes: Vec<String> = middleware_found
         .iter()
@@ -209,7 +218,11 @@ fn get_middlewares_for_conn(
     conn_name: &str,
     middleware_class: Option<&str>,
 ) -> Vec<Definition> {
-    let calls = method_calls(&container.get_definition(&format!("conf_{conn_name}")).unwrap());
+    let calls = method_calls(
+        &container
+            .get_definition(&format!("conf_{conn_name}"))
+            .unwrap(),
+    );
     let mut middlewares_found = Vec::new();
     for (method, arguments) in calls {
         let Some(Value::Array(middlewares)) = arguments.values().next() else {
@@ -240,7 +253,10 @@ fn get_middlewares_for_conn(
 #[rstest]
 #[case::not_connection_name_aware(PHP7_MIDDLEWARE, false)]
 #[case::connection_name_aware(CONNECTION_AWARE_PHP7_MIDDLEWARE, true)]
-fn testAddMiddlewareWithExplicitTag(#[case] middleware_class: &str, #[case] connection_name_aware: bool) {
+fn testAddMiddlewareWithExplicitTag(
+    #[case] middleware_class: &str,
+    #[case] connection_name_aware: bool,
+) {
     let container = create_container(
         |container| {
             register_abstract(container, "middleware", middleware_class, &[php_array![]]);
@@ -547,14 +563,36 @@ fn testAddMiddlewareOrderingWithAttributeForAutoconfiguration() {
     );
 
     assert_middleware_injected(&container, "conn1", AUTOCONFIGURED_MIDDLEWARE, false);
-    assert_middleware_not_injected(&container, "conn1", AUTOCONFIGURED_MIDDLEWARE_WITH_CONNECTION);
-    assert_middleware_injected(&container, "conn1", AUTOCONFIGURED_MIDDLEWARE_WITH_PRIORITY, false);
+    assert_middleware_not_injected(
+        &container,
+        "conn1",
+        AUTOCONFIGURED_MIDDLEWARE_WITH_CONNECTION,
+    );
+    assert_middleware_injected(
+        &container,
+        "conn1",
+        AUTOCONFIGURED_MIDDLEWARE_WITH_PRIORITY,
+        false,
+    );
     assert_middleware_injected(&container, "conn2", AUTOCONFIGURED_MIDDLEWARE, false);
-    assert_middleware_injected(&container, "conn2", AUTOCONFIGURED_MIDDLEWARE_WITH_CONNECTION, false);
-    assert_middleware_injected(&container, "conn2", AUTOCONFIGURED_MIDDLEWARE_WITH_PRIORITY, false);
+    assert_middleware_injected(
+        &container,
+        "conn2",
+        AUTOCONFIGURED_MIDDLEWARE_WITH_CONNECTION,
+        false,
+    );
+    assert_middleware_injected(
+        &container,
+        "conn2",
+        AUTOCONFIGURED_MIDDLEWARE_WITH_PRIORITY,
+        false,
+    );
     let expected_middlewares = expected(
         &container,
-        &[AUTOCONFIGURED_MIDDLEWARE_WITH_PRIORITY, AUTOCONFIGURED_MIDDLEWARE],
+        &[
+            AUTOCONFIGURED_MIDDLEWARE_WITH_PRIORITY,
+            AUTOCONFIGURED_MIDDLEWARE,
+        ],
     );
     assert_middleware_ordering(&container, "conn1", &expected_middlewares);
     let expected_middlewares = expected(

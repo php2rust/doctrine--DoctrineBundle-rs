@@ -37,7 +37,11 @@ fn fixtures() -> Vec<ClassMetadata> {
 fn create_container() -> ContainerBuilder {
     let mut container = container(php_array![], fixtures());
     container
-        .add_compiler_pass(Pass::new(EntityListenerPass), PassType::BeforeOptimization, 0)
+        .add_compiler_pass(
+            Pass::new(EntityListenerPass),
+            PassType::BeforeOptimization,
+            0,
+        )
         .unwrap();
 
     container
@@ -73,7 +77,11 @@ fn nullable(value: Option<&str>) -> Value {
 #[rstest]
 #[case::with_event_and_matching_method(Some("prePersist"), None, None)]
 #[case::without_event(None, None, None)]
-#[case::with_event_and_custom_method(Some("postLoad"), Some("postLoadHandler"), Some("postLoadHandler"))]
+#[case::with_event_and_custom_method(
+    Some("postLoad"),
+    Some("postLoadHandler"),
+    Some("postLoadHandler")
+)]
 #[case::with_event_and_no_matching_method(Some("postLoad"), None, Some("__invoke"))]
 fn testEntityListenersAreRegistered(
     #[case] event: Option<&str>,
