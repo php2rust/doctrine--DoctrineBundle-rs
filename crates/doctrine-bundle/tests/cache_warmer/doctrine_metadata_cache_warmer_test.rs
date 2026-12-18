@@ -53,11 +53,9 @@ fn testWarmUpDumpsMetadataToThePhpArrayFile() {
     let warmer = DoctrineMetadataCacheWarmer::new(entity_manager, php_array_file.clone());
 
     assert!(warmer.is_optional());
-    assert!(
-        warmer
-            .warm_up(&build_dir, Some(&build_dir))
-            .unwrap()
-            .is_empty()
+    assert_eq!(
+        Vec::<String>::new(),
+        warmer.warm_up(&build_dir, Some(&build_dir)).unwrap()
     );
     assert!(Path::new(&php_array_file).exists());
 

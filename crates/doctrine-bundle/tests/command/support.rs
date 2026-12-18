@@ -175,7 +175,7 @@ impl SchemaManagerFactory for StubSchemaManagerFactory {
 struct StubDriver;
 
 impl Driver for StubDriver {
-    fn class(&self) -> &str {
+    fn class(&self) -> &'static str {
         "StubDriver"
     }
 

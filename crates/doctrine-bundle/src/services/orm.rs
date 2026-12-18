@@ -174,10 +174,7 @@ pub fn class_names(class_names: &PhpArray) -> Value {
 
 /// `new AttributeDriver($classLocator)`.
 pub fn attribute_driver_of_locator(locator: Arc<dyn ClassLocator>) -> Result<Value, Thrown> {
-    let driver = AttributeDriver::new(
-        Paths::Locator(locator),
-        true,
-    )?;
+    let driver = AttributeDriver::new(Paths::Locator(locator), true)?;
     let driver: Arc<dyn MappingDriver> = Arc::new(driver);
     Ok(DriverObject::value(
         ATTRIBUTE_DRIVER,

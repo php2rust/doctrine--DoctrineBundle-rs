@@ -824,10 +824,6 @@ pub trait AbstractDoctrineExtensionTestCase {
         );
     }
 
-    #[expect(
-        clippy::too_many_lines,
-        reason = "upstream's test, assertion by assertion"
-    )]
     fn testCacheConfig(
         &self,
         expected_class: Option<&str>,
@@ -859,6 +855,10 @@ pub trait AbstractDoctrineExtensionTestCase {
         }
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "upstream's test, assertion by assertion"
+    )]
     fn testSecondLevelCache(&self) {
         let container = self.load_container("orm_second_level_cache");
 
