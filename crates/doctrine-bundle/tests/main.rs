@@ -65,6 +65,7 @@ mod repository {
     mod service_entity_repository_test;
 }
 mod stub_entity_manager;
+mod test_case;
 mod test_case_all_public_compiler_pass;
 mod test_kernel;
 mod twig {
