@@ -6,10 +6,7 @@
 //!
 //! Upstream: none
 
-#![expect(
-    clippy::disallowed_types,
-    reason = "std's Waker is built from an Arc; the DBAL configuration shares its parts (Arc)"
-)]
+#![expect(clippy::disallowed_types, reason = "std's Waker is built from an Arc")]
 
 pub mod create_database_doctrine_command;
 pub mod doctrine_command;
@@ -22,7 +19,7 @@ use std::thread::{self, Thread};
 
 use php_value::{Key, PhpArray, Thrown, Value};
 use php2rust_doctrine_dbal::platforms::{PostgreSQL120Platform, PostgreSQLPlatform};
-use php2rust_doctrine_dbal::{Configuration, Connection, Exception};
+use php2rust_doctrine_dbal::{Connection, Exception};
 use symfony_console::exception::{ConsoleError, Result};
 use symfony_console::input::input::Input;
 
@@ -57,21 +54,6 @@ fn thrown(e: &Exception) -> ConsoleError {
     ConsoleError::Thrown(Thrown::new(e.class(), e.message().clone(), 0))
 }
 
-/// `$connection->getConfiguration()`, which PHP passes on as the same
-/// object: a configuration with the same settings.
-fn configuration_of(config: &Configuration) -> Configuration {
-    let mut copy = Configuration::new();
-    copy.set_auto_commit(config.get_auto_commit());
-    copy.set_middlewares(config.get_middlewares().to_vec());
-    if let Some(cache) = config.get_result_cache() {
-        copy.set_result_cache(Arc::clone(cache));
-    }
-    if let Some(factory) = config.get_schema_manager_factory() {
-        copy.set_schema_manager_factory(Arc::clone(factory));
-    }
-    copy.set_schema_assets_filter(config.get_schema_assets_filter());
-    copy
-}
 
 /// `$input->getOption('connection')`, or the default connection's name
 /// when it is `empty()`.

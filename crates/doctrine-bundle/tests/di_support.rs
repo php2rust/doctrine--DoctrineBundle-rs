@@ -21,6 +21,7 @@ use std::path::Path;
 use std::sync::{Arc, LazyLock};
 
 use doctrine_bundle::services;
+use doctrine_bundle::services::object::ServiceObject;
 use php_value::vectors::phpunit_equals;
 use php_value::{Key, PhpArray, Value};
 use symfony_dependency_injection::class_metadata::{ClassMetadata, ClassRegistry, MethodMetadata};
@@ -106,6 +107,20 @@ fn add_fixtures(registry: &mut ClassRegistry) {
                 "Doctrine\\Bundle\\DoctrineBundle\\Mapping\\EntityListenerServiceResolver",
                 "Doctrine\\ORM\\Mapping\\EntityListenerResolver",
             ]),
+    );
+    registry.add_class(
+        ClassMetadata::class(&fixture("DummySchemaAssetsFilter")).with_constructor(|arguments| {
+            let table_to_ignore = arguments.get(&Key::from(0)).cloned().unwrap_or_default();
+            Ok(ServiceObject::with_methods(
+                fixture("DummySchemaAssetsFilter"),
+                &[],
+                Arc::new(table_to_ignore),
+                &[("__invoke", |table_to_ignore: &Value, args| {
+                    let asset_name = args.first().cloned().unwrap_or_default();
+                    Ok(Value::Bool(asset_name.to_php_string() != table_to_ignore.to_php_string()))
+                })],
+            ))
+        }),
     );
     if let Some(dir) = dir() {
         let bundles = format!("{dir}/Fixtures/Bundles");

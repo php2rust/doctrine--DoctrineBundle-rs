@@ -281,3 +281,8 @@ fn testDisableSchemaValidation() {
 fn testNativeLazyObjectsWithConfigFalse() {
     run(YamlDoctrineExtensionTest::testNativeLazyObjectsWithConfigFalse);
 }
+
+#[test]
+fn testDbalSchemaFilterNewConfig() {
+    run(YamlDoctrineExtensionTest::testDbalSchemaFilterNewConfig);
+}

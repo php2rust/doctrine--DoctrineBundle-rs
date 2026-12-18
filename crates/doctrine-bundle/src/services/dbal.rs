@@ -44,7 +44,7 @@ use php2rust_doctrine_dbal::schema::{
 use php2rust_doctrine_dbal::tools::DsnParser;
 use php2rust_doctrine_dbal::types::{ConversionError, PhpMappingType, Type, get_type_registry};
 use php2rust_doctrine_dbal::{
-    Configuration, Connection, DriverManager, ParameterType, StaticServerVersionProvider,
+    Configuration, SchemaAssetsFilter, Connection, DriverManager, ParameterType, StaticServerVersionProvider,
 };
 use php2rust_doctrine_orm::run_now::run_now;
 use symfony_dependency_injection::container_interface::{ContainerProtected, InvalidBehavior};
@@ -55,6 +55,8 @@ use symfony_event_dispatcher::{
 use symfony_http_kernel::event::RequestEvent;
 
 use super::object::{Method, ServiceObject};
+use crate::dbal::SchemaAssetsFilterManager;
+use crate::dbal::schema_assets_filter_manager::SchemaAssetFilter;
 use crate::middleware::{ConnectionNameAwareInterface as _, DebugMiddleware};
 
 /// The connection service: `Doctrine\DBAL\Connection`.
@@ -533,6 +535,15 @@ pub const CONFIGURATION_METHODS: &[Method<ConfigurationService>] = &[
         lock(config).set_schema_manager_factory(factory);
         Ok(Value::Null)
     }),
+    ("setSchemaAssetsFilter", |config, args| {
+        let filter = args.first().cloned().unwrap_or_default();
+        let filter: SchemaAssetsFilter = match ServiceObject::<SchemaAssetsFilterManager>::of(&filter) {
+            Some(manager) => Arc::new(move |asset_name| manager.invoke(asset_name)),
+            None => Arc::from(schema_asset_filter(filter)),
+        };
+        lock(config).set_schema_assets_filter(filter);
+        Ok(Value::Null)
+    }),
     ("setMiddlewares", |config, args| {
         let Some(Value::Array(middlewares)) = args.first() else {
             return Err(Thrown::new(
@@ -561,6 +572,19 @@ pub const CONFIGURATION_METHODS: &[Method<ConfigurationService>] = &[
         Ok(Value::Null)
     }),
 ];
+
+/// A schema asset filter callable (`callable(string): bool`): an object's
+/// `__invoke($assetName)`, whose result `=== false` drops the asset. Rust:
+/// a filter that throws, or that is not callable, drops it too (the DBAL
+/// port's filters cannot throw).
+pub fn schema_asset_filter(callable: Value) -> SchemaAssetFilter {
+    Box::new(move |asset_name| {
+        let result = callable
+            .as_object()
+            .and_then(|object| object.call_method("__invoke", &[Value::from(asset_name)]));
+        matches!(result, Some(Ok(value)) if !matches!(value, Value::Bool(false)))
+    })
+}
 
 /// `new DefaultSchemaManagerFactory()`.
 pub fn default_schema_manager_factory() -> Arc<dyn SchemaManagerFactory> {

@@ -67,6 +67,7 @@ use self::orm::{
 };
 use self::registry::{Registry, RegistryService};
 use crate::container::psr_container_of;
+use crate::dbal::{RegexSchemaAssetFilter, SchemaAssetsFilterManager};
 use crate::mapping::{ContainerEntityListenerResolver, EntityListenerServiceResolver};
 use crate::middleware::{BacktraceDebugDataHolder, DebugMiddleware};
 use crate::repository::ContainerRepositoryFactory;
@@ -328,7 +329,61 @@ fn register_dbal(registry: &mut ClassRegistry) {
             factory,
         ))
     });
+    register_schema_filters(registry);
     register_middlewares(registry);
+}
+
+/// `RegexSchemaAssetFilter::__invoke()` and
+/// `SchemaAssetsFilterManager::__invoke()` on an asset's name.
+fn invoke_filter<T: SchemaAssetFilterService>(filter: &T, args: &[Value]) -> StdResult<Value, Thrown> {
+    let asset_name = args.first().map_or_else(String::new, string);
+    Ok(Value::Bool(filter.filter(&asset_name)))
+}
+
+/// A schema asset filter service of the bundle.
+trait SchemaAssetFilterService: Send + Sync + 'static {
+    fn filter(&self, asset_name: &str) -> bool;
+}
+
+impl SchemaAssetFilterService for RegexSchemaAssetFilter {
+    fn filter(&self, asset_name: &str) -> bool {
+        self.invoke(asset_name)
+    }
+}
+
+impl SchemaAssetFilterService for SchemaAssetsFilterManager {
+    fn filter(&self, asset_name: &str) -> bool {
+        self.invoke(asset_name)
+    }
+}
+
+fn register_schema_filters(registry: &mut ClassRegistry) {
+    add(registry, RegexSchemaAssetFilter::CLASS, |arguments| {
+        let filter_expression = string(&argument(arguments, 0, "filterExpression"));
+        Ok(ServiceObject::with_methods(
+            RegexSchemaAssetFilter::CLASS,
+            &[],
+            Arc::new(RegexSchemaAssetFilter::new(&filter_expression)),
+            &[("__invoke", invoke_filter::<RegexSchemaAssetFilter>)],
+        ))
+    });
+    add(registry, SchemaAssetsFilterManager::CLASS, |arguments| {
+        let filters = array(
+            arguments,
+            SchemaAssetsFilterManager::CLASS,
+            0,
+            "schemaAssetFilters",
+        )?
+        .values()
+        .map(|filter| dbal::schema_asset_filter(filter.clone()))
+        .collect();
+        Ok(ServiceObject::with_methods(
+            SchemaAssetsFilterManager::CLASS,
+            &[],
+            Arc::new(SchemaAssetsFilterManager::new(filters)),
+            &[("__invoke", invoke_filter::<SchemaAssetsFilterManager>)],
+        ))
+    });
 }
 
 fn register_middlewares(registry: &mut ClassRegistry) {

@@ -20,12 +20,18 @@ use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use doctrine_bundle::dependency_injection::DoctrineExtension;
-use doctrine_bundle::dependency_injection::compiler::{EntityListenerPass, RegisterDbalTypePass};
+use doctrine_bundle::dependency_injection::compiler::{
+    DbalSchemaFilterPass, EntityListenerPass, RegisterDbalTypePass,
+};
+use doctrine_bundle::services::dbal::ConnectionService;
+use doctrine_bundle::services::object::ServiceObject;
 use php_value::{Key, PhpArray, Value, php_array};
 use symfony_dependency_injection::compiler::{
     CompilerPassInterface, Pass, PassType, ResolveChildDefinitionsPass,
 };
-use symfony_dependency_injection::{ContainerBuilder, Definition, ParameterBag, Result};
+use symfony_dependency_injection::{
+    ContainerBuilder, Definition, InvalidBehavior, ParameterBag, Result,
+};
 use symfony_doctrine_bridge::dependency_injection::compiler_pass::RegisterEventListenersAndSubscribersPass;
 
 use crate::di_support::{
@@ -1118,6 +1124,64 @@ pub trait AbstractDoctrineExtensionTestCase {
             0,
         ));
         assert_same("mySuperInstance", at(&config, "instancename"), "");
+    }
+
+    fn testDbalSchemaFilterNewConfig(&self) {
+        let mut container = get_container(&[]);
+        container.register_extension(Arc::new(DoctrineExtension::new()));
+        add_pass(&mut container, Pass::new(DbalSchemaFilterPass));
+
+        // ignore table1 table on "default" connection
+        container
+            .register("dummy_filter1", Some(&test_class("DummySchemaAssetsFilter")))
+            .expect("register()")
+            .set_arguments(php_array!["table1"])
+            .add_tag("doctrine.dbal.schema_filter", PhpArray::new());
+
+        // ignore table2 table on "connection2" connection
+        container
+            .register("dummy_filter2", Some(&test_class("DummySchemaAssetsFilter")))
+            .expect("register()")
+            .set_arguments(php_array!["table2"])
+            .add_tag(
+                "doctrine.dbal.schema_filter",
+                php_array!["connection" => "connection2"],
+            );
+
+        let mut container = self
+            .load_from_file(container, "dbal_schema_filter")
+            .unwrap_or_else(|e| panic!("{}: {}", e.class(), e.message()));
+
+        let asset_names = ["table1", "table2", "table3", "t_ignored"];
+        let expected_connection_assets = [
+            // ignores table1 + schema_filter applies
+            ("connection1", vec!["table2", "table3"]),
+            // ignores table2, no schema_filter applies
+            ("connection2", vec!["table1", "table3", "t_ignored"]),
+            // connection3 has no ignores, handled separately
+        ];
+
+        compile_container(&mut container)
+            .unwrap_or_else(|e| panic!("{}: {}", e.class(), e.message()));
+
+        for (connection_name, expected_tables) in expected_connection_assets {
+            let id = format!("doctrine.dbal.{connection_name}_connection");
+            let connection = container
+                .get(&id, InvalidBehavior::Exception)
+                .unwrap_or_else(|e| panic!("{id}: {}: {}", e.class(), e.message()))
+                .and_then(|connection| ServiceObject::<ConnectionService>::of(&connection))
+                .unwrap_or_else(|| panic!("{id} is not a connection"));
+            let conn_config = connection.get_configuration();
+            let filter = conn_config.get_schema_assets_filter();
+            let filtered: Vec<&str> = asset_names
+                .into_iter()
+                .filter(|asset_name| filter(asset_name))
+                .collect();
+            assert_eq!(
+                expected_tables, filtered,
+                "Filtering for connection \"{connection_name}\""
+            );
+        }
     }
 
     fn testEntityListenerResolver(&self) {

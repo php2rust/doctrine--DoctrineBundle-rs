@@ -25,7 +25,7 @@ use symfony_console::input::input::Input;
 use symfony_console::input::input_option::{self, Shortcut};
 use symfony_console::output::output::OutputInterface;
 
-use super::{DoctrineCommand, block_on, configuration_of, connection_name, is_postgresql, is_set, string_of, thrown};
+use super::{DoctrineCommand, block_on, connection_name, is_postgresql, is_set, string_of, thrown};
 
 /// `CreateDatabaseDoctrineCommand::class`.
 pub const CLASS: &str = "Doctrine\\Bundle\\DoctrineBundle\\Command\\CreateDatabaseDoctrineCommand";
@@ -140,7 +140,7 @@ impl CommandHandler for CreateDatabaseDoctrineCommand {
 
         let tmp_connection = DriverManager::get_connection(
             params,
-            Some(configuration_of(connection.get_configuration())),
+            Some(connection.get_configuration().clone()),
         )
         .map_err(|e| thrown(&e))?;
         let schema_manager =

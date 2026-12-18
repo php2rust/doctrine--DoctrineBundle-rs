@@ -28,7 +28,7 @@ use symfony_console::input::input_option::{self, Shortcut};
 use symfony_console::output::output::OutputInterface;
 
 use super::{
-    DoctrineCommand, block_on, configuration_of, connection_name, is_postgresql, is_set,
+    DoctrineCommand, block_on, connection_name, is_postgresql, is_set,
     string_of, thrown,
 };
 
@@ -174,7 +174,7 @@ impl CommandHandler for DropDatabaseDoctrineCommand {
         let has_path = is_set(&params, "path");
         let connection = DriverManager::get_connection(
             params,
-            Some(configuration_of(connection.get_configuration())),
+            Some(connection.get_configuration().clone()),
         )
         .map_err(|e| thrown(&e))?;
         let schema_manager =
