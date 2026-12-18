@@ -20,7 +20,7 @@
 )]
 
 use std::cmp::Ordering;
-use std::fmt;
+use std::{fmt, mem};
 use std::sync::Arc;
 
 use php_value::ops::to_float;
@@ -258,21 +258,18 @@ impl DoctrineDataCollector {
             for (i, query) in array(Some(queries)).iter() {
                 let query = array(Some(query));
                 let key = query.get(&Key::from("sql")).cloned().unwrap_or(Value::Null);
-                let position = match connection_grouped_queries
+                let found = connection_grouped_queries
                     .iter()
-                    .position(|(sql, _)| *sql == key)
-                {
-                    Some(position) => position,
-                    None => {
-                        let mut grouped = query.clone();
-                        grouped.insert("executionMS", Value::Int(0));
-                        grouped.insert("count", Value::Int(0));
-                        // "Explain query" relies on query index in 'queries'.
-                        grouped.insert("index", i.to_value());
-                        connection_grouped_queries.push((key, grouped));
-                        connection_grouped_queries.len() - 1
-                    }
-                };
+                    .position(|(sql, _)| *sql == key);
+                let position = found.unwrap_or_else(|| {
+                    let mut grouped = query.clone();
+                    grouped.insert("executionMS", Value::Int(0));
+                    grouped.insert("count", Value::Int(0));
+                    // "Explain query" relies on query index in 'queries'.
+                    grouped.insert("index", i.to_value());
+                    connection_grouped_queries.push((key, grouped));
+                    connection_grouped_queries.len() - 1
+                });
 
                 let execution_ms = float(query.get(&Key::from("executionMS")));
                 if let Some((_, grouped)) = connection_grouped_queries.get_mut(position) {
@@ -370,7 +367,7 @@ impl DataCollectorInterface for DoctrineDataCollector {
 
                 entities.insert(key.clone(), Value::Array(manager_entities));
                 self.classes_to_validate
-                    .push((name.clone(), (Arc::clone(&em), classes)));
+                    .push((name, (Arc::clone(&em), classes)));
             }
 
             let mut counts: Vec<(String, i64)> = em
@@ -423,7 +420,7 @@ impl LateDataCollectorInterface for DoctrineDataCollector {
     fn late_collect(&mut self) {
         let mut errors = PhpArray::new();
 
-        for (name, (em, classes)) in std::mem::take(&mut self.classes_to_validate) {
+        for (name, (em, classes)) in mem::take(&mut self.classes_to_validate) {
             let validator = SchemaValidator::new(&em, true);
             let mut manager_errors = PhpArray::new();
 

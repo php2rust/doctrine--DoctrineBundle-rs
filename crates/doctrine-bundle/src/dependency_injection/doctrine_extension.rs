@@ -2266,10 +2266,10 @@ fn load_messenger_services(ctx: &Ctx) -> Result<()> {
         "messenger.middleware.doctrine_dbal_open_transaction_logger",
     ];
 
-    let mut container = ctx.c();
     for middleware_id in dbal_middlewares {
         // (string) $container->getDefinition($middlewareId)->getClass()
-        let class = container
+        let class = ctx
+            .c()
             .get_definition(middleware_id)?
             .class()
             .unwrap_or_default();
@@ -2277,11 +2277,11 @@ fn load_messenger_services(ctx: &Ctx) -> Result<()> {
             continue;
         }
 
-        container.remove_definition(middleware_id);
+        ctx.c().remove_definition(middleware_id);
     }
 
     if !exists(&ctx.classes, POSTGRE_SQL_NOTIFY_ON_IDLE_LISTENER, false) {
-        container.remove_definition("messenger.transport.doctrine.pg_notify_on_idle_listener");
+        ctx.c().remove_definition("messenger.transport.doctrine.pg_notify_on_idle_listener");
     }
 
     // The Doctrine transport component (symfony/doctrine-messenger) is optional.
@@ -2290,8 +2290,8 @@ fn load_messenger_services(ctx: &Ctx) -> Result<()> {
         return Ok(());
     }
 
-    container.remove_definition("messenger.transport.doctrine.factory");
-    container.remove_definition("doctrine.orm.messenger.doctrine_schema_listener");
+    ctx.c().remove_definition("messenger.transport.doctrine.factory");
+    ctx.c().remove_definition("doctrine.orm.messenger.doctrine_schema_listener");
     Ok(())
 }
 

@@ -43,6 +43,14 @@ pub struct BacktraceDebugDataHolder {
     backtraces: Mutex<Vec<(String, Vec<Value>)>>,
 }
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a panic in another thread leaves the data usable, as PHP has no poisoning"
+)]
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 impl BacktraceDebugDataHolder {
     /// `BacktraceDebugDataHolder::class`.
     pub const CLASS: &'static str =
@@ -65,9 +73,7 @@ impl BacktraceDebugDataHolder {
     }
 
     fn backtraces(&self) -> MutexGuard<'_, Vec<(String, Vec<Value>)>> {
-        self.backtraces
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+        lock(&self.backtraces)
     }
 
     /// `reset()`.
@@ -153,8 +159,12 @@ impl BacktraceDebugDataHolder {
         idx: usize,
     ) -> Value {
         let name = key_string(connection_name);
-        let backtraces = self.backtraces();
-        let Some((_, list)) = backtraces.iter().find(|(n, _)| *n == name) else {
+        let Some(backtrace) = self
+            .backtraces()
+            .iter()
+            .find(|(n, _)| *n == name)
+            .map(|(_, list)| list.get(idx).cloned().unwrap_or(Value::Null))
+        else {
             return record.clone();
         };
 
@@ -162,7 +172,7 @@ impl BacktraceDebugDataHolder {
             return record.clone();
         };
         let mut record = record.clone();
-        record.insert("backtrace", list.get(idx).cloned().unwrap_or(Value::Null));
+        record.insert("backtrace", backtrace);
 
         Value::Array(record)
     }

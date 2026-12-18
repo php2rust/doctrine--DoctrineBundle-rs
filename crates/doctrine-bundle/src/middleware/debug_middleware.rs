@@ -23,7 +23,7 @@
 )]
 
 use std::fmt;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use php_value::{Key, PhpArray, PhpString, Value};
 use php2rust_doctrine_dbal::driver::api::ExceptionConverter;
@@ -45,6 +45,14 @@ pub struct DebugMiddleware {
     debug_data_holder: Arc<BacktraceDebugDataHolder>,
     stopwatch: Option<Arc<Stopwatch>>,
     connection_name: Mutex<String>,
+}
+
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a panic in another thread leaves the data usable, as PHP has no poisoning"
+)]
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 impl fmt::Debug for DebugMiddleware {
@@ -73,22 +81,14 @@ impl DebugMiddleware {
     }
 
     fn connection_name(&self) -> String {
-        self.connection_name
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+        lock(&self.connection_name).clone()
     }
 }
 
 impl ConnectionNameAwareInterface for DebugMiddleware {
     /// `setConnectionName($name)`.
     fn set_connection_name(&self, name: &str) {
-        name.clone_into(
-            &mut self
-                .connection_name
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner),
-        );
+        name.clone_into(&mut lock(&self.connection_name));
     }
 }
 
