@@ -2,6 +2,11 @@
 //! which registers the compiler passes and closes the managers and
 //! connections on shutdown.
 //!
+//! `shutdown()` takes the path of Symfony before 8.2: symfony-rs's
+//! `ServicesResetterInterface` is not a `ShutdownInterface`, so the bundle
+//! clears the initialized entity managers and closes the initialized
+//! connections itself.
+//!
 //! The security `entity` user provider (`EntityFactory`) is not added:
 //! the ported `SecurityExtension` cannot be reached from another bundle
 //! yet, so a security configuration with an `entity` provider fails with
@@ -18,14 +23,19 @@
 
 use std::sync::Arc;
 
+use php_value::{Thrown, Value};
 use symfony_dependency_injection::compiler::{CompilerPassInterface, Pass, PassType};
+use symfony_dependency_injection::container_interface::{ContainerInterface, InvalidBehavior};
+use symfony_dependency_injection::exception::{Error, ErrorKind};
 use symfony_dependency_injection::extension::ExtensionInterface;
+use symfony_dependency_injection::service_object::initialize_lazy_object;
 use symfony_dependency_injection::{ContainerBuilder, Definition, Result};
 use symfony_doctrine_bridge::dependency_injection::compiler_pass::{
     DoctrineValidationPass, RegisterDatePointTypePass, RegisterEventListenersAndSubscribersPass,
     RegisterUidTypePass,
 };
 use symfony_doctrine_bridge::entity_property_writer;
+use symfony_doctrine_bridge::form::values::ObjectManagerObject;
 use symfony_finder::embedded;
 use symfony_http_kernel::bundle::{Bundle, BundleSubclass};
 
@@ -37,6 +47,8 @@ use crate::dependency_injection::compiler::{
     RemoveProfilerControllerPass, ServiceRepositoryCompilerPass,
 };
 use crate::services;
+use crate::services::dbal::ConnectionService;
+use crate::services::object::ServiceObject;
 
 /// `Symfony\Bridge\Doctrine\DependencyInjection\CompilerPass\RegisterDatePointTypePass::class`.
 const REGISTER_DATE_POINT_TYPE_PASS: &str =
@@ -281,4 +293,84 @@ impl BundleSubclass for DoctrineBundle {
     ) -> Result<Option<Arc<dyn ExtensionInterface>>> {
         Ok(Some(Arc::new(DoctrineExtension::new())))
     }
+
+    fn shutdown(bundle: &Bundle<Self>) -> Result<()> {
+        // Container shutdown callbacks are available since Symfony 8.2.
+        // symfony-rs's `ServicesResetterInterface` is 8.1's: it is not a
+        // `ShutdownInterface`, so the bundle closes them itself.
+
+        let Some(container) = bundle.container() else {
+            return Ok(());
+        };
+
+        // Clear all entity managers to clear references to entities for GC
+        if container.has_parameter("doctrine.entity_managers") {
+            for id in service_ids(&container.get_parameter("doctrine.entity_managers")?) {
+                if !container.initialized(&id) {
+                    continue;
+                }
+
+                let entity_manager = initialized_service(container.as_ref(), &id)?;
+                let Some(entity_manager) = ObjectManagerObject::entity_manager_of(&entity_manager)
+                else {
+                    return Err(assertion(
+                        "assert($entityManager instanceof EntityManagerInterface)",
+                    ));
+                };
+                entity_manager.clear().map_err(|e| thrown_error(&e))?;
+            }
+        }
+
+        // Close all connections to avoid reaching too many connections in the process when booting again later (tests)
+        if !container.has_parameter("doctrine.connections") {
+            return Ok(());
+        }
+
+        for id in service_ids(&container.get_parameter("doctrine.connections")?) {
+            if !container.initialized(&id) {
+                continue;
+            }
+
+            let connection = initialized_service(container.as_ref(), &id)?;
+            let Some(connection) = ServiceObject::<ConnectionService>::of(&connection) else {
+                return Err(assertion("assert($connection instanceof Connection)"));
+            };
+            connection.close();
+        }
+
+        Ok(())
+    }
+}
+
+/// The service ids of a `doctrine.entity_managers` or
+/// `doctrine.connections` parameter (name => id).
+fn service_ids(parameter: &Value) -> Vec<String> {
+    let Value::Array(ids) = parameter else {
+        return Vec::new();
+    };
+    ids.values()
+        .filter_map(Value::to_php_string)
+        .map(|id| id.to_string_lossy().into_owned())
+        .collect()
+}
+
+/// `$this->container->get($id)`: a lazy service is the object it proxies.
+fn initialized_service(container: &dyn ContainerInterface, id: &str) -> Result<Value> {
+    let service = container
+        .get(id, InvalidBehavior::Exception)?
+        .unwrap_or_default();
+    initialize_lazy_object(&service)
+}
+
+/// A thrown PHP error as the container's error.
+fn thrown_error(e: &Thrown) -> Error {
+    Error::new(
+        ErrorKind::Other(e.class.clone()),
+        e.message.to_string_lossy().into_owned(),
+    )
+}
+
+/// A failed `assert()`.
+fn assertion(message: &str) -> Error {
+    thrown_error(&Thrown::new("AssertionError", message, 1))
 }
