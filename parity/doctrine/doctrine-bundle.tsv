@@ -20,7 +20,7 @@ tests/ConnectionFactoryTest.php	ConnectionFactoryTest::testDbnameSuffix	ported	c
 tests/ConnectionFactoryTest.php	ConnectionFactoryTest::testDbnameSuffixForReplicas	ported	crates/doctrine-bundle/tests/connection_factory_test.rs::testDbnameSuffixForReplicas
 tests/ConnectionFactoryTest.php	ConnectionFactoryTest::testDbnameSuffixWithCharsetDoesNotResolveThePlatformWithoutServerVersion	ported	crates/doctrine-bundle/tests/connection_factory_test.rs::testDbnameSuffixWithCharsetDoesNotResolveThePlatformWithoutServerVersion
 tests/ConnectionFactoryTest.php	ConnectionFactoryTest::testDefaultCharsetMySql	ported	crates/doctrine-bundle/tests/connection_factory_test.rs::testDefaultCharsetMySql
-tests/ConnectionFactoryTest.php	ConnectionFactoryTest::testDefaultCharsetNonMySql	pending	
+tests/ConnectionFactoryTest.php	ConnectionFactoryTest::testDefaultCharsetNonMySql	ported	crates/doctrine-bundle/tests/connection_factory_test.rs::testDefaultCharsetNonMySql
 tests/ConnectionFactoryTest.php	ConnectionFactoryTest::testDefaultCollationMySql	ported	crates/doctrine-bundle/tests/connection_factory_test.rs::testDefaultCollationMySql
 tests/ConnectionFactoryTest.php	ConnectionFactoryTest::testServiceTypesAreRegisteredAsInstances	n/a: requiresTypeProvider() skips it below DBAL 4.6; the DBAL port has no type provider	
 tests/ConnectionFactoryTest.php	ConnectionFactoryTest::testServiceTypesAreRegisteredWithoutDeprecation	n/a: requiresTypeProvider() skips it below DBAL 4.6; the DBAL port has no type provider	
