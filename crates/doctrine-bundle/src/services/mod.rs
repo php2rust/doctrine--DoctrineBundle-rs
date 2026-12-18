@@ -44,6 +44,7 @@ use php2rust_doctrine_orm::mapping::typed_field_mapper::{
     DefaultTypedFieldMapper, TypedFieldMapper,
 };
 use php2rust_doctrine_orm::repository::RepositoryFactory;
+use php2rust_doctrine_orm::tools::ResolveTargetEntityListener;
 use php2rust_doctrine_orm::tools::attach_entity_listeners_listener::AttachEntityListenersListener;
 use php2rust_doctrine_orm::tools::console::{EntityManagerProvider, command as orm_commands};
 use symfony_console::application::SharedCommand;
@@ -61,6 +62,8 @@ use symfony_doctrine_bridge::types as bridge_types;
 use symfony_event_dispatcher::EventSubscriber;
 use symfony_event_dispatcher::dependency_injection::CallableObject;
 use symfony_http_kernel::debug::services::StopwatchObject;
+use symfony_http_kernel::profiler::collector::collector;
+use symfony_http_kernel::profiler::services::collector_value;
 use symfony_http_kernel::services::{arc_of, argument};
 
 use self::dbal::{
@@ -74,6 +77,7 @@ use self::orm::{
 };
 use self::registry::{Registry, RegistryService};
 use crate::container::psr_container_of;
+use crate::data_collector::DoctrineDataCollector;
 use crate::dbal::{RegexSchemaAssetFilter, SchemaAssetsFilterManager};
 use crate::mapping::{ContainerEntityListenerResolver, EntityListenerServiceResolver};
 use crate::middleware::{BacktraceDebugDataHolder, DebugMiddleware};
@@ -189,6 +193,15 @@ fn not_ported(class: &str, what: &str) -> Error {
         format!("{class}: {what} is not ported."),
     )
 }
+
+/// The parents and interfaces of the bundle's `DoctrineDataCollector`.
+const DATA_COLLECTOR_PARENTS: &[&str] = &[
+    "Symfony\\Bridge\\Doctrine\\DataCollector\\DoctrineDataCollector",
+    "Symfony\\Component\\HttpKernel\\DataCollector\\DataCollector",
+    "Symfony\\Component\\HttpKernel\\DataCollector\\DataCollectorInterface",
+    "Symfony\\Contracts\\Service\\ResetInterface",
+    "Symfony\\Component\\HttpKernel\\DataCollector\\LateDataCollectorInterface",
+];
 
 /// The class's metadata with the constructor `constructor`.
 fn add(
@@ -355,7 +368,63 @@ fn types_argument(arguments: &PhpArray) -> Result<Option<Arc<ServiceLocator>>> {
     })
 }
 
+/// `data_collector.doctrine`: the bundle's `DoctrineDataCollector`, a
+/// late profiler collector.
+fn register_data_collector(registry: &mut ClassRegistry) {
+    add(registry, DoctrineDataCollector::CLASS, |arguments| {
+        let class = DoctrineDataCollector::CLASS;
+        let registry = required(
+            arguments,
+            class,
+            0,
+            "registry",
+            "Doctrine\\Persistence\\ManagerRegistry",
+            registry::registry_of,
+        )?;
+        let should_validate_schema = match argument(arguments, 1, "shouldValidateSchema") {
+            Value::Null => true,
+            Value::Bool(validate) => validate,
+            other => return Err(type_error(class, 1, "shouldValidateSchema", "bool", &other)),
+        };
+        let debug_data_holder = match argument(arguments, 2, "debugDataHolder") {
+            Value::Null => None,
+            given => Some(Arc::clone(
+                ServiceObject::<BacktraceDebugDataHolder>::of(&given)
+                    .ok_or_else(|| {
+                        type_error(
+                            class,
+                            2,
+                            "debugDataHolder",
+                            "?Symfony\\Bridge\\Doctrine\\Middleware\\Debug\\DebugDataHolder",
+                            &given,
+                        )
+                    })?
+                    .parent(),
+            )),
+        };
+        let second_level_cache_managers: Vec<String> =
+            array(arguments, class, 3, "secondLevelCacheManagers")?
+                .values()
+                .map(string)
+                .collect();
+        let data_collector = DoctrineDataCollector::new(
+            registry,
+            should_validate_schema,
+            debug_data_holder,
+            &second_level_cache_managers,
+        );
+        Ok(collector_value(
+            DoctrineDataCollector::CLASS,
+            collector(Box::new(data_collector)),
+            DATA_COLLECTOR_PARENTS,
+            Vec::new(),
+            None,
+        ))
+    });
+}
+
 fn register_dbal(registry: &mut ClassRegistry) {
+    register_data_collector(registry);
     add(registry, registry::CLASS, |arguments| {
         let container = required(
             arguments,
@@ -852,40 +921,63 @@ fn register_orm(registry: &mut ClassRegistry) {
     });
     register_drivers(registry);
     add(registry, ENTITY_MANAGER, |arguments| {
-        let connection = required(
-            arguments,
-            ENTITY_MANAGER,
-            0,
-            "conn",
-            "Doctrine\\DBAL\\Connection",
-            ServiceObject::<dbal::ConnectionService>::of,
-        )?;
-        let config = required(
-            arguments,
-            ENTITY_MANAGER,
-            1,
-            "config",
-            "Doctrine\\ORM\\Configuration",
-            ServiceObject::<OrmConfiguration>::of,
-        )?;
-        let event_manager = argument(arguments, 2, "eventManager");
-        let event_manager = if event_manager.is_null() {
-            None
-        } else {
-            Some(
-                ServiceObject::<EventManagerService>::of(&event_manager).ok_or_else(|| {
-                    type_error(
-                        ENTITY_MANAGER,
-                        2,
-                        "eventManager",
-                        "?Doctrine\\Common\\EventManager",
-                        &event_manager,
-                    )
-                })?,
-            )
-        };
+        let (connection, config, event_manager) = entity_manager_arguments(arguments)?;
         orm::entity_manager(connection, &config, event_manager.as_deref()).map_err(|e| error(&e))
     });
+    // `newLazyGhost()`: the `doctrine.orm.*_entity_manager` services are lazy.
+    let metadata = registry
+        .class(ENTITY_MANAGER)
+        .map_or_else(|| ClassMetadata::class(ENTITY_MANAGER), |c| (*c).clone())
+        .with_lazy_ghost(|arguments, initializer| {
+            let (connection, config, event_manager) = entity_manager_arguments(arguments)?;
+            orm::entity_manager_ghost(connection, &config, event_manager, initializer)
+                .map_err(|e| error(&e))
+        });
+    registry.add_class(metadata);
+}
+
+/// `$conn`, `$config` and `$eventManager` of `new EntityManager()`.
+type EntityManagerArguments = (
+    Arc<dbal::ConnectionService>,
+    Arc<OrmConfiguration>,
+    Option<Arc<EventManagerService>>,
+);
+
+/// The arguments of `new EntityManager($conn, $config, $eventManager)`.
+fn entity_manager_arguments(arguments: &PhpArray) -> Result<EntityManagerArguments> {
+    let connection = required(
+        arguments,
+        ENTITY_MANAGER,
+        0,
+        "conn",
+        "Doctrine\\DBAL\\Connection",
+        ServiceObject::<dbal::ConnectionService>::of,
+    )?;
+    let config = required(
+        arguments,
+        ENTITY_MANAGER,
+        1,
+        "config",
+        "Doctrine\\ORM\\Configuration",
+        ServiceObject::<OrmConfiguration>::of,
+    )?;
+    let event_manager = argument(arguments, 2, "eventManager");
+    let event_manager = if event_manager.is_null() {
+        None
+    } else {
+        Some(
+            ServiceObject::<EventManagerService>::of(&event_manager).ok_or_else(|| {
+                type_error(
+                    ENTITY_MANAGER,
+                    2,
+                    "eventManager",
+                    "?Doctrine\\Common\\EventManager",
+                    &event_manager,
+                )
+            })?,
+        )
+    };
+    Ok((connection, config, event_manager))
 }
 
 fn register_drivers(registry: &mut ClassRegistry) {
@@ -968,6 +1060,24 @@ fn listener_container(container: &Value, class: &str) -> Result<GetService> {
     ))
 }
 
+/// `doctrine.orm.listeners.resolve_target_entity`: the ORM's
+/// `ResolveTargetEntityListener`, which `addResolveTargetEntity()` fills.
+fn register_resolve_target_entity_listener(registry: &mut ClassRegistry) {
+    add(registry, orm::RESOLVE_TARGET_ENTITY_LISTENER, |_| {
+        Ok(ServiceObject::with_methods(
+            orm::RESOLVE_TARGET_ENTITY_LISTENER,
+            &["Doctrine\\Common\\EventSubscriber"],
+            Arc::new(orm::ResolveTargetEntities(
+                ResolveTargetEntityListener::new(),
+            )),
+            &[(
+                "addResolveTargetEntity",
+                orm::ResolveTargetEntities::add_resolve_target_entity,
+            )],
+        ))
+    });
+}
+
 fn register_listeners(registry: &mut ClassRegistry) {
     add(registry, ContainerAwareEventManager::CLASS, |arguments| {
         let class = ContainerAwareEventManager::CLASS;
@@ -998,16 +1108,21 @@ fn register_listeners(registry: &mut ClassRegistry) {
         }
         let locate = move |id: &str| -> StdResult<Arc<dyn EventListener>, ListenerError> {
             let value = locator(id)?;
-            ListenerObject::of(&value).ok_or_else(|| {
-                Box::new(Thrown::new(
-                    "TypeError",
-                    format!(
-                        "The listener \"{id}\" is a {}, not an event listener",
-                        value.debug_type()
-                    ),
-                    0,
-                )) as ListenerError
-            })
+            ListenerObject::of(&value)
+                .or_else(|| {
+                    ServiceObject::<orm::ResolveTargetEntities>::of(&value)
+                        .map(|listener| listener as Arc<dyn EventListener>)
+                })
+                .ok_or_else(|| {
+                    Box::new(Thrown::new(
+                        "TypeError",
+                        format!(
+                            "The listener \"{id}\" is a {}, not an event listener",
+                            value.debug_type()
+                        ),
+                        0,
+                    )) as ListenerError
+                })
         };
         let manager = ContainerAwareEventManager::new(Arc::new(locate), listeners);
         Ok(ServiceObject::value(
@@ -1029,6 +1144,7 @@ fn register_listeners(registry: &mut ClassRegistry) {
             listener,
         ))
     });
+    register_resolve_target_entity_listener(registry);
     for class in SCHEMA_LISTENERS {
         add(registry, class, move |_| {
             let listener: Arc<dyn EventListener> = Arc::new(SchemaListener(class));

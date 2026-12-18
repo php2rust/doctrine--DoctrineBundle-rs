@@ -7,12 +7,15 @@
 //! The container holds the connections and managers as PHP objects: a
 //! connection is a [`ConnectionService`](super::dbal::ConnectionService)
 //! object and a manager the bridge's `ObjectManagerObject`. A lazy
-//! entity manager service is the container's lazy proxy
-//! (`isUninitialized()` asks it); the registry hands out the manager it
-//! proxies, initialized. Resetting a manager of a compiled container
-//! resets its lazy proxy in place, as PHP resets the lazy object (the
-//! bridge's `reset_container_service()`); on another container, the
-//! built service is removed, so that the next `get()` builds a new one.
+//! entity manager service is the ORM's lazy ghost (the container makes it
+//! with `EntityManager::new_lazy_ghost()`, as PHP 8.4 makes a ghost of
+//! it), which the registry hands out uninitialized; a lazy service of
+//! another class is the container's lazy proxy, whose manager the
+//! registry hands out, initialized. Resetting a manager of a compiled
+//! container resets its lazy object in place, as PHP resets the lazy
+//! object (the bridge's `reset_container_service()`); on another
+//! container, the built service is removed, so that the next `get()`
+//! builds a new one.
 //!
 //! `new ReflectionClass($class)`: a class persistence's class registry
 //! declares is reflected there; another class the application's class
@@ -80,8 +83,8 @@ impl ManagerContainer for Container {
             .get(id, InvalidBehavior::Exception)
             .map_err(|e| Thrown::new(e.class(), e.message(), e.code()))?
             .unwrap_or_default();
-        // A lazy entity manager service is a proxy: the registry gives
-        // the real manager.
+        // A lazy service that is a proxy gives the real manager; the
+        // ORM's lazy ghost is the manager itself.
         let value = initialize_lazy_object(&value)
             .map_err(|e| Thrown::new(e.class(), e.message(), e.code()))?;
         if let Some(manager) = ObjectManagerObject::manager_of(&value) {

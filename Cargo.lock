@@ -4100,6 +4100,7 @@ dependencies = [
  "php2rust-doctrine-event-manager",
  "php2rust-doctrine-orm",
  "php2rust-doctrine-persistence",
+ "php2rust-symfony-console",
  "php2rust-value",
  "serde_json",
  "symfony-clock",

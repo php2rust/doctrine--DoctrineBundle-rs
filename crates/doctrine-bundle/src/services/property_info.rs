@@ -1,5 +1,6 @@
 //! Port of `DoctrineBundle`'s `DoctrineExtractor`: the bridge's extractor
-//! that skips unmapped classes while the entity manager is still lazy.
+//! that skips unmapped classes while the entity manager is still lazy
+//! (the ORM's lazy ghost, or a lazy proxy).
 //!
 //! Upstream: doctrine/doctrine-bundle src/PropertyInfo/DoctrineExtractor.php
 
@@ -14,9 +15,7 @@ use php_value::Value;
 use php2rust_doctrine_orm::mapping::attributes::{MappingAttribute, class_attributes};
 use php2rust_doctrine_persistence::mapping::driver::MappingDriver;
 use php2rust_doctrine_persistence::php_reflection::class_exists;
-use symfony_dependency_injection::service_object::{
-    initialize_lazy_object, is_uninitialized_lazy_object,
-};
+use symfony_dependency_injection::service_object::initialize_lazy_object;
 use symfony_doctrine_bridge::container_aware_event_manager::ContainerAwareEventManager;
 use symfony_doctrine_bridge::form::values::ObjectManagerObject;
 use symfony_doctrine_bridge::property_info::DoctrineExtractor as BaseDoctrineExtractor;
@@ -24,6 +23,8 @@ use symfony_property_info::{
     Context, PropertyAccessExtractor, PropertyListExtractor, PropertyTypeExtractor,
 };
 use symfony_type_info::{Exception, Type};
+
+use super::orm::is_uninitialized_lazy_object;
 
 /// `Doctrine\Bundle\DoctrineBundle\PropertyInfo\DoctrineExtractor`.
 pub const CLASS: &str = "Doctrine\\Bundle\\DoctrineBundle\\PropertyInfo\\DoctrineExtractor";
