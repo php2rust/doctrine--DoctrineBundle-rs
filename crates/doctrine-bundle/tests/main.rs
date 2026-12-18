@@ -37,6 +37,8 @@ mod mapping {
     mod container_entity_listener_resolver_test;
 }
 mod middleware {
+    mod backtrace_debug_data_holder_test;
+    mod debug_middleware_test;
     mod idle_connection_middleware_test;
 }
 mod registry_test;

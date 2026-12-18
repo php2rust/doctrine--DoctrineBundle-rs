@@ -53,11 +53,12 @@ use symfony_doctrine_bridge::container_aware_event_manager::{
 use symfony_doctrine_bridge::types as bridge_types;
 use symfony_event_dispatcher::EventSubscriber;
 use symfony_event_dispatcher::dependency_injection::CallableObject;
+use symfony_http_kernel::debug::services::StopwatchObject;
 use symfony_http_kernel::services::{arc_of, argument};
 
 use self::dbal::{
-    ConfigurationService, ConnectionExpiries, ConnectionFactory, DebugMiddleware,
-    IdleConnectionListener, IdleConnectionMiddleware, MiddlewareService,
+    ConfigurationService, ConnectionExpiries, ConnectionFactory, IdleConnectionListener,
+    IdleConnectionMiddleware, MiddlewareService,
 };
 pub use self::object::ServiceObject;
 use self::orm::{
@@ -67,6 +68,7 @@ use self::orm::{
 use self::registry::{Registry, RegistryService};
 use crate::container::psr_container_of;
 use crate::mapping::{ContainerEntityListenerResolver, EntityListenerServiceResolver};
+use crate::middleware::{BacktraceDebugDataHolder, DebugMiddleware};
 
 const CONNECTION_FACTORY: &str = "Doctrine\\Bundle\\DoctrineBundle\\ConnectionFactory";
 const DSN_PARSER: &str = "Doctrine\\DBAL\\Tools\\DsnParser";
@@ -344,10 +346,30 @@ fn register_middlewares(registry: &mut ClassRegistry) {
             MiddlewareService::Other(Arc::new(middleware)),
         ))
     });
-    add(registry, DEBUG_MIDDLEWARE, |_| {
+    add(registry, DEBUG_MIDDLEWARE, |arguments| {
+        let debug_data_holder = required(
+            arguments,
+            DEBUG_MIDDLEWARE,
+            0,
+            "debugDataHolder",
+            "Symfony\\Bridge\\Doctrine\\Middleware\\Debug\\DebugDataHolder",
+            ServiceObject::<BacktraceDebugDataHolder>::of,
+        )?;
+        let stopwatch = match argument(arguments, 1, "stopwatch") {
+            Value::Null => None,
+            given => Some(StopwatchObject::of(&given).ok_or_else(|| {
+                type_error(
+                    DEBUG_MIDDLEWARE,
+                    1,
+                    "stopwatch",
+                    "?Symfony\\Component\\Stopwatch\\Stopwatch",
+                    &given,
+                )
+            })?),
+        };
         Ok(middleware_value(
             DEBUG_MIDDLEWARE,
-            MiddlewareService::Debug(DebugMiddleware::default()),
+            MiddlewareService::Debug(DebugMiddleware::new(debug_data_holder, stopwatch)),
         ))
     });
     add(registry, IDLE_CONNECTION_MIDDLEWARE, |arguments| {
@@ -376,12 +398,24 @@ fn register_middlewares(registry: &mut ClassRegistry) {
             MiddlewareService::Idle(IdleConnectionMiddleware::new(expiries, ttls)),
         ))
     });
-    add(registry, DEBUG_DATA_HOLDER, |_| {
+    add(registry, DEBUG_DATA_HOLDER, |arguments| {
+        let conn_with_backtraces = array(arguments, DEBUG_DATA_HOLDER, 0, "connWithBacktraces")?
+            .values()
+            .map(string)
+            .collect();
         Ok(ServiceObject::with_methods(
             DEBUG_DATA_HOLDER,
             &[RESET_INTERFACE],
-            Arc::new(()),
-            &[("reset", |(), _| Ok(Value::Null))],
+            Arc::new(BacktraceDebugDataHolder::new(conn_with_backtraces)),
+            &[
+                ("reset", |holder: &BacktraceDebugDataHolder, _| {
+                    holder.reset();
+                    Ok(Value::Null)
+                }),
+                ("getData", |holder: &BacktraceDebugDataHolder, _| {
+                    Ok(Value::Array(holder.get_data()))
+                }),
+            ],
         ))
     });
     add(registry, ARRAY_OBJECT, |arguments| {

@@ -9,6 +9,7 @@ pub mod dbal;
 pub mod dependency_injection;
 pub mod doctrine_bundle;
 pub mod mapping;
+pub mod middleware;
 pub mod services;
 pub mod twig;
 

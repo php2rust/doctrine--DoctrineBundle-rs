@@ -9,9 +9,8 @@
 //! symfony/doctrine-bridge (`Middleware/IdleConnection/Driver.php` and
 //! `Listener.php`).
 //!
-//! `DebugMiddleware` is a pass-through here: it records queries for the
-//! profiler's data collector, which is not ported (its data holder holds
-//! no queries). Mapping types are refused. The types the container gives
+//! The debug middleware is [`crate::middleware::DebugMiddleware`]. Mapping
+//! types are refused. The types the container gives
 //! (`$types`) go to the DBAL type registry, but the bridge's date point
 //! types, which symfony-rs does not port.
 //!
@@ -21,8 +20,6 @@
 //!
 //! Upstream: doctrine/doctrine-bundle src/ConnectionFactory.php
 //! Upstream: doctrine/doctrine-bundle src/Middleware/IdleConnectionMiddleware.php
-//! Upstream: doctrine/doctrine-bundle src/Middleware/DebugMiddleware.php
-//! Upstream: doctrine/doctrine-bundle src/Middleware/BacktraceDebugDataHolder.php
 
 #![expect(
     clippy::disallowed_types,
@@ -58,6 +55,7 @@ use symfony_event_dispatcher::{
 use symfony_http_kernel::event::RequestEvent;
 
 use super::object::{Method, ServiceObject};
+use crate::middleware::{ConnectionNameAwareInterface as _, DebugMiddleware};
 
 /// The connection service: `Doctrine\DBAL\Connection`.
 pub type ConnectionService = Connection;
@@ -760,26 +758,6 @@ impl EventSubscriber for IdleConnectionListener {
             "kernel.request",
             Subscription::Prioritized("onKernelRequest", 192),
         )]
-    }
-}
-
-/// `DebugMiddleware`: a pass-through (the data collector it records for
-/// is not ported).
-#[derive(Debug, Default)]
-pub struct DebugMiddleware {
-    connection_name: Mutex<Option<String>>,
-}
-
-impl DebugMiddleware {
-    /// `setConnectionName($name)`.
-    pub fn set_connection_name(&self, name: &str) {
-        *lock(&self.connection_name) = Some(name.to_owned());
-    }
-}
-
-impl Middleware for DebugMiddleware {
-    fn wrap(&self, driver: Arc<dyn Driver>) -> Arc<dyn Driver> {
-        driver
     }
 }
 
