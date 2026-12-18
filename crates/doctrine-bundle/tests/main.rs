@@ -12,10 +12,12 @@
 
 mod compiler {
     mod decorated_entity_managers_pass_test;
+    mod doctrine_orm_mappings_pass_test;
     mod entity_auto_discovery_pass_test;
     mod entity_listener_pass_test;
     mod entity_value_resolver_expression_language_provider_pass_test;
     mod middleware_pass_test;
+    mod register_dbal_type_pass_test;
     mod remove_logging_middleware_pass_test;
     mod support;
 }
@@ -30,6 +32,10 @@ mod extension_recorded;
 mod mapping {
     mod container_entity_listener_resolver_test;
 }
+mod middleware {
+    mod idle_connection_middleware_test;
+}
+mod registry_test;
 mod twig {
     mod doctrine_extension_test;
 }

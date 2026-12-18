@@ -635,7 +635,7 @@ struct IdleConnectionDriver {
 
 impl Driver for IdleConnectionDriver {
     fn class(&self) -> &'static str {
-        "Doctrine\\DBAL\\Driver\\Middleware\\AbstractDriverMiddleware@anonymous"
+        "Symfony\\Bridge\\Doctrine\\Middleware\\IdleConnection\\Driver"
     }
 
     fn connect<'a>(
