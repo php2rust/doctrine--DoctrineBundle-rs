@@ -33,6 +33,9 @@ use php2rust_doctrine_dbal::logging::Middleware as LoggingMiddleware;
 use php2rust_doctrine_dbal::schema::SchemaManagerFactory;
 use php2rust_doctrine_dbal::tools::DsnParser;
 use php2rust_doctrine_event_manager::{EventListener, ListenerError};
+use php2rust_doctrine_orm::cache::{
+    CacheConfiguration, CacheFactory, DefaultCacheFactory, RegionsConfiguration,
+};
 use php2rust_doctrine_orm::configuration::Configuration as OrmConfiguration;
 use php2rust_doctrine_orm::mapping::entity_listener_resolver::EntityListenerResolver;
 use php2rust_doctrine_orm::mapping::naming_strategy::{DefaultNamingStrategy, NamingStrategy};
@@ -42,6 +45,7 @@ use php2rust_doctrine_orm::mapping::typed_field_mapper::{
 };
 use php2rust_doctrine_orm::repository::RepositoryFactory;
 use php2rust_doctrine_orm::tools::attach_entity_listeners_listener::AttachEntityListenersListener;
+use symfony_dependency_injection::InvalidBehavior;
 use symfony_dependency_injection::class_metadata::{ClassMetadata, ClassRegistry};
 use symfony_dependency_injection::container_builder::container_of;
 use symfony_dependency_injection::exception::{Error, ErrorKind, Result};
@@ -67,6 +71,7 @@ use self::orm::{
 };
 use self::registry::{Registry, RegistryService};
 use crate::container::psr_container_of;
+use crate::dbal::{RegexSchemaAssetFilter, SchemaAssetsFilterManager};
 use crate::mapping::{ContainerEntityListenerResolver, EntityListenerServiceResolver};
 use crate::middleware::{BacktraceDebugDataHolder, DebugMiddleware};
 use crate::repository::ContainerRepositoryFactory;
@@ -84,6 +89,10 @@ const DEBUG_DATA_HOLDER: &str =
 const ARRAY_OBJECT: &str = "ArrayObject";
 const ORM_CONFIGURATION: &str = "Doctrine\\ORM\\Configuration";
 const ARRAY_ADAPTER: &str = "Symfony\\Component\\Cache\\Adapter\\ArrayAdapter";
+const PHP_ARRAY_ADAPTER: &str = "Symfony\\Component\\Cache\\Adapter\\PhpArrayAdapter";
+const CACHE_CONFIGURATION: &str = "Doctrine\\ORM\\Cache\\CacheConfiguration";
+const REGIONS_CONFIGURATION: &str = "Doctrine\\ORM\\Cache\\RegionsConfiguration";
+const DEFAULT_CACHE_FACTORY: &str = "Doctrine\\ORM\\Cache\\DefaultCacheFactory";
 const NAMING_STRATEGY: &str = "Doctrine\\ORM\\Mapping\\DefaultNamingStrategy";
 const QUOTE_STRATEGY: &str = "Doctrine\\ORM\\Mapping\\DefaultQuoteStrategy";
 const TYPED_FIELD_MAPPER: &str = "Doctrine\\ORM\\Mapping\\DefaultTypedFieldMapper";
@@ -328,7 +337,68 @@ fn register_dbal(registry: &mut ClassRegistry) {
             factory,
         ))
     });
+    register_schema_filters(registry);
     register_middlewares(registry);
+}
+
+/// `RegexSchemaAssetFilter::__invoke()` and
+/// `SchemaAssetsFilterManager::__invoke()` on an asset's name.
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "the signature of a method of the service's method table"
+)]
+fn invoke_filter<T: SchemaAssetFilterService>(
+    filter: &T,
+    args: &[Value],
+) -> StdResult<Value, Thrown> {
+    let asset_name = args.first().map_or_else(String::new, string);
+    Ok(Value::Bool(filter.filter(&asset_name)))
+}
+
+/// A schema asset filter service of the bundle.
+trait SchemaAssetFilterService: Send + Sync + 'static {
+    fn filter(&self, asset_name: &str) -> bool;
+}
+
+impl SchemaAssetFilterService for RegexSchemaAssetFilter {
+    fn filter(&self, asset_name: &str) -> bool {
+        self.invoke(asset_name)
+    }
+}
+
+impl SchemaAssetFilterService for SchemaAssetsFilterManager {
+    fn filter(&self, asset_name: &str) -> bool {
+        self.invoke(asset_name)
+    }
+}
+
+fn register_schema_filters(registry: &mut ClassRegistry) {
+    add(registry, RegexSchemaAssetFilter::CLASS, |arguments| {
+        let filter_expression = string(&argument(arguments, 0, "filterExpression"));
+        Ok(ServiceObject::with_methods(
+            RegexSchemaAssetFilter::CLASS,
+            &[],
+            Arc::new(RegexSchemaAssetFilter::new(&filter_expression)),
+            &[("__invoke", invoke_filter::<RegexSchemaAssetFilter>)],
+        ))
+    });
+    add(registry, SchemaAssetsFilterManager::CLASS, |arguments| {
+        let filters = array(
+            arguments,
+            SchemaAssetsFilterManager::CLASS,
+            0,
+            "schemaAssetFilters",
+        )?
+        .values()
+        .map(|filter| dbal::schema_asset_filter(filter.clone()))
+        .collect();
+        Ok(ServiceObject::with_methods(
+            SchemaAssetsFilterManager::CLASS,
+            &[],
+            Arc::new(SchemaAssetsFilterManager::new(filters)),
+            &[("__invoke", invoke_filter::<SchemaAssetsFilterManager>)],
+        ))
+    });
 }
 
 fn register_middlewares(registry: &mut ClassRegistry) {
@@ -478,16 +548,61 @@ const CONNECTION_FACTORY_METHODS: &[object::Method<ConnectionFactory>] = &[(
     },
 )];
 
-#[expect(clippy::too_many_lines, reason = "one constructor per service class")]
-fn register_orm(registry: &mut ClassRegistry) {
-    add(registry, ORM_CONFIGURATION, |_| {
+/// The second level cache's configuration, regions configuration and
+/// default cache factory (without regions or loggers of their own).
+fn register_second_level_cache(registry: &mut ClassRegistry) {
+    add(registry, CACHE_CONFIGURATION, |_| {
         Ok(ServiceObject::with_methods(
-            ORM_CONFIGURATION,
+            CACHE_CONFIGURATION,
             &[],
-            Arc::new(OrmConfiguration::new()),
-            orm::CONFIGURATION_METHODS,
+            Arc::new(CacheConfiguration::new()),
+            orm::CACHE_CONFIGURATION_METHODS,
         ))
     });
+    add(registry, REGIONS_CONFIGURATION, |arguments| {
+        let int = |position, name| match argument(arguments, position, name) {
+            Value::Int(value) => value,
+            other => other
+                .to_php_string()
+                .and_then(|s| s.to_string_lossy().parse().ok())
+                .unwrap_or_default(),
+        };
+        let regions =
+            RegionsConfiguration::new(int(0, "defaultLifetime"), int(1, "defaultLockLifetime"));
+        Ok(ServiceObject::value(
+            REGIONS_CONFIGURATION,
+            &[],
+            Arc::new(regions),
+        ))
+    });
+    add(registry, DEFAULT_CACHE_FACTORY, |arguments| {
+        let regions = required(
+            arguments,
+            DEFAULT_CACHE_FACTORY,
+            0,
+            "cacheConfig",
+            REGIONS_CONFIGURATION,
+            ServiceObject::<RegionsConfiguration>::of,
+        )?;
+        let pool = required(
+            arguments,
+            DEFAULT_CACHE_FACTORY,
+            1,
+            "cacheItemPool",
+            "Psr\\Cache\\CacheItemPoolInterface",
+            orm::cache_pool,
+        )?;
+        let factory: Arc<dyn CacheFactory> = Arc::new(DefaultCacheFactory::new(regions, pool));
+        Ok(ServiceObject::value(
+            DEFAULT_CACHE_FACTORY,
+            &["Doctrine\\ORM\\Cache\\CacheFactory"],
+            factory,
+        ))
+    });
+}
+
+/// `ArrayAdapter` and `PhpArrayAdapter`.
+fn register_cache_adapters(registry: &mut ClassRegistry) {
     add(registry, ARRAY_ADAPTER, |arguments| {
         let lifetime = match argument(arguments, 0, "defaultLifetime") {
             Value::Int(lifetime) => lifetime,
@@ -503,6 +618,40 @@ fn register_orm(registry: &mut ClassRegistry) {
             pool,
         ))
     });
+    add(registry, PHP_ARRAY_ADAPTER, |arguments| {
+        // The values the ORM caches are Rust objects, which the PHP file
+        // cannot hold: the adapter is its fallback pool.
+        let pool = required(
+            arguments,
+            PHP_ARRAY_ADAPTER,
+            1,
+            "fallbackPool",
+            "Symfony\\Component\\Cache\\Adapter\\AdapterInterface",
+            ServiceObject::<dyn CacheItemPool>::of,
+        )?;
+        Ok(ServiceObject::value(
+            PHP_ARRAY_ADAPTER,
+            &[
+                "Psr\\Cache\\CacheItemPoolInterface",
+                "Symfony\\Contracts\\Cache\\CacheInterface",
+            ],
+            pool,
+        ))
+    });
+}
+
+#[expect(clippy::too_many_lines, reason = "one constructor per service class")]
+fn register_orm(registry: &mut ClassRegistry) {
+    add(registry, ORM_CONFIGURATION, |_| {
+        Ok(ServiceObject::with_methods(
+            ORM_CONFIGURATION,
+            &[],
+            Arc::new(OrmConfiguration::new()),
+            orm::CONFIGURATION_METHODS,
+        ))
+    });
+    register_cache_adapters(registry);
+    register_second_level_cache(registry);
     add(registry, NAMING_STRATEGY, |_| {
         let strategy: Arc<dyn NamingStrategy> = Arc::new(DefaultNamingStrategy::new());
         Ok(ServiceObject::value(
@@ -570,13 +719,27 @@ fn register_orm(registry: &mut ClassRegistry) {
         ))
     });
     add(registry, MANAGER_CONFIGURATOR, |arguments| {
-        if !array(arguments, MANAGER_CONFIGURATOR, 0, "enabledFilters")?.is_empty() {
-            return Err(not_ported(MANAGER_CONFIGURATOR, "an enabled filter"));
-        }
+        let enabled_filters = array(arguments, MANAGER_CONFIGURATOR, 0, "enabledFilters")?
+            .values()
+            .map(string)
+            .collect();
+        let filters_parameters = array(arguments, MANAGER_CONFIGURATOR, 1, "filtersParameters")?
+            .iter()
+            .map(|(name, parameters)| {
+                let parameters = match parameters {
+                    Value::Array(parameters) => parameters.clone(),
+                    _ => PhpArray::new(),
+                };
+                (string(&name.to_value()), parameters)
+            })
+            .collect();
         Ok(ServiceObject::with_methods(
             MANAGER_CONFIGURATOR,
             &[],
-            Arc::new(ManagerConfigurator),
+            Arc::new(ManagerConfigurator::new(
+                enabled_filters,
+                filters_parameters,
+            )),
             orm::MANAGER_CONFIGURATOR_METHODS,
         ))
     });
@@ -620,8 +783,16 @@ fn register_orm(registry: &mut ClassRegistry) {
 
 fn register_drivers(registry: &mut ClassRegistry) {
     add(registry, orm::ATTRIBUTE_DRIVER, |arguments| {
+        // `array|ClassLocator $paths`
+        if let Some(locator) = orm::ClassLocatorObject::of(&argument(arguments, 0, "paths")) {
+            return orm::attribute_driver_of_locator(locator).map_err(|e| error(&e));
+        }
         let paths = array(arguments, orm::ATTRIBUTE_DRIVER, 0, "paths")?;
         orm::attribute_driver(&paths).map_err(|e| error(&e))
+    });
+    add(registry, orm::CLASS_NAMES, |arguments| {
+        let class_names = array(arguments, orm::CLASS_NAMES, 0, "classNames")?;
+        Ok(orm::class_names(&class_names))
     });
     add(registry, orm::SIMPLIFIED_XML_DRIVER, |arguments| {
         let prefixes = array(arguments, orm::SIMPLIFIED_XML_DRIVER, 0, "prefixes")?;
@@ -659,17 +830,41 @@ fn register_drivers(registry: &mut ClassRegistry) {
     });
 }
 
+/// A function that gets a service of `ContainerAwareEventManager`'s
+/// container.
+type GetService = Arc<dyn Fn(&str) -> StdResult<Value, ListenerError> + Send + Sync>;
+
+/// `ContainerAwareEventManager`'s `ContainerInterface $container`: a
+/// service locator, or the `service_container` itself.
+fn listener_container(container: &Value, class: &str) -> Result<GetService> {
+    if let Some(locator) = arc_of::<ServiceLocator>(container) {
+        return Ok(Arc::new(move |id: &str| {
+            locator
+                .get(id)
+                .map_err(|e| Box::new(Thrown::new(e.class(), e.message(), 0)) as ListenerError)
+        }));
+    }
+    if let Some(container) = container_of(container) {
+        return Ok(Arc::new(move |id: &str| {
+            container
+                .get(id, InvalidBehavior::Exception)
+                .map(Option::unwrap_or_default)
+                .map_err(|e| Box::new(Thrown::new(e.class(), e.message(), 0)) as ListenerError)
+        }));
+    }
+    Err(type_error(
+        class,
+        0,
+        "container",
+        "Psr\\Container\\ContainerInterface",
+        container,
+    ))
+}
+
 fn register_listeners(registry: &mut ClassRegistry) {
     add(registry, ContainerAwareEventManager::CLASS, |arguments| {
         let class = ContainerAwareEventManager::CLASS;
-        let locator = required(
-            arguments,
-            class,
-            0,
-            "container",
-            "Psr\\Container\\ContainerInterface",
-            arc_of::<ServiceLocator>,
-        )?;
+        let locator = listener_container(&argument(arguments, 0, "container"), class)?;
         let mut events: Vec<String> = Vec::new();
         let mut listeners = Vec::new();
         for entry in array(arguments, class, 1, "listeners")?.values() {
@@ -695,9 +890,7 @@ fn register_listeners(registry: &mut ClassRegistry) {
             }
         }
         let locate = move |id: &str| -> StdResult<Arc<dyn EventListener>, ListenerError> {
-            let value = locator
-                .get(id)
-                .map_err(|e| Box::new(Thrown::new(e.class(), e.message(), 0)) as ListenerError)?;
+            let value = locator(id)?;
             ListenerObject::of(&value).ok_or_else(|| {
                 Box::new(Thrown::new(
                     "TypeError",

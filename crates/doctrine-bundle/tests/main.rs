@@ -14,6 +14,14 @@ mod abstract_doctrine_extension_test_case;
 mod bundle_configuration_builder;
 mod bundle_test;
 mod cache_schema_subscriber_test;
+mod cache_warmer {
+    mod doctrine_metadata_cache_warmer_test;
+}
+mod command {
+    mod create_database_doctrine_test;
+    mod drop_database_doctrine_test;
+    mod support;
+}
 mod compiler {
     mod decorated_entity_managers_pass_test;
     mod doctrine_orm_mappings_pass_test;
@@ -57,6 +65,7 @@ mod repository {
     mod service_entity_repository_test;
 }
 mod stub_entity_manager;
+mod test_case;
 mod test_case_all_public_compiler_pass;
 mod test_kernel;
 mod twig {

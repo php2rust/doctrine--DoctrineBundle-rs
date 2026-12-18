@@ -20,13 +20,23 @@ use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use doctrine_bundle::dependency_injection::DoctrineExtension;
-use doctrine_bundle::dependency_injection::compiler::{EntityListenerPass, RegisterDbalTypePass};
+use doctrine_bundle::dependency_injection::compiler::{
+    DbalSchemaFilterPass, EntityListenerPass, RegisterDbalTypePass,
+};
+use doctrine_bundle::services::dbal::ConnectionService;
+use doctrine_bundle::services::object::ServiceObject;
+use doctrine_bundle::services::orm::pool_class;
 use php_value::{Key, PhpArray, Value, php_array};
+use php2rust_doctrine_orm::entity_manager_interface::EntityManagerInterface;
 use symfony_dependency_injection::compiler::{
     CompilerPassInterface, Pass, PassType, ResolveChildDefinitionsPass,
 };
-use symfony_dependency_injection::{ContainerBuilder, Definition, ParameterBag, Result};
+use symfony_dependency_injection::service_object::initialize_lazy_object;
+use symfony_dependency_injection::{
+    ContainerBuilder, Definition, InvalidBehavior, ParameterBag, Result, loader,
+};
 use symfony_doctrine_bridge::dependency_injection::compiler_pass::RegisterEventListenersAndSubscribersPass;
+use symfony_doctrine_bridge::form::values::ObjectManagerObject;
 
 use crate::di_support::{
     TESTS, arr, assert_dic_constructor_arguments, assert_dic_definition_class,
@@ -814,6 +824,37 @@ pub trait AbstractDoctrineExtensionTestCase {
         );
     }
 
+    fn testCacheConfig(
+        &self,
+        expected_class: Option<&str>,
+        entity_manager_name: &str,
+        cache_getter: Option<&str>,
+    ) {
+        let container = self.load_container("orm_caches");
+
+        let entity_manager_id = format!("doctrine.orm.{entity_manager_name}_entity_manager");
+
+        let em = get_entity_manager(container, &entity_manager_id);
+
+        let Some(cache_getter) = cache_getter else {
+            return;
+        };
+
+        let configuration = em.get_configuration();
+        let cache = match cache_getter {
+            "getMetadataCache" => configuration.get_metadata_cache(),
+            other => panic!("{other} is not a cache getter of the provider"),
+        };
+
+        match expected_class {
+            None => assert!(cache.is_none()),
+            Some(expected_class) => {
+                let cache = cache.expect("a cache");
+                assert_eq!(Some(expected_class.to_owned()), pool_class(&cache));
+            }
+        }
+    }
+
     #[expect(
         clippy::too_many_lines,
         reason = "upstream's test, assertion by assertion"
@@ -956,6 +997,29 @@ pub trait AbstractDoctrineExtensionTestCase {
                 "Symfony\\Bundle\\DoctrineBundle\\Tests\\DependencyInjection\\TestHydrator"
             ]),
         );
+    }
+
+    fn testAddFilter(&self) {
+        let container = self.load_container("orm_filters");
+
+        let def = definition(&container, "doctrine.orm.default_configuration");
+        let args = [
+            php_array!["soft_delete", test_class("TestFilter")],
+            php_array!["myFilter", test_class("TestFilter")],
+        ];
+        assert_dic_definition_method_call_count(&def, "addFilter", &args, 2);
+
+        let def = definition(&container, "doctrine.orm.default_manager_configurator");
+        assert_dic_constructor_arguments(
+            &def,
+            php_array![
+                php_array!["soft_delete", "myFilter"],
+                php_array!["myFilter" => php_array!["myParameter" => "myValue", "mySecondParameter" => "mySecondValue"]],
+            ],
+        );
+
+        let entity_manager = get_entity_manager(container, "doctrine.orm.entity_manager");
+        assert_eq!(2, entity_manager.get_filters().get_enabled_filters().len());
     }
 
     fn testResolveTargetEntity(&self) {
@@ -1118,6 +1182,70 @@ pub trait AbstractDoctrineExtensionTestCase {
             0,
         ));
         assert_same("mySuperInstance", at(&config, "instancename"), "");
+    }
+
+    fn testDbalSchemaFilterNewConfig(&self) {
+        let mut container = get_container(&[]);
+        container.register_extension(Arc::new(DoctrineExtension::new()));
+        add_pass(&mut container, Pass::new(DbalSchemaFilterPass));
+
+        // ignore table1 table on "default" connection
+        container
+            .register(
+                "dummy_filter1",
+                Some(&test_class("DummySchemaAssetsFilter")),
+            )
+            .expect("register()")
+            .set_arguments(php_array!["table1"])
+            .add_tag("doctrine.dbal.schema_filter", PhpArray::new());
+
+        // ignore table2 table on "connection2" connection
+        container
+            .register(
+                "dummy_filter2",
+                Some(&test_class("DummySchemaAssetsFilter")),
+            )
+            .expect("register()")
+            .set_arguments(php_array!["table2"])
+            .add_tag(
+                "doctrine.dbal.schema_filter",
+                php_array!["connection" => "connection2"],
+            );
+
+        let mut container = self
+            .load_from_file(container, "dbal_schema_filter")
+            .unwrap_or_else(|e| panic!("{}: {}", e.class(), e.message()));
+
+        let asset_names = ["table1", "table2", "table3", "t_ignored"];
+        let expected_connection_assets = [
+            // ignores table1 + schema_filter applies
+            ("connection1", vec!["table2", "table3"]),
+            // ignores table2, no schema_filter applies
+            ("connection2", vec!["table1", "table3", "t_ignored"]),
+            // connection3 has no ignores, handled separately
+        ];
+
+        compile_container(&mut container)
+            .unwrap_or_else(|e| panic!("{}: {}", e.class(), e.message()));
+
+        for (connection_name, expected_tables) in expected_connection_assets {
+            let id = format!("doctrine.dbal.{connection_name}_connection");
+            let connection = container
+                .get(&id, InvalidBehavior::Exception)
+                .unwrap_or_else(|e| panic!("{id}: {}: {}", e.class(), e.message()))
+                .and_then(|connection| ServiceObject::<ConnectionService>::of(&connection))
+                .unwrap_or_else(|| panic!("{id} is not a connection"));
+            let conn_config = connection.get_configuration();
+            let filter = conn_config.get_schema_assets_filter();
+            let filtered: Vec<&str> = asset_names
+                .into_iter()
+                .filter(|asset_name| filter(asset_name))
+                .collect();
+            assert_eq!(
+                expected_tables, filtered,
+                "Filtering for connection \"{connection_name}\""
+            );
+        }
     }
 
     fn testEntityListenerResolver(&self) {
@@ -1465,6 +1593,18 @@ pub trait AbstractDoctrineExtensionTestCase {
         assert_same(false, at(&collector_definition.arguments(), 1), "");
     }
 
+    fn testNativeLazyObjectsWithoutConfig(&self) {
+        assert!(native_lazy_objects_enabled(
+            self.load_container("orm_native_lazy_objects_default")
+        ));
+    }
+
+    fn testNativeLazyObjectsWithConfigTrue(&self) {
+        assert!(native_lazy_objects_enabled(
+            self.load_container("orm_native_lazy_objects_enable")
+        ));
+    }
+
     fn testNativeLazyObjectsWithConfigFalse(&self) {
         assert_throws(
             self.try_load_container("orm_native_lazy_objects_disable", &["XmlBundle"], None),
@@ -1509,6 +1649,32 @@ pub trait AbstractDoctrineExtensionTestCase {
 
         Ok(container)
     }
+}
+
+/// `$container->get('doctrine.orm.entity_manager')->getConfiguration()->isNativeLazyObjectsEnabled()`.
+fn native_lazy_objects_enabled(container: ContainerBuilder) -> bool {
+    get_entity_manager(container, "doctrine.orm.entity_manager")
+        .get_configuration()
+        .is_native_lazy_objects_enabled()
+}
+
+/// `$container->get($id)` of an entity manager, initialized: the entity
+/// managers are lazy services, whose proxy the builder makes only once
+/// it is shared (PHP's builder makes the proxy itself).
+fn get_entity_manager(container: ContainerBuilder, id: &str) -> Arc<dyn EntityManagerInterface> {
+    let shared = loader::shared(container);
+    let proxy = {
+        let mut builder = loader::lock(&shared);
+        builder.set_shared(Arc::downgrade(&shared));
+        builder
+            .get(id, InvalidBehavior::Exception)
+            .unwrap_or_else(|e| panic!("{id}: {}: {}", e.class(), e.message()))
+            .unwrap_or_else(|| panic!("{id} is not set"))
+    };
+    let entity_manager = initialize_lazy_object(&proxy)
+        .unwrap_or_else(|e| panic!("{id}: {}: {}", e.class(), e.message()));
+    ObjectManagerObject::entity_manager_of(&entity_manager)
+        .unwrap_or_else(|| panic!("{id} is not an EntityManager"))
 }
 
 /// `$container->addCompilerPass($pass)`.

@@ -27,7 +27,11 @@ php2rust-doctrine-persistence = { workspace = true }
 php2rust-regex = { workspace = true }
 psr-container = { workspace = true }
 psr-log = { workspace = true }
+# PhpArrayAdapter, for the metadata cache warmer.
+symfony-cache = { workspace = true }
 symfony-config = { workspace = true }
+# The commands (src/Command).
+symfony-console = { workspace = true }
 symfony-dependency-injection = { workspace = true }
 # `security`: symfony-rs bff4f62's doctrine-bridge gates `schema_listener`
 # instead of `security` behind that feature (src/lib.rs), so it does not

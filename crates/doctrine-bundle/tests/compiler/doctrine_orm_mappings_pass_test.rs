@@ -1,15 +1,18 @@
-//! `DoctrineOrmMappingsPassTest`. `testAttributeDriverIsRegistered`,
-//! which gets the metadata driver of `createXmlBundleTestContainer()`, is
-//! not ported (see the parity table).
+//! `DoctrineOrmMappingsPassTest`. `testAttributeDriverIsRegistered` gets
+//! the metadata driver of `createXmlBundleTestContainer()` (`test_case.rs`).
 //!
 //! Upstream: doctrine/doctrine-bundle tests/DependencyInjection/Compiler/DoctrineOrmMappingsPassTest.php
 
 use doctrine_bundle::dependency_injection::compiler::DoctrineOrmMappingsPass;
+use doctrine_bundle::services::orm::DriverObject;
 use php_value::{Key, PhpArray, Value, php_array};
-use symfony_dependency_injection::compiler::CompilerPassInterface;
-use symfony_dependency_injection::{ContainerBuilder, Definition};
+use php2rust_doctrine_orm::mapping::driver::AttributeDriver;
+use php2rust_doctrine_persistence::mapping::driver::MappingDriverChain;
+use symfony_dependency_injection::compiler::{CompilerPassInterface, Pass, PassType};
+use symfony_dependency_injection::{ContainerBuilder, Definition, InvalidBehavior};
 
 use super::support::method_calls;
+use crate::test_case::create_xml_bundle_test_container;
 
 /// `SymfonyFileLocator::class`.
 const SYMFONY_FILE_LOCATOR: &str = "Doctrine\\Persistence\\Mapping\\Driver\\SymfonyFileLocator";
@@ -135,4 +138,47 @@ fn testCreateStaticPhpMappingDriver() {
 
     let args = driver_def.arguments();
     assert_eq!(*arg(&args, 0), Value::from(php_array!["/path/to/mapping"]));
+}
+
+#[test]
+fn testAttributeDriverIsRegistered() {
+    let driver_namespace = "DoctrineBundle\\Entity";
+    let Some(mut container) =
+        create_xml_bundle_test_container(Some(&|container_builder: &mut ContainerBuilder| {
+            container_builder
+                .add_compiler_pass(
+                    Pass::new(DoctrineOrmMappingsPass::create_attribute_mapping_driver(
+                        vec![driver_namespace.to_owned()],
+                        &["dummy/path".to_owned()],
+                        Vec::new(),
+                        None,
+                    )),
+                    PassType::BeforeOptimization,
+                    0,
+                )
+                .unwrap();
+        }))
+    else {
+        return;
+    };
+
+    let metadata_driver = container
+        .get(
+            "doctrine.orm.default_metadata_driver",
+            InvalidBehavior::Exception,
+        )
+        .unwrap()
+        .and_then(|driver| DriverObject::of(&driver))
+        .expect("a metadata driver");
+    let metadata_driver = metadata_driver
+        .downcast_ref::<MappingDriverChain>()
+        .expect("assert($metadataDriver instanceof MappingDriverChain)");
+
+    let driver = metadata_driver
+        .get_drivers()
+        .into_iter()
+        .find(|(namespace, _)| namespace == driver_namespace)
+        .map(|(_, driver)| driver)
+        .expect("the namespace's driver");
+    assert!(driver.downcast_ref::<AttributeDriver>().is_some());
 }
