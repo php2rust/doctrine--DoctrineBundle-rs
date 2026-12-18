@@ -21,9 +21,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, LazyLock, Once, PoisonError};
 use std::{env, fs, process};
 
-use doctrine_bundle::DoctrineBundle;
 use doctrine_bundle::dependency_injection::DoctrineExtension;
-use doctrine_bundle::services;
+use doctrine_bundle::{DoctrineBundle, services};
 use php_value::{PhpArray, Value, php_array};
 use serde_json::Value as Json;
 use symfony_config::composer;
