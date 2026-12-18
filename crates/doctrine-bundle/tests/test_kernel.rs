@@ -231,7 +231,7 @@ impl KernelSubclass for TestKernel {
 /// `$container->get($id)`.
 pub fn get(container: &Arc<dyn ContainerInterface>, id: &str) -> Value {
     container
-        .get(id, InvalidBehavior::ExceptionOnInvalidReference)
+        .get(id, InvalidBehavior::Exception)
         .unwrap_or_else(|e| panic!("get({id}): {e}"))
         .unwrap_or_else(|| panic!("get({id}): null"))
 }
