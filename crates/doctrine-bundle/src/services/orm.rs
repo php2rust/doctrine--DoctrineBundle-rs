@@ -12,9 +12,6 @@
 //!   the bridge's `ContainerAwareEventManager` has listeners for to that
 //!   manager, which loads its listener services when the event is first
 //!   dispatched, as in PHP.
-//! - The ORM builds its own metadata factory: the bundle's
-//!   `ClassMetadataFactory` only differs from it for an id generator
-//!   service, which the bundle's `MappingDriver` refuses here.
 //! - The schema listeners of the cache, lock and remember-me stores do
 //!   nothing: they only add tables for stores of those kinds, which are
 //!   not ported.
@@ -65,8 +62,7 @@ use symfony_doctrine_bridge::form::values::ObjectManagerObject;
 use super::object::{Method, ServiceObject};
 use crate::mapping::ContainerEntityListenerResolver;
 
-/// `Doctrine\ORM\Mapping\ClassMetadata::GENERATOR_TYPE_CUSTOM`.
-const GENERATOR_TYPE_CUSTOM: i64 = 7;
+use php2rust_doctrine_orm::mapping::class_metadata::{GENERATOR_TYPE_CUSTOM, GENERATOR_TYPE_NONE};
 
 /// A `TypeError` for an argument of a method.
 fn type_error(method: &str, position: usize, name: &str, type_name: &str, given: &Value) -> Thrown {
@@ -329,13 +325,24 @@ impl MappingDriver for BundleMappingDriver {
         if !self.id_generator_locator.has(&class) {
             return Ok(());
         }
-        // The id generator services (`doctrine.uuid_generator`,
-        // `doctrine.ulid_generator`) are not ported.
-        Err(Thrown::new(
-            "LogicException",
-            format!("{BUNDLE_MAPPING_DRIVER}: the id generator service \"{class}\" is not ported."),
-            0,
-        ))
+
+        let id_generator = self
+            .id_generator_locator
+            .get(&class)
+            .map_err(|e| Thrown::new(e.class(), e.message(), e.code()))?;
+        let mut info = metadata.write();
+        let mut definition = PhpArray::new();
+        definition.insert("instance", id_generator);
+        if let Some(custom) = &info.custom_generator_definition {
+            for (key, value) in custom.iter() {
+                if definition.get(key).is_none() {
+                    definition.insert(key.clone(), value.clone());
+                }
+            }
+        }
+        info.set_custom_generator_definition(definition);
+        info.set_id_generator_type(GENERATOR_TYPE_NONE);
+        Ok(())
     }
 
     fn get_all_class_names(&self) -> Result<Vec<String>, Thrown> {
@@ -543,6 +550,8 @@ pub const CONFIGURATION_METHODS: &[Method<Configuration>] = &[
             0,
             "cmfName",
         )?;
+        // The bundle's factory is declared when a configuration can name it.
+        crate::mapping::ClassMetadataFactory::register();
         config.set_class_metadata_factory_name(&name);
         Ok(Value::Null)
     }),
