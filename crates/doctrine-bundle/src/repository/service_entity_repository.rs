@@ -143,13 +143,12 @@ impl ServiceEntityRepository {
     /// `$this->repository ??= $this->resolveRepository()`: the repository
     /// the methods forward to.
     pub fn entity_repository(&self) -> Result<Arc<EntityRepository>, Thrown> {
-        let mut repository = lock(&self.repository);
-        if let Some(repository) = repository.as_ref() {
-            return Ok(Arc::clone(repository));
+        let cached = lock(&self.repository).as_ref().map(Arc::clone);
+        if let Some(repository) = cached {
+            return Ok(repository);
         }
         let resolved = Arc::new(self.resolve_repository()?);
-        *repository = Some(Arc::clone(&resolved));
-        Ok(resolved)
+        Ok(Arc::clone(lock(&self.repository).get_or_insert(resolved)))
     }
 
     /// `createQueryBuilder($alias, $indexBy)`.
