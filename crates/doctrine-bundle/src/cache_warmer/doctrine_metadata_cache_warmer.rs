@@ -53,6 +53,7 @@ impl DoctrineMetadataCacheWarmer {
 
     /// `isOptional()`.
     #[must_use]
+    #[expect(clippy::unused_self, reason = "an instance method in PHP")]
     pub const fn is_optional(&self) -> bool {
         true
     }

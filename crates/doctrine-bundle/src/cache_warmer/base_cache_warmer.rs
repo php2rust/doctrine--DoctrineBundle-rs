@@ -1,7 +1,8 @@
-//! Port of Doctrine\Bundle\DoctrineBundle\CacheWarmer\BaseCacheWarmer: the
-//! base of the bundle's PHP file cache warmers, Symfony's
-//! `AbstractPhpFileCacheWarmer` (of the Cache component since Symfony 8.2,
-//! of FrameworkBundle before).
+//! Port of Doctrine\Bundle\DoctrineBundle\CacheWarmer\BaseCacheWarmer:
+//! Symfony's `AbstractPhpFileCacheWarmer`.
+//!
+//! It is the Cache component's class since Symfony 8.2, `FrameworkBundle`'s
+//! before.
 //!
 //! `warmUp()` lets the subclass's `doWarmUp()` fill an `ArrayAdapter`,
 //! then writes its values to the `PhpArrayAdapter` file. Rust: the warmer
@@ -25,7 +26,8 @@ use php_value::{PhpArray, Thrown};
 use php2rust_doctrine_persistence::cache::ArrayCachePool;
 use symfony_cache::{Exception, NullAdapter, PhpArrayAdapter};
 
-/// `AbstractPhpFileCacheWarmer::warmUp($cacheDir, $buildDir)`:
+/// `AbstractPhpFileCacheWarmer::warmUp($cacheDir, $buildDir)`.
+///
 /// `do_warm_up` is the subclass's `doWarmUp()` over the array adapter
 /// (`false` when there is nothing to warm up). Returns the classes to
 /// preload (none).
@@ -47,8 +49,10 @@ pub fn warm_up(
     // The cached values are Rust objects, which the PHP file cannot hold.
     PhpArrayAdapter::new(php_array_file.as_bytes().to_vec(), NullAdapter)
         .warm_up(&PhpArray::new())
-        .map_err(|e| match Exception::of(e.as_ref()) {
-            Some(exception) => Thrown::new(exception.class(), exception.message.clone(), 0),
-            None => Thrown::new("Exception", e.to_string(), 0),
+        .map_err(|e| {
+            Exception::of(e.as_ref()).map_or_else(
+                || Thrown::new("Exception", e.to_string(), 0),
+                |exception| Thrown::new(exception.class(), exception.message.clone(), 0),
+            )
         })
 }

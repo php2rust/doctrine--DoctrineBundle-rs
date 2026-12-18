@@ -343,6 +343,10 @@ fn register_dbal(registry: &mut ClassRegistry) {
 
 /// `RegexSchemaAssetFilter::__invoke()` and
 /// `SchemaAssetsFilterManager::__invoke()` on an asset's name.
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "the signature of a method of the service's method table"
+)]
 fn invoke_filter<T: SchemaAssetFilterService>(
     filter: &T,
     args: &[Value],
@@ -544,7 +548,6 @@ const CONNECTION_FACTORY_METHODS: &[object::Method<ConnectionFactory>] = &[(
     },
 )];
 
-#[expect(clippy::too_many_lines, reason = "one constructor per service class")]
 /// The second level cache's configuration, regions configuration and
 /// default cache factory (without regions or loggers of their own).
 fn register_second_level_cache(registry: &mut ClassRegistry) {
@@ -598,15 +601,8 @@ fn register_second_level_cache(registry: &mut ClassRegistry) {
     });
 }
 
-fn register_orm(registry: &mut ClassRegistry) {
-    add(registry, ORM_CONFIGURATION, |_| {
-        Ok(ServiceObject::with_methods(
-            ORM_CONFIGURATION,
-            &[],
-            Arc::new(OrmConfiguration::new()),
-            orm::CONFIGURATION_METHODS,
-        ))
-    });
+/// `ArrayAdapter` and `PhpArrayAdapter`.
+fn register_cache_adapters(registry: &mut ClassRegistry) {
     add(registry, ARRAY_ADAPTER, |arguments| {
         let lifetime = match argument(arguments, 0, "defaultLifetime") {
             Value::Int(lifetime) => lifetime,
@@ -642,6 +638,19 @@ fn register_orm(registry: &mut ClassRegistry) {
             pool,
         ))
     });
+}
+
+#[expect(clippy::too_many_lines, reason = "one constructor per service class")]
+fn register_orm(registry: &mut ClassRegistry) {
+    add(registry, ORM_CONFIGURATION, |_| {
+        Ok(ServiceObject::with_methods(
+            ORM_CONFIGURATION,
+            &[],
+            Arc::new(OrmConfiguration::new()),
+            orm::CONFIGURATION_METHODS,
+        ))
+    });
+    register_cache_adapters(registry);
     register_second_level_cache(registry);
     add(registry, NAMING_STRATEGY, |_| {
         let strategy: Arc<dyn NamingStrategy> = Arc::new(DefaultNamingStrategy::new());

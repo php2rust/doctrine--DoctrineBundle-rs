@@ -45,6 +45,7 @@ use php2rust_doctrine_orm::entity_manager::EntityManager;
 use php2rust_doctrine_orm::entity_manager_interface::EntityManagerInterface;
 use php2rust_doctrine_orm::event::LoadClassMetadataEventArgs;
 use php2rust_doctrine_orm::mapping::ClassMetadata as OrmClassMetadata;
+use php2rust_doctrine_orm::mapping::driver::attribute_driver::Paths;
 use php2rust_doctrine_orm::mapping::driver::{AttributeDriver, XmlDriver};
 use php2rust_doctrine_orm::mapping::entity_listener_resolver::EntityListenerResolver;
 use php2rust_doctrine_orm::mapping::naming_strategy::NamingStrategy;
@@ -174,7 +175,7 @@ pub fn class_names(class_names: &PhpArray) -> Value {
 /// `new AttributeDriver($classLocator)`.
 pub fn attribute_driver_of_locator(locator: Arc<dyn ClassLocator>) -> Result<Value, Thrown> {
     let driver = AttributeDriver::new(
-        php2rust_doctrine_orm::mapping::driver::attribute_driver::Paths::Locator(locator),
+        Paths::Locator(locator),
         true,
     )?;
     let driver: Arc<dyn MappingDriver> = Arc::new(driver);

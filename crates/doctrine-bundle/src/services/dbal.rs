@@ -539,10 +539,10 @@ pub const CONFIGURATION_METHODS: &[Method<ConfigurationService>] = &[
     ("setSchemaAssetsFilter", |config, args| {
         let filter = args.first().cloned().unwrap_or_default();
         let filter: SchemaAssetsFilter =
-            match ServiceObject::<SchemaAssetsFilterManager>::of(&filter) {
-                Some(manager) => Arc::new(move |asset_name| manager.invoke(asset_name)),
-                None => Arc::from(schema_asset_filter(filter)),
-            };
+            ServiceObject::<SchemaAssetsFilterManager>::of(&filter).map_or_else(
+                || Arc::from(schema_asset_filter(filter)),
+                |manager| Arc::new(move |asset_name| manager.invoke(asset_name)),
+            );
         lock(config).set_schema_assets_filter(filter);
         Ok(Value::Null)
     }),
@@ -575,10 +575,11 @@ pub const CONFIGURATION_METHODS: &[Method<ConfigurationService>] = &[
     }),
 ];
 
-/// A schema asset filter callable (`callable(string): bool`): an object's
-/// `__invoke($assetName)`, whose result `=== false` drops the asset. Rust:
-/// a filter that throws, or that is not callable, drops it too (the DBAL
-/// port's filters cannot throw).
+/// A schema asset filter callable (`callable(string): bool`).
+///
+/// An object's `__invoke($assetName)`, whose result `=== false` drops the
+/// asset. Rust: a filter that throws, or that is not callable, drops it
+/// too (the DBAL port's filters cannot throw).
 pub fn schema_asset_filter(callable: Value) -> SchemaAssetFilter {
     Box::new(move |asset_name| {
         let result = callable

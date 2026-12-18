@@ -162,7 +162,7 @@ impl CommandHandler for DropDatabaseDoctrineCommand {
             output.writeln("Please run the operation with --force to execute")?;
             output.writeln("<error>All data will be lost!</error>")?;
 
-            return Ok(DropDatabaseDoctrineCommand::RETURN_CODE_NO_FORCE);
+            return Ok(Self::RETURN_CODE_NO_FORCE);
         }
 
         // Reopen connection without database name set
@@ -199,7 +199,7 @@ impl CommandHandler for DropDatabaseDoctrineCommand {
                 output.writeln(&format!("<error>Could not drop database <comment>{name}</comment> for connection named <comment>{connection_name}</comment></error>"))?;
                 output.writeln(&format!("<error>{}</error>", e.message()))?;
 
-                Ok(DropDatabaseDoctrineCommand::RETURN_CODE_NOT_DROP)
+                Ok(Self::RETURN_CODE_NOT_DROP)
             }
         }
     }
