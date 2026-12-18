@@ -280,7 +280,7 @@ fn debug_kernel_container() {
     for id in ["event_dispatcher", "debug.event_dispatcher", "http_kernel"] {
         eprintln!("DEF {id}: {:?}", container.has_definition(id));
         if let Ok(d) = container.get_definition(id) {
-            eprintln!("  class {:?} decorated {:?} abstract {:?}", d.get_class(), d.get_decorated_service(), d.is_abstract());
+            eprintln!("  class {:?} decorated {:?} abstract {:?}", d.class(), d.decorated_service(), d.is_abstract());
         }
         eprintln!("ALIAS {id}: {:?}", container.has_alias(id));
     }
