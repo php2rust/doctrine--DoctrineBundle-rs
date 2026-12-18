@@ -67,8 +67,12 @@ fn testSchemaSubscriberWiring() {
 
     // check that PdoAdapter service is injected as an argument
     let definition = container.find_definition("test_subscriber_alias").unwrap();
+    // assertEquals(): the references compared by their contents.
     assert_eq!(
-        definition.argument(0).unwrap(),
-        Value::Array(php_array![0 => Value::from(Reference::new("my_cache_adapter"))])
+        format!("{:?}", definition.argument(0).unwrap()),
+        format!(
+            "{:?}",
+            Value::Array(php_array![0 => Value::from(Reference::new("my_cache_adapter"))])
+        )
     );
 }

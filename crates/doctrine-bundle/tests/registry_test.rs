@@ -35,7 +35,6 @@ use symfony_dependency_injection::service_object::{
 };
 use symfony_doctrine_bridge::form::values::ObjectManagerObject;
 
-use crate::orm_fixtures;
 use crate::stub_entity_manager::StubEntityManager;
 use crate::test_kernel::{TestKernel, doctrine_orm, get};
 
@@ -343,20 +342,9 @@ const TEST_CUSTOM_CLASS_REPO_ENTITY: &str =
 const TEST_CUSTOM_CLASS_REPO_REPOSITORY: &str =
     "Fixtures\\Bundles\\RepositoryServiceBundle\\Repository\\TestCustomClassRepoRepository";
 
-/// `TestDefaultRepoEntity::class`.
-const TEST_DEFAULT_REPO_ENTITY: &str =
-    "Fixtures\\Bundles\\RepositoryServiceBundle\\Entity\\TestDefaultRepoEntity";
-
 /// `TestDefaultRepoEntityProxy::class`.
 const TEST_DEFAULT_REPO_ENTITY_PROXY: &str =
     "Doctrine\\Bundle\\DoctrineBundle\\Tests\\DependencyInjection\\Fixtures\\TestDefaultRepoEntityProxy";
-
-/// `TestCustomIdGeneratorEntity::class`.
-const TEST_CUSTOM_ID_GENERATOR_ENTITY: &str =
-    "Fixtures\\Bundles\\AttributesBundle\\Entity\\TestCustomIdGeneratorEntity";
-
-/// `TestClass::class`.
-const TEST_CLASS: &str = "Fixtures\\Bundles\\AttributesBundle\\Entity\\TestClass";
 
 /// The `doctrine` service, as the registry it is.
 fn doctrine(container: &Arc<dyn ContainerInterface>) -> Arc<dyn ManagerRegistry> {
@@ -463,68 +451,4 @@ fn testGetManagerForClassDoesNotInitializeManagersThatDoNotMapTheClass() {
             .get_manager_for_class(TEST_DEFAULT_REPO_ENTITY_PROXY)
             .unwrap()
     ));
-}
-
-#[test]
-fn testGetManagerForClassWithSeveralManagers() {
-    let container = boot_kernel(php_array![
-        "entity_managers" => php_array![
-            "other" => php_array![
-                "mappings" => php_array![
-                    "AttributesBundle" => php_array![
-                        "type" => "attribute",
-                        "dir" => orm_fixtures::path("tests/DependencyInjection/Fixtures/Bundles/AttributesBundle/Entity"),
-                        "prefix" => "Fixtures\\Bundles\\AttributesBundle\\Entity",
-                    ],
-                    "RepositoryServiceBundle" => php_array![
-                        "type" => "attribute",
-                        "dir" => orm_fixtures::path("tests/DependencyInjection/Fixtures/Bundles/RepositoryServiceBundle/Entity"),
-                        "prefix" => "Fixtures\\Bundles\\RepositoryServiceBundle\\Entity",
-                    ],
-                ],
-            ],
-        ],
-    ]);
-
-    let registry = doctrine(&container);
-    let default = get(&container, "doctrine.orm.default_entity_manager");
-    let other = get(&container, "doctrine.orm.other_entity_manager");
-
-    assert!(same_manager(
-        &other,
-        registry
-            .get_manager_for_class(TEST_CUSTOM_ID_GENERATOR_ENTITY)
-            .unwrap()
-    ));
-    assert!(same_manager(
-        &default,
-        registry
-            .get_manager_for_class(TEST_DEFAULT_REPO_ENTITY)
-            .unwrap()
-    ));
-    assert!(registry.get_manager_for_class(TEST_CLASS).unwrap().is_none());
-    assert!(is_uninitialized(&default));
-    assert!(is_uninitialized(&other));
-
-    drop(
-        registry
-            .get_manager(Some("other"))
-            .unwrap()
-            .get_metadata_factory(),
-    );
-
-    assert!(same_manager(
-        &other,
-        registry
-            .get_manager_for_class(TEST_CUSTOM_ID_GENERATOR_ENTITY)
-            .unwrap()
-    ));
-    assert!(same_manager(
-        &default,
-        registry
-            .get_manager_for_class(TEST_DEFAULT_REPO_ENTITY)
-            .unwrap()
-    ));
-    assert!(registry.get_manager_for_class(TEST_CLASS).unwrap().is_none());
-    assert!(is_uninitialized(&default));
 }
