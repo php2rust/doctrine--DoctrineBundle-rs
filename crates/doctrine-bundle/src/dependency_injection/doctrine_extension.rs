@@ -3,9 +3,6 @@
 //!
 //! `class_exists()`, `interface_exists()` and `method_exists()` look in the
 //! container's class registry (what the application has installed).
-//! `config/messenger.php` is not ported: an application with
-//! symfony/messenger installed gets an error instead of the messenger
-//! services.
 //!
 //! `DoctrineBundle` source copyright (c) Fabien Potencier, Doctrine Project; distributed under MIT.
 //!
@@ -121,6 +118,9 @@ const EXPRESSION_LANGUAGE: &str = "Symfony\\Component\\ExpressionLanguage\\Expre
 const ABSTRACT_TYPE: &str = "Symfony\\Component\\Form\\AbstractType";
 const FORM_TYPE_GUESSER_INTERFACE: &str = "Symfony\\Component\\Form\\FormTypeGuesserInterface";
 const MESSAGE_BUS_INTERFACE: &str = "Symfony\\Component\\Messenger\\MessageBusInterface";
+const POSTGRE_SQL_NOTIFY_ON_IDLE_LISTENER: &str = "Symfony\\Component\\Messenger\\Bridge\\Doctrine\\EventListener\\PostgreSqlNotifyOnIdleListener";
+const DOCTRINE_TRANSPORT_FACTORY: &str =
+    "Symfony\\Component\\Messenger\\Bridge\\Doctrine\\Transport\\DoctrineTransportFactory";
 const PROPERTY_INFO_EXTRACTOR_INTERFACE: &str =
     "Symfony\\Component\\PropertyInfo\\PropertyInfoExtractorInterface";
 const CONSTRAINT_VALIDATOR: &str = "Symfony\\Component\\Validator\\ConstraintValidator";
@@ -2248,8 +2248,7 @@ fn load_validator_loader(
     Ok(())
 }
 
-/// `loadMessengerServices($container)`: refused when symfony/messenger is
-/// installed (`config/messenger.php` is not ported).
+/// `loadMessengerServices($container)`.
 fn load_messenger_services(ctx: &Ctx) -> Result<()> {
     // If the Messenger component is installed, wire it:
 
@@ -2257,9 +2256,46 @@ fn load_messenger_services(ctx: &Ctx) -> Result<()> {
         return Ok(());
     }
 
-    Err(logic_exception(
-        "DoctrineBundle's messenger services (config/messenger.php) are not ported.",
-    ))
+    ctx.load("messenger.php")?;
+
+    // The DBAL middlewares exist since symfony/doctrine-bridge 8.2
+    let dbal_middlewares = [
+        "messenger.middleware.doctrine_dbal_transaction",
+        "messenger.middleware.doctrine_dbal_ping_connection",
+        "messenger.middleware.doctrine_dbal_close_connection",
+        "messenger.middleware.doctrine_dbal_open_transaction_logger",
+    ];
+
+    for middleware_id in dbal_middlewares {
+        // (string) $container->getDefinition($middlewareId)->getClass()
+        let class = ctx
+            .c()
+            .get_definition(middleware_id)?
+            .class()
+            .unwrap_or_default();
+        if exists(&ctx.classes, &class, false) {
+            continue;
+        }
+
+        ctx.c().remove_definition(middleware_id);
+    }
+
+    if !exists(&ctx.classes, POSTGRE_SQL_NOTIFY_ON_IDLE_LISTENER, false) {
+        ctx.c()
+            .remove_definition("messenger.transport.doctrine.pg_notify_on_idle_listener");
+    }
+
+    // The Doctrine transport component (symfony/doctrine-messenger) is optional.
+    // Remove service definition, if it is not available
+    if exists(&ctx.classes, DOCTRINE_TRANSPORT_FACTORY, false) {
+        return Ok(());
+    }
+
+    ctx.c()
+        .remove_definition("messenger.transport.doctrine.factory");
+    ctx.c()
+        .remove_definition("doctrine.orm.messenger.doctrine_schema_listener");
+    Ok(())
 }
 
 /// `createArrayAdapterCachePool($container, $objectManagerName, $cacheName)`.

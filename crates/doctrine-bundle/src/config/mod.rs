@@ -2,12 +2,10 @@
 //! under [`CONFIG_DIR`] (see [`symfony_finder::embedded`]) and its Rust
 //! port is what the `PhpFileLoader` that loads it runs.
 //!
-//! `messenger.php` is not ported: `DoctrineExtension` loads it only when
-//! symfony/messenger is installed.
-//!
 //! Upstream: none
 
 mod dbal;
+mod messenger;
 mod middlewares;
 mod orm;
 
@@ -25,6 +23,7 @@ type Configure = fn(&ContainerConfigurator) -> Result<()>;
 /// The service files and their ports.
 const FILES: &[(&str, Configure)] = &[
     ("dbal.php", dbal::configure),
+    ("messenger.php", messenger::configure),
     ("middlewares.php", middlewares::configure),
     ("orm.php", orm::configure),
 ];

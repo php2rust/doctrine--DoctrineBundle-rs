@@ -1,6 +1,6 @@
 # doctrine/doctrine-bundle at 467740778a47d0bb9833dd94ee5d4e5151f7c70f: upstream file	classes	code lines	status	rust files
 config/dbal.php	-	101	ported	crates/doctrine-bundle/src/config/dbal.rs
-config/messenger.php	-	83	pending	
+config/messenger.php	-	83	ported	crates/doctrine-bundle/src/config/messenger.rs
 config/middlewares.php	-	35	ported	crates/doctrine-bundle/src/config/middlewares.rs
 config/orm.php	-	232	ported	crates/doctrine-bundle/src/config/orm.rs
 src/Attribute/AsDbalType.php	AsDbalType	12	pending	
@@ -14,7 +14,7 @@ src/Command/DoctrineCommand.php	DoctrineCommand	24	pending
 src/Command/DropDatabaseDoctrineCommand.php	DropDatabaseDoctrineCommand	97	pending	
 src/ConnectionFactory.php	ConnectionFactory	173	ported	crates/doctrine-bundle/src/services/dbal.rs
 src/Controller/ProfilerController.php	ProfilerController	86	pending	
-src/DataCollector/DoctrineDataCollector.php	DoctrineDataCollector	275	pending	
+src/DataCollector/DoctrineDataCollector.php	DoctrineDataCollector	275	ported	crates/doctrine-bundle/src/data_collector/doctrine_data_collector.rs
 src/Dbal/ManagerRegistryAwareConnectionProvider.php	ManagerRegistryAwareConnectionProvider	25	pending	
 src/Dbal/RegexSchemaAssetFilter.php	RegexSchemaAssetFilter	19	ported	crates/doctrine-bundle/src/dbal/regex_schema_asset_filter.rs
 src/Dbal/SchemaAssetsFilterManager.php	SchemaAssetsFilterManager	20	ported	crates/doctrine-bundle/src/dbal/schema_assets_filter_manager.rs
@@ -40,9 +40,9 @@ src/Mapping/ClassMetadataFactory.php	ClassMetadataFactory	22	pending
 src/Mapping/ContainerEntityListenerResolver.php	ContainerEntityListenerResolver	62	ported	crates/doctrine-bundle/src/mapping/container_entity_listener_resolver.rs
 src/Mapping/EntityListenerServiceResolver.php	EntityListenerServiceResolver	7	ported	crates/doctrine-bundle/src/mapping/entity_listener_service_resolver.rs
 src/Mapping/MappingDriver.php	MappingDriver	41	ported	crates/doctrine-bundle/src/services/orm.rs
-src/Middleware/BacktraceDebugDataHolder.php	BacktraceDebugDataHolder	54	ported	crates/doctrine-bundle/src/services/dbal.rs
-src/Middleware/ConnectionNameAwareInterface.php	ConnectionNameAwareInterface	6	pending	
-src/Middleware/DebugMiddleware.php	DebugMiddleware	26	ported	crates/doctrine-bundle/src/services/dbal.rs
+src/Middleware/BacktraceDebugDataHolder.php	BacktraceDebugDataHolder	54	ported	crates/doctrine-bundle/src/middleware/backtrace_debug_data_holder.rs
+src/Middleware/ConnectionNameAwareInterface.php	ConnectionNameAwareInterface	6	ported	crates/doctrine-bundle/src/middleware/mod.rs
+src/Middleware/DebugMiddleware.php	DebugMiddleware	26	ported	crates/doctrine-bundle/src/middleware/debug_middleware.rs
 src/Middleware/IdleConnectionMiddleware.php	IdleConnectionMiddleware	28	ported	crates/doctrine-bundle/src/services/dbal.rs
 src/Orm/ManagerRegistryAwareEntityManagerProvider.php	ManagerRegistryAwareEntityManagerProvider	33	pending	
 src/PropertyInfo/DoctrineExtractor.php	DoctrineExtractor	58	ported	crates/doctrine-bundle/src/services/property_info.rs

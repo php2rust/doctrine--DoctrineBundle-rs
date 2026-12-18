@@ -7,7 +7,11 @@
 //! `DbalTypeNoName`, `Php8EntityListener`, `Php8EventListener`) are class
 //! metadata with their attributes. testEntityValueResolverExpressionLanguageIsCompiled
 //! runs, as in upstream's development install, with
-//! symfony/expression-language's `ExpressionLanguage` installed.
+//! symfony/expression-language's `ExpressionLanguage` installed. The
+//! messenger tests run on the classes of an install with symfony/messenger
+//! (`data/messenger.json`), with symfony/doctrine-messenger or without it.
+//! symfony/doctrine-bridge 8.1.9 has no DBAL middlewares
+//! (`hasDbalMiddlewares` is false: version 8.2 is where they come).
 //!
 //! `DoctrineBundle` source copyright (c) Fabien Potencier, Doctrine Project; distributed under MIT.
 //!
@@ -23,8 +27,10 @@ use std::sync::Arc;
 
 use doctrine_bundle::dependency_injection::DoctrineExtension;
 use doctrine_bundle::dependency_injection::compiler::entity_auto_discovery_pass;
+use php_value::version::version_compare;
 use php_value::{PhpArray, Value, php_array};
 use rstest::rstest;
+use symfony_config::composer::get_version;
 use symfony_dependency_injection::class_metadata::{
     AttributeMetadata, ClassMetadata, ClassRegistry, Reflector,
 };
@@ -41,6 +47,7 @@ use crate::di_support::{
     assert_dic_definition_method_call_once, assert_equals, assert_same, assert_throws, at, bundles,
     classes, dir, equals, reference,
 };
+use crate::extension_recorded::with_messenger;
 
 const CONNECTION: &str = "Doctrine\\DBAL\\Connection";
 const ENTITY_MANAGER_INTERFACE: &str = "Doctrine\\ORM\\EntityManagerInterface";
@@ -64,6 +71,8 @@ const PHP_ARRAY_ADAPTER: &str = "Symfony\\Component\\Cache\\Adapter\\PhpArrayAda
 const EXPRESSION_LANGUAGE: &str = "Symfony\\Component\\ExpressionLanguage\\ExpressionLanguage";
 const COMPILED_EXPRESSION_LANGUAGE: &str =
     "Symfony\\Component\\ExpressionLanguage\\CompiledExpressionLanguage";
+const DOCTRINE_TRANSPORT_FACTORY: &str =
+    "Symfony\\Component\\Messenger\\Bridge\\Doctrine\\Transport\\DoctrineTransportFactory";
 const INVALID_CONFIGURATION_EXCEPTION: &str =
     "Symfony\\Component\\Config\\Definition\\Exception\\InvalidConfigurationException";
 
@@ -1354,6 +1363,122 @@ fn testUseSchemaEditorApiIsNotSetByDefault() {
         let method_calls = method_names(&def);
 
         assert!(!method_calls.iter().any(|m| m == "setUseSchemaEditorApi"));
+    });
+}
+
+#[test]
+fn testMessengerIntegration() {
+    run(|| {
+        let mut container =
+            get_container_with(&["XmlBundle"], Arc::new(with_messenger(&registry(), true)));
+        let extension = DoctrineExtension::new();
+
+        let config = BundleConfigurationBuilder::create_builder()
+            .add_base_connection()
+            .build();
+        load(&extension, &[config], &mut container);
+
+        for id in [
+            "messenger.middleware.doctrine_transaction",
+            "messenger.middleware.doctrine_ping_connection",
+            "messenger.middleware.doctrine_close_connection",
+            "doctrine.orm.messenger.event_subscriber.doctrine_clear_entity_manager",
+        ] {
+            assert_eq!(definition(&container, id).arguments().len(), 1, "{id}");
+        }
+
+        let dbal_middlewares = [
+            ("messenger.middleware.doctrine_dbal_transaction", 1),
+            ("messenger.middleware.doctrine_dbal_ping_connection", 1),
+            ("messenger.middleware.doctrine_dbal_close_connection", 1),
+            (
+                "messenger.middleware.doctrine_dbal_open_transaction_logger",
+                2,
+            ),
+        ];
+
+        let has_dbal_middlewares = get_version("symfony/doctrine-bridge")
+            .ok()
+            .flatten()
+            .is_some_and(|version| version_compare(version.as_bytes(), b"8.2") >= 0);
+
+        for (middleware_id, argument_count) in dbal_middlewares {
+            if has_dbal_middlewares {
+                assert_eq!(
+                    definition(&container, middleware_id).arguments().len(),
+                    argument_count
+                );
+            } else {
+                assert!(!container.has_definition(middleware_id), "{middleware_id}");
+            }
+        }
+    });
+}
+
+#[test]
+fn testMessengerIntegrationWithDoctrineTransport() {
+    run(|| {
+        let mut container =
+            get_container_with(&["XmlBundle"], Arc::new(with_messenger(&registry(), true)));
+        let extension = DoctrineExtension::new();
+
+        let config = BundleConfigurationBuilder::create_builder()
+            .add_base_connection()
+            .build();
+        load(&extension, &[config], &mut container);
+
+        assert!(container.has_definition("messenger.transport.doctrine.factory"));
+
+        let messenger_transport_doctrine_factory =
+            definition(&container, "messenger.transport.doctrine.factory");
+
+        assert_eq!(messenger_transport_doctrine_factory.arguments().len(), 2);
+        let reference_id = |index| {
+            Reference::from_value(&argument(&messenger_transport_doctrine_factory, index))
+                .map(ToString::to_string)
+        };
+        assert_eq!(reference_id(0).as_deref(), Some("doctrine"));
+        assert_eq!(
+            reference_id(1).as_deref(),
+            Some("messenger.transport.doctrine.pg_notify_on_idle_listener")
+        );
+
+        assert_eq!(
+            messenger_transport_doctrine_factory.class().as_deref(),
+            Some(DOCTRINE_TRANSPORT_FACTORY)
+        );
+
+        assert!(messenger_transport_doctrine_factory.has_tag("messenger.transport_factory"));
+        assert!(
+            container
+                .find_tags()
+                .iter()
+                .any(|tag| tag == "messenger.transport_factory")
+        );
+    });
+}
+
+#[test]
+fn testMessengerIntegrationWithoutDoctrineTransport() {
+    run(|| {
+        let mut container =
+            get_container_with(&["XmlBundle"], Arc::new(with_messenger(&registry(), false)));
+        let extension = DoctrineExtension::new();
+
+        let config = BundleConfigurationBuilder::create_builder()
+            .add_base_connection()
+            .build();
+        load(&extension, &[config], &mut container);
+
+        assert!(!container.has_definition("messenger.transport.doctrine.factory"));
+        assert!(!container.has_definition("doctrine.orm.messenger.doctrine_schema_subscriber"));
+        assert!(!container.has_definition("doctrine.orm.messenger.doctrine_schema_listener"));
+        assert!(
+            !container
+                .find_tags()
+                .iter()
+                .any(|tag| tag == "messenger.transport_factory")
+        );
     });
 }
 
