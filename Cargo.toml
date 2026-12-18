@@ -188,3 +188,19 @@ debug = "line-tables-only"
 [profile.test]
 debug = "line-tables-only"
 
+# BacktraceDebugDataHolder's frames (debug_backtrace()) name a function by
+# its path, which line tables alone do not have: the function-level debug
+# information of the bundle and of the DBAL connection whose calls its
+# tests trace.
+[profile.dev.package.php2rust-doctrine-bundle]
+debug = "limited"
+
+[profile.dev.package.php2rust-doctrine-dbal]
+debug = "limited"
+
+[profile.test.package.php2rust-doctrine-bundle]
+debug = "limited"
+
+[profile.test.package.php2rust-doctrine-dbal]
+debug = "limited"
+

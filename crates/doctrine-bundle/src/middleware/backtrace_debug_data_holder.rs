@@ -15,7 +15,9 @@
 //! them. A function's name is the Rust one; an `async` function is its
 //! own frame (its `{{closure}}` part is dropped). Frames without a symbol
 //! are left out, and there is no `type` (Rust has no `->`/`::` call
-//! distinction to give).
+//! distinction to give). The path of a function comes from its crate's
+//! debug information (`debug = "limited"` or more): with line tables
+//! only, a frame has the function's name and no class.
 //!
 //! `DoctrineBundle` source copyright (c) Fabien Potencier, Doctrine Project;
 //! distributed under MIT.
@@ -268,7 +270,8 @@ fn last_separator(path: &str) -> Option<usize> {
     while index < bytes.len() {
         match bytes[index] {
             b'<' => depth += 1,
-            b'>' => depth = depth.saturating_sub(1),
+            // not the `->` of a function type
+            b'>' if index == 0 || bytes[index - 1] != b'-' => depth = depth.saturating_sub(1),
             b':' if depth == 0 && bytes.get(index + 1) == Some(&b':') => {
                 found = Some(index);
                 index += 1;
