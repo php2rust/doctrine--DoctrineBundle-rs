@@ -299,7 +299,11 @@ fn testAddFilter() {
 
 /// `cacheConfigProvider()`.
 #[rstest]
-#[case::metadata_cache_none(Some(PHP_ARRAY_ADAPTER), "metadata_cache_none", Some("getMetadataCache"))]
+#[case::metadata_cache_none(
+    Some(PHP_ARRAY_ADAPTER),
+    "metadata_cache_none",
+    Some("getMetadataCache")
+)]
 #[case::metadata_cache_pool(Some(ARRAY_ADAPTER), "metadata_cache_pool", Some("getMetadataCache"))]
 #[case::metadata_cache_service_psr6(
     Some(ARRAY_ADAPTER),

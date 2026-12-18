@@ -26,15 +26,14 @@ use doctrine_bundle::dependency_injection::compiler::{
 use doctrine_bundle::services::dbal::ConnectionService;
 use doctrine_bundle::services::object::ServiceObject;
 use doctrine_bundle::services::orm::pool_class;
-use php2rust_doctrine_orm::entity_manager_interface::EntityManagerInterface;
-use symfony_dependency_injection::loader;
-use symfony_dependency_injection::service_object::initialize_lazy_object;
 use php_value::{Key, PhpArray, Value, php_array};
+use php2rust_doctrine_orm::entity_manager_interface::EntityManagerInterface;
 use symfony_dependency_injection::compiler::{
     CompilerPassInterface, Pass, PassType, ResolveChildDefinitionsPass,
 };
+use symfony_dependency_injection::service_object::initialize_lazy_object;
 use symfony_dependency_injection::{
-    ContainerBuilder, Definition, InvalidBehavior, ParameterBag, Result,
+    ContainerBuilder, Definition, InvalidBehavior, ParameterBag, Result, loader,
 };
 use symfony_doctrine_bridge::dependency_injection::compiler_pass::RegisterEventListenersAndSubscribersPass;
 use symfony_doctrine_bridge::form::values::ObjectManagerObject;
@@ -1192,14 +1191,20 @@ pub trait AbstractDoctrineExtensionTestCase {
 
         // ignore table1 table on "default" connection
         container
-            .register("dummy_filter1", Some(&test_class("DummySchemaAssetsFilter")))
+            .register(
+                "dummy_filter1",
+                Some(&test_class("DummySchemaAssetsFilter")),
+            )
             .expect("register()")
             .set_arguments(php_array!["table1"])
             .add_tag("doctrine.dbal.schema_filter", PhpArray::new());
 
         // ignore table2 table on "connection2" connection
         container
-            .register("dummy_filter2", Some(&test_class("DummySchemaAssetsFilter")))
+            .register(
+                "dummy_filter2",
+                Some(&test_class("DummySchemaAssetsFilter")),
+            )
             .expect("register()")
             .set_arguments(php_array!["table2"])
             .add_tag(
@@ -1589,11 +1594,15 @@ pub trait AbstractDoctrineExtensionTestCase {
     }
 
     fn testNativeLazyObjectsWithoutConfig(&self) {
-        assert!(native_lazy_objects_enabled(self.load_container("orm_native_lazy_objects_default")));
+        assert!(native_lazy_objects_enabled(
+            self.load_container("orm_native_lazy_objects_default")
+        ));
     }
 
     fn testNativeLazyObjectsWithConfigTrue(&self) {
-        assert!(native_lazy_objects_enabled(self.load_container("orm_native_lazy_objects_enable")));
+        assert!(native_lazy_objects_enabled(
+            self.load_container("orm_native_lazy_objects_enable")
+        ));
     }
 
     fn testNativeLazyObjectsWithConfigFalse(&self) {

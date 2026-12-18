@@ -45,12 +45,12 @@ use php2rust_doctrine_orm::entity_manager::EntityManager;
 use php2rust_doctrine_orm::entity_manager_interface::EntityManagerInterface;
 use php2rust_doctrine_orm::event::LoadClassMetadataEventArgs;
 use php2rust_doctrine_orm::mapping::ClassMetadata as OrmClassMetadata;
-use php2rust_doctrine_orm::query::SqlFilter;
 use php2rust_doctrine_orm::mapping::driver::{AttributeDriver, XmlDriver};
 use php2rust_doctrine_orm::mapping::entity_listener_resolver::EntityListenerResolver;
 use php2rust_doctrine_orm::mapping::naming_strategy::NamingStrategy;
 use php2rust_doctrine_orm::mapping::quote_strategy::QuoteStrategy;
 use php2rust_doctrine_orm::mapping::typed_field_mapper::TypedFieldMapper;
+use php2rust_doctrine_orm::query::SqlFilter;
 use php2rust_doctrine_orm::repository::RepositoryFactory;
 use php2rust_doctrine_orm::tools::attach_entity_listeners_listener::AttachEntityListenersListener;
 use php2rust_doctrine_persistence::mapping::ClassMetadata;
@@ -162,7 +162,8 @@ pub type ClassLocatorObject = ServiceObject<dyn ClassLocator>;
 /// `new ClassNames($classNames)`.
 #[must_use]
 pub fn class_names(class_names: &PhpArray) -> Value {
-    let locator: Arc<dyn ClassLocator> = Arc::new(ClassNames::new(class_names.values().map(string)));
+    let locator: Arc<dyn ClassLocator> =
+        Arc::new(ClassNames::new(class_names.values().map(string)));
     ClassLocatorObject::value(
         CLASS_NAMES,
         &["Doctrine\\Persistence\\Mapping\\Driver\\ClassLocator"],
@@ -243,36 +244,41 @@ pub fn mapping_driver_chain() -> Value {
     )
 }
 
-const CHAIN_METHODS: &[Method<dyn MappingDriver>] = &[("addDriver", |chain, args| {
-    const METHOD: &str = "Doctrine\\Persistence\\Mapping\\Driver\\MappingDriverChain::addDriver";
-    let driver = object(
-        args,
-        METHOD,
-        0,
-        "nestedDriver",
-        "Doctrine\\Persistence\\Mapping\\Driver\\MappingDriver",
-        DriverObject::of,
-    )?;
-    let namespace = string_arg(args, METHOD, 1, "namespace")?;
-    if let Some(chain) = chain.downcast_ref::<MappingDriverChain>() {
-        chain.add_driver(driver, &namespace);
-    }
-    Ok(Value::Null)
-}), ("setDefaultDriver", |chain, args| {
-    const METHOD: &str = "Doctrine\\Persistence\\Mapping\\Driver\\MappingDriverChain::setDefaultDriver";
-    let driver = object(
-        args,
-        METHOD,
-        0,
-        "driver",
-        "Doctrine\\Persistence\\Mapping\\Driver\\MappingDriver",
-        DriverObject::of,
-    )?;
-    if let Some(chain) = chain.downcast_ref::<MappingDriverChain>() {
-        chain.set_default_driver(driver);
-    }
-    Ok(Value::Null)
-})];
+const CHAIN_METHODS: &[Method<dyn MappingDriver>] = &[
+    ("addDriver", |chain, args| {
+        const METHOD: &str =
+            "Doctrine\\Persistence\\Mapping\\Driver\\MappingDriverChain::addDriver";
+        let driver = object(
+            args,
+            METHOD,
+            0,
+            "nestedDriver",
+            "Doctrine\\Persistence\\Mapping\\Driver\\MappingDriver",
+            DriverObject::of,
+        )?;
+        let namespace = string_arg(args, METHOD, 1, "namespace")?;
+        if let Some(chain) = chain.downcast_ref::<MappingDriverChain>() {
+            chain.add_driver(driver, &namespace);
+        }
+        Ok(Value::Null)
+    }),
+    ("setDefaultDriver", |chain, args| {
+        const METHOD: &str =
+            "Doctrine\\Persistence\\Mapping\\Driver\\MappingDriverChain::setDefaultDriver";
+        let driver = object(
+            args,
+            METHOD,
+            0,
+            "driver",
+            "Doctrine\\Persistence\\Mapping\\Driver\\MappingDriver",
+            DriverObject::of,
+        )?;
+        if let Some(chain) = chain.downcast_ref::<MappingDriverChain>() {
+            chain.set_default_driver(driver);
+        }
+        Ok(Value::Null)
+    }),
+];
 
 /// `Doctrine\Bundle\DoctrineBundle\Mapping\MappingDriver`: the driver,
 /// which gives a custom id generator class the service of that id.
@@ -415,8 +421,9 @@ impl ManagerConfigurator {
 }
 
 /// `ManagerConfigurator::configure($entityManager)`.
-pub const MANAGER_CONFIGURATOR_METHODS: &[Method<ManagerConfigurator>] =
-    &[("configure", |configurator, args| {
+pub const MANAGER_CONFIGURATOR_METHODS: &[Method<ManagerConfigurator>] = &[(
+    "configure",
+    |configurator, args| {
         let entity_manager = arg(args, 0);
         let entity_manager = ObjectManagerObject::entity_manager_of(&entity_manager).ok_or_else(|| {
             Thrown::new(
@@ -430,7 +437,8 @@ pub const MANAGER_CONFIGURATOR_METHODS: &[Method<ManagerConfigurator>] =
         })?;
         configurator.configure(entity_manager.as_ref())?;
         Ok(Value::Null)
-    })];
+    },
+)];
 
 /// The second level cache configuration's setters the container calls.
 pub const CACHE_CONFIGURATION_METHODS: &[Method<CacheConfiguration>] = &[
@@ -660,7 +668,8 @@ fn cache(args: &[Value], method: &str) -> Result<Arc<dyn CacheItemPool>, Thrown>
 /// The ORM pool of a PSR-6 cache service, whose class
 /// [`pool_class()`] tells afterwards.
 pub fn cache_pool(value: &Value) -> Option<Arc<dyn CacheItemPool>> {
-    let pool = ServiceObject::<dyn CacheItemPool>::of(value).or_else(|| symfony_array_pool(value))?;
+    let pool =
+        ServiceObject::<dyn CacheItemPool>::of(value).or_else(|| symfony_array_pool(value))?;
     if let Value::Object(object) = value {
         let mut classes = POOL_CLASSES.lock().unwrap_or_else(super::ignore_poison);
         classes.retain(|(pool, _)| pool.strong_count() > 0);

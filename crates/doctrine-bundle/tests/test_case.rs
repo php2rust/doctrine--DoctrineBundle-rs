@@ -107,7 +107,8 @@ pub fn create_xml_bundle_test_container(
 
     let compiler_pass_config = container.get_compiler_pass_config();
 
-    compiler_pass_config.set_optimization_passes(vec![Pass::new(ResolveChildDefinitionsPass::new())]);
+    compiler_pass_config
+        .set_optimization_passes(vec![Pass::new(ResolveChildDefinitionsPass::new())]);
     compiler_pass_config.set_removing_passes(Vec::new());
     // make all Doctrine services public, so we can fetch them in the test
     compiler_pass_config.add_pass(

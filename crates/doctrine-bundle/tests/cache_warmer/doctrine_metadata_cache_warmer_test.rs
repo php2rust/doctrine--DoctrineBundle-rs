@@ -12,11 +12,10 @@
     reason = "the entity manager and its driver are shared (Arc)"
 )]
 
-use std::env;
-use std::fs;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
+use std::{env, fs};
 
 use doctrine_bundle::cache_warmer::DoctrineMetadataCacheWarmer;
 use php_value::php_array;
@@ -33,7 +32,9 @@ fn testWarmUpDumpsMetadataToThePhpArrayFile() {
         .as_nanos();
     let build_dir = format!(
         "{}/doctrine_metadata_warmer{uniqid:x}",
-        env::temp_dir().to_string_lossy().trim_end_matches(['/', '\\'])
+        env::temp_dir()
+            .to_string_lossy()
+            .trim_end_matches(['/', '\\'])
     );
     let php_array_file = format!("{build_dir}/metadata.php");
 
@@ -42,7 +43,9 @@ fn testWarmUpDumpsMetadataToThePhpArrayFile() {
     fs::create_dir_all(&entities).unwrap();
 
     let config = Configuration::new();
-    config.set_metadata_driver_impl(Arc::new(AttributeDriver::new(vec![entities], true).unwrap()));
+    config.set_metadata_driver_impl(Arc::new(
+        AttributeDriver::new(vec![entities], true).unwrap(),
+    ));
     let params = php_array! { "driver" => "pdo_sqlite", "memory" => true };
     let connection = Arc::new(DriverManager::get_connection(params, None).unwrap());
     let entity_manager = EntityManager::create(connection, config, None).unwrap();
@@ -50,7 +53,12 @@ fn testWarmUpDumpsMetadataToThePhpArrayFile() {
     let warmer = DoctrineMetadataCacheWarmer::new(entity_manager, php_array_file.clone());
 
     assert!(warmer.is_optional());
-    assert!(warmer.warm_up(&build_dir, Some(&build_dir)).unwrap().is_empty());
+    assert!(
+        warmer
+            .warm_up(&build_dir, Some(&build_dir))
+            .unwrap()
+            .is_empty()
+    );
     assert!(Path::new(&php_array_file).exists());
 
     fs::remove_dir_all(&build_dir).unwrap();

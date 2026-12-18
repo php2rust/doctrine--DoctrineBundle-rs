@@ -137,7 +137,9 @@ fn add_fixtures(registry: &mut ClassRegistry) {
                 Arc::new(table_to_ignore),
                 &[("__invoke", |table_to_ignore: &Value, args| {
                     let asset_name = args.first().cloned().unwrap_or_default();
-                    Ok(Value::Bool(asset_name.to_php_string() != table_to_ignore.to_php_string()))
+                    Ok(Value::Bool(
+                        asset_name.to_php_string() != table_to_ignore.to_php_string(),
+                    ))
                 })],
             ))
         }),

@@ -219,7 +219,10 @@ fn not_configured(method: &str) -> Exception {
 }
 
 impl DriverConnection for StubDriverConnection {
-    fn prepare<'a>(&'a self, _sql: &'a str) -> BoxFuture<'a, Result<Box<dyn Statement>, Exception>> {
+    fn prepare<'a>(
+        &'a self,
+        _sql: &'a str,
+    ) -> BoxFuture<'a, Result<Box<dyn Statement>, Exception>> {
         Box::pin(async { Err(not_configured("prepare")) })
     }
 

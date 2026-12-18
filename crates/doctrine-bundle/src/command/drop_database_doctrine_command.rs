@@ -17,8 +17,8 @@ use std::path::Path;
 use std::sync::Arc;
 
 use php_value::{Key, Thrown, Value};
-use php2rust_doctrine_dbal::{Connection, DriverManager};
 use php2rust_doctrine_dbal::schema::{AbstractSchemaManager as _, SchemaManager};
+use php2rust_doctrine_dbal::{Connection, DriverManager};
 use php2rust_doctrine_persistence::ManagerRegistry;
 use symfony_console::command::command::{Command, CommandHandler};
 use symfony_console::exception::{ConsoleError, Result};
@@ -27,10 +27,7 @@ use symfony_console::input::input::Input;
 use symfony_console::input::input_option::{self, Shortcut};
 use symfony_console::output::output::OutputInterface;
 
-use super::{
-    DoctrineCommand, block_on, connection_name, is_postgresql, is_set,
-    string_of, thrown,
-};
+use super::{DoctrineCommand, block_on, connection_name, is_postgresql, is_set, string_of, thrown};
 
 /// `DropDatabaseDoctrineCommand::class`.
 pub const CLASS: &str = "Doctrine\\Bundle\\DoctrineBundle\\Command\\DropDatabaseDoctrineCommand";
@@ -172,11 +169,9 @@ impl CommandHandler for DropDatabaseDoctrineCommand {
         // as some vendors do not allow dropping the database connected to.
         connection.close();
         let has_path = is_set(&params, "path");
-        let connection = DriverManager::get_connection(
-            params,
-            Some(connection.get_configuration().clone()),
-        )
-        .map_err(|e| thrown(&e))?;
+        let connection =
+            DriverManager::get_connection(params, Some(connection.get_configuration().clone()))
+                .map_err(|e| thrown(&e))?;
         let schema_manager =
             block_on(connection.create_schema_manager()).map_err(|e| thrown(&e))?;
         let should_drop_database = !if_exists

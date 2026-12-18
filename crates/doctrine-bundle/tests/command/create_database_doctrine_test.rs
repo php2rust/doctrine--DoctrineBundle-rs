@@ -40,7 +40,12 @@ fn testExecute() {
         .execute(input(&command, &[]), ExecuteOptions::default())
         .unwrap();
 
-    assert!(command_tester.get_display(false).unwrap().contains(&format!(
-        "Created database {temp_dir}/{db_name} for connection named {connection_name}"
-    )));
+    assert!(
+        command_tester
+            .get_display(false)
+            .unwrap()
+            .contains(&format!(
+                "Created database {temp_dir}/{db_name} for connection named {connection_name}"
+            ))
+    );
 }

@@ -140,7 +140,6 @@ fn testCreateStaticPhpMappingDriver() {
     assert_eq!(*arg(&args, 0), Value::from(php_array!["/path/to/mapping"]));
 }
 
-
 #[test]
 fn testAttributeDriverIsRegistered() {
     let driver_namespace = "DoctrineBundle\\Entity";
@@ -164,7 +163,10 @@ fn testAttributeDriverIsRegistered() {
     };
 
     let metadata_driver = container
-        .get("doctrine.orm.default_metadata_driver", InvalidBehavior::Exception)
+        .get(
+            "doctrine.orm.default_metadata_driver",
+            InvalidBehavior::Exception,
+        )
         .unwrap()
         .and_then(|driver| DriverObject::of(&driver))
         .expect("a metadata driver");

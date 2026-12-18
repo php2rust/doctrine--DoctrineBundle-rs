@@ -30,7 +30,8 @@ use super::{DoctrineCommand, block_on, connection_name, is_postgresql, is_set, s
 /// `CreateDatabaseDoctrineCommand::class`.
 pub const CLASS: &str = "Doctrine\\Bundle\\DoctrineBundle\\Command\\CreateDatabaseDoctrineCommand";
 
-const HELP: &str = "The <info>%command.name%</info> command creates the default connections database:
+const HELP: &str =
+    "The <info>%command.name%</info> command creates the default connections database:
 
     <info>php %command.full_name%</info>
 
@@ -138,11 +139,9 @@ impl CommandHandler for CreateDatabaseDoctrineCommand {
             params.insert("dbname", dbname);
         }
 
-        let tmp_connection = DriverManager::get_connection(
-            params,
-            Some(connection.get_configuration().clone()),
-        )
-        .map_err(|e| thrown(&e))?;
+        let tmp_connection =
+            DriverManager::get_connection(params, Some(connection.get_configuration().clone()))
+                .map_err(|e| thrown(&e))?;
         let schema_manager =
             block_on(tmp_connection.create_schema_manager()).map_err(|e| thrown(&e))?;
         let should_not_create_database = if_not_exists

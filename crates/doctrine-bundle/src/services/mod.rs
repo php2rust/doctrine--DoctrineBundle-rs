@@ -45,8 +45,8 @@ use php2rust_doctrine_orm::mapping::typed_field_mapper::{
 };
 use php2rust_doctrine_orm::repository::RepositoryFactory;
 use php2rust_doctrine_orm::tools::attach_entity_listeners_listener::AttachEntityListenersListener;
-use symfony_dependency_injection::class_metadata::{ClassMetadata, ClassRegistry};
 use symfony_dependency_injection::InvalidBehavior;
+use symfony_dependency_injection::class_metadata::{ClassMetadata, ClassRegistry};
 use symfony_dependency_injection::container_builder::container_of;
 use symfony_dependency_injection::exception::{Error, ErrorKind, Result};
 use symfony_dependency_injection::logger_object::logger_of;
@@ -343,7 +343,10 @@ fn register_dbal(registry: &mut ClassRegistry) {
 
 /// `RegexSchemaAssetFilter::__invoke()` and
 /// `SchemaAssetsFilterManager::__invoke()` on an asset's name.
-fn invoke_filter<T: SchemaAssetFilterService>(filter: &T, args: &[Value]) -> StdResult<Value, Thrown> {
+fn invoke_filter<T: SchemaAssetFilterService>(
+    filter: &T,
+    args: &[Value],
+) -> StdResult<Value, Thrown> {
     let asset_name = args.first().map_or_else(String::new, string);
     Ok(Value::Bool(filter.filter(&asset_name)))
 }
@@ -556,9 +559,13 @@ fn register_second_level_cache(registry: &mut ClassRegistry) {
     add(registry, REGIONS_CONFIGURATION, |arguments| {
         let int = |position, name| match argument(arguments, position, name) {
             Value::Int(value) => value,
-            other => other.to_php_string().and_then(|s| s.to_string_lossy().parse().ok()).unwrap_or_default(),
+            other => other
+                .to_php_string()
+                .and_then(|s| s.to_string_lossy().parse().ok())
+                .unwrap_or_default(),
         };
-        let regions = RegionsConfiguration::new(int(0, "defaultLifetime"), int(1, "defaultLockLifetime"));
+        let regions =
+            RegionsConfiguration::new(int(0, "defaultLifetime"), int(1, "defaultLockLifetime"));
         Ok(ServiceObject::value(
             REGIONS_CONFIGURATION,
             &[],
@@ -720,7 +727,10 @@ fn register_orm(registry: &mut ClassRegistry) {
         Ok(ServiceObject::with_methods(
             MANAGER_CONFIGURATOR,
             &[],
-            Arc::new(ManagerConfigurator::new(enabled_filters, filters_parameters)),
+            Arc::new(ManagerConfigurator::new(
+                enabled_filters,
+                filters_parameters,
+            )),
             orm::MANAGER_CONFIGURATOR_METHODS,
         ))
     });
@@ -819,16 +829,18 @@ fn register_listeners(registry: &mut ClassRegistry) {
         let locator: Arc<dyn Fn(&str) -> StdResult<Value, ListenerError> + Send + Sync> =
             if let Some(locator) = arc_of::<ServiceLocator>(&container) {
                 Arc::new(move |id: &str| {
-                    locator
-                        .get(id)
-                        .map_err(|e| Box::new(Thrown::new(e.class(), e.message(), 0)) as ListenerError)
+                    locator.get(id).map_err(|e| {
+                        Box::new(Thrown::new(e.class(), e.message(), 0)) as ListenerError
+                    })
                 })
             } else if let Some(container) = container_of(&container) {
                 Arc::new(move |id: &str| {
                     container
                         .get(id, InvalidBehavior::Exception)
                         .map(Option::unwrap_or_default)
-                        .map_err(|e| Box::new(Thrown::new(e.class(), e.message(), 0)) as ListenerError)
+                        .map_err(|e| {
+                            Box::new(Thrown::new(e.class(), e.message(), 0)) as ListenerError
+                        })
                 })
             } else {
                 return Err(type_error(
