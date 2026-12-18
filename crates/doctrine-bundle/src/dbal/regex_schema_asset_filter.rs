@@ -22,7 +22,8 @@ pub struct RegexSchemaAssetFilter {
 
 impl RegexSchemaAssetFilter {
     /// `RegexSchemaAssetFilter::class`.
-    pub const CLASS: &'static str = "Doctrine\\Bundle\\DoctrineBundle\\Dbal\\RegexSchemaAssetFilter";
+    pub const CLASS: &'static str =
+        "Doctrine\\Bundle\\DoctrineBundle\\Dbal\\RegexSchemaAssetFilter";
 
     /// `new RegexSchemaAssetFilter($filterExpression)`.
     #[must_use]

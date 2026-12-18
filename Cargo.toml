@@ -36,6 +36,7 @@ php2rust-doctrine-orm = { git = "https://github.com/php2rust/doctrine--orm-rs", 
 php2rust-doctrine-dbal = { git = "https://github.com/php2rust/doctrine--dbal-rs", rev = "9c448457bf623b9fd211d6c61837fbe01d417eea" }
 php2rust-doctrine-persistence = { git = "https://github.com/php2rust/doctrine--persistence-rs", rev = "cdceca844af7dedcb99f1a24b6c4234cb2c38b9e" }
 php2rust-doctrine-event-manager = { git = "https://github.com/php2rust/doctrine--event-manager-rs", rev = "6b7b1dc8689e3e58362aaed7c8da9dc87eb80543" }
+psr-container = { git = "https://github.com/php2rust/php-fig--container-rs", rev = "2500d62562f51db2ab017a89f4e5fd404abbce73" }
 psr-log = { git = "https://github.com/php2rust/php-fig--log-rs", rev = "c57d971657cf942ac05d0a09cc379371640c5c9c" }
 # The psr-log revision php2rust-doctrine-dbal uses: its logging middleware
 # takes that crate's LoggerInterface.

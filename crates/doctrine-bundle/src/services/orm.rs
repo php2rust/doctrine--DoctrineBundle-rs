@@ -3,8 +3,8 @@
 //! `DoctrineBundle`'s configuration defines them: the ORM `Configuration` with the setters
 //! the container calls, the mapping drivers (attribute, simplified XML,
 //! the chain and the bundle's `MappingDriver`), the caches, the
-//! strategies, the bundle's `ContainerEntityListenerResolver`,
-//! `ContainerRepositoryFactory` and `ManagerConfigurator`, the event
+//! strategies, the bundle's `ContainerRepositoryFactory` and
+//! `ManagerConfigurator`, the event
 //! manager and the entity manager.
 //!
 //! Rust differences:
@@ -24,7 +24,6 @@
 //! distributed under MIT.
 //!
 //! Upstream: doctrine/doctrine-bundle src/Mapping/MappingDriver.php
-//! Upstream: doctrine/doctrine-bundle src/Mapping/ContainerEntityListenerResolver.php
 //! Upstream: doctrine/doctrine-bundle src/Repository/ContainerRepositoryFactory.php
 //! Upstream: doctrine/doctrine-bundle src/ManagerConfigurator.php
 
@@ -37,7 +36,7 @@ use std::any::Any;
 use std::sync::{Arc, Mutex, Weak};
 use std::{fmt, ptr};
 
-use php_value::{Object, PhpArray, PhpObject, Thrown, Value};
+use php_value::{PhpArray, PhpObject, Thrown, Value};
 use php2rust_doctrine_event_manager::{
     EventArgs, EventListener, EventListenerRegistry, EventManager, ListenerError,
 };
@@ -49,9 +48,7 @@ use php2rust_doctrine_orm::entity_repository::EntityRepository;
 use php2rust_doctrine_orm::event::LoadClassMetadataEventArgs;
 use php2rust_doctrine_orm::mapping::ClassMetadata as OrmClassMetadata;
 use php2rust_doctrine_orm::mapping::driver::{AttributeDriver, XmlDriver};
-use php2rust_doctrine_orm::mapping::entity_listener_resolver::{
-    DefaultEntityListenerResolver, EntityListenerResolver,
-};
+use php2rust_doctrine_orm::mapping::entity_listener_resolver::EntityListenerResolver;
 use php2rust_doctrine_orm::mapping::naming_strategy::NamingStrategy;
 use php2rust_doctrine_orm::mapping::quote_strategy::QuoteStrategy;
 use php2rust_doctrine_orm::mapping::typed_field_mapper::TypedFieldMapper;
@@ -66,6 +63,7 @@ use symfony_doctrine_bridge::container_aware_event_manager::ContainerAwareEventM
 use symfony_doctrine_bridge::form::values::ObjectManagerObject;
 
 use super::object::{Method, ServiceObject};
+use crate::mapping::ContainerEntityListenerResolver;
 
 /// `Doctrine\ORM\Mapping\ClassMetadata::GENERATOR_TYPE_CUSTOM`.
 const GENERATOR_TYPE_CUSTOM: i64 = 7;
@@ -311,28 +309,6 @@ pub fn bundle_mapping_driver(
     DriverObject::value(BUNDLE_MAPPING_DRIVER, DRIVER_INTERFACES, driver)
 }
 
-/// `Doctrine\Bundle\DoctrineBundle\Mapping\ContainerEntityListenerResolver`:
-/// the default resolver; listener services (`registerService()`) are not
-/// ported.
-#[derive(Debug, Default)]
-pub struct ContainerEntityListenerResolver {
-    instances: DefaultEntityListenerResolver,
-}
-
-impl EntityListenerResolver for ContainerEntityListenerResolver {
-    fn clear(&self, class_name: Option<&str>) {
-        self.instances.clear(class_name);
-    }
-
-    fn resolve(&self, class_name: &str) -> Result<Object, Thrown> {
-        self.instances.resolve(class_name)
-    }
-
-    fn register(&self, object: Object) {
-        self.instances.register(object);
-    }
-}
-
 /// `Doctrine\Bundle\DoctrineBundle\Repository\ContainerRepositoryFactory`.
 ///
 /// A repository class that is a service of the locator is not ported;
@@ -511,7 +487,12 @@ pub const CONFIGURATION_METHODS: &[Method<Configuration>] = &[
             0,
             "resolver",
             "Doctrine\\ORM\\Mapping\\EntityListenerResolver",
-            ServiceObject::<dyn EntityListenerResolver>::of,
+            |value| {
+                ServiceObject::<dyn EntityListenerResolver>::of(value).or_else(|| {
+                    ServiceObject::<ContainerEntityListenerResolver>::of(value)
+                        .map(|resolver| resolver as Arc<dyn EntityListenerResolver>)
+                })
+            },
         )?;
         config.set_entity_listener_resolver(resolver);
         Ok(Value::Null)
