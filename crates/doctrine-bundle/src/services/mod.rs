@@ -46,6 +46,7 @@ use php2rust_doctrine_orm::mapping::typed_field_mapper::{
 use php2rust_doctrine_orm::repository::RepositoryFactory;
 use php2rust_doctrine_orm::tools::attach_entity_listeners_listener::AttachEntityListenersListener;
 use symfony_dependency_injection::class_metadata::{ClassMetadata, ClassRegistry};
+use symfony_dependency_injection::InvalidBehavior;
 use symfony_dependency_injection::container_builder::container_of;
 use symfony_dependency_injection::exception::{Error, ErrorKind, Result};
 use symfony_dependency_injection::logger_object::logger_of;
@@ -813,14 +814,31 @@ fn register_drivers(registry: &mut ClassRegistry) {
 fn register_listeners(registry: &mut ClassRegistry) {
     add(registry, ContainerAwareEventManager::CLASS, |arguments| {
         let class = ContainerAwareEventManager::CLASS;
-        let locator = required(
-            arguments,
-            class,
-            0,
-            "container",
-            "Psr\\Container\\ContainerInterface",
-            arc_of::<ServiceLocator>,
-        )?;
+        // a service locator, or the `service_container` itself
+        let container = argument(arguments, 0, "container");
+        let locator: Arc<dyn Fn(&str) -> StdResult<Value, ListenerError> + Send + Sync> =
+            if let Some(locator) = arc_of::<ServiceLocator>(&container) {
+                Arc::new(move |id: &str| {
+                    locator
+                        .get(id)
+                        .map_err(|e| Box::new(Thrown::new(e.class(), e.message(), 0)) as ListenerError)
+                })
+            } else if let Some(container) = container_of(&container) {
+                Arc::new(move |id: &str| {
+                    container
+                        .get(id, InvalidBehavior::Exception)
+                        .map(Option::unwrap_or_default)
+                        .map_err(|e| Box::new(Thrown::new(e.class(), e.message(), 0)) as ListenerError)
+                })
+            } else {
+                return Err(type_error(
+                    class,
+                    0,
+                    "container",
+                    "Psr\\Container\\ContainerInterface",
+                    &container,
+                ));
+            };
         let mut events: Vec<String> = Vec::new();
         let mut listeners = Vec::new();
         for entry in array(arguments, class, 1, "listeners")?.values() {
@@ -846,9 +864,7 @@ fn register_listeners(registry: &mut ClassRegistry) {
             }
         }
         let locate = move |id: &str| -> StdResult<Arc<dyn EventListener>, ListenerError> {
-            let value = locator
-                .get(id)
-                .map_err(|e| Box::new(Thrown::new(e.class(), e.message(), 0)) as ListenerError)?;
+            let value = locator(id)?;
             ListenerObject::of(&value).ok_or_else(|| {
                 Box::new(Thrown::new(
                     "TypeError",
