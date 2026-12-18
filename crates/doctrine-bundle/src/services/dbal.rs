@@ -540,8 +540,8 @@ pub const CONFIGURATION_METHODS: &[Method<ConfigurationService>] = &[
         let filter = args.first().cloned().unwrap_or_default();
         let filter: SchemaAssetsFilter =
             ServiceObject::<SchemaAssetsFilterManager>::of(&filter).map_or_else(
-                || Arc::from(schema_asset_filter(filter)),
-                |manager| Arc::new(move |asset_name| manager.invoke(asset_name)),
+                || -> SchemaAssetsFilter { Arc::from(schema_asset_filter(filter)) },
+                |manager| Arc::new(move |asset_name: &str| manager.invoke(asset_name)),
             );
         lock(config).set_schema_assets_filter(filter);
         Ok(Value::Null)
