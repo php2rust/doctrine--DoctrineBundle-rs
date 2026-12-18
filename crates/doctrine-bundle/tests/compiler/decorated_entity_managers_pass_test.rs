@@ -13,8 +13,7 @@ use symfony_dependency_injection::{ContainerBuilder, InvalidBehavior, Reference}
 const ENTITY_MANAGER: &str = "Doctrine\\ORM\\EntityManager";
 
 /// `TestEntityManagerDecorator::class`.
-const TEST_ENTITY_MANAGER_DECORATOR: &str =
-    "Doctrine\\Bundle\\DoctrineBundle\\Tests\\DependencyInjection\\Fixtures\\TestEntityManagerDecorator";
+const TEST_ENTITY_MANAGER_DECORATOR: &str = "Doctrine\\Bundle\\DoctrineBundle\\Tests\\DependencyInjection\\Fixtures\\TestEntityManagerDecorator";
 
 fn create_container() -> ContainerBuilder {
     let mut container = ContainerBuilder::new();

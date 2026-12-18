@@ -10,7 +10,8 @@
 use std::sync::Arc;
 
 use doctrine_bundle::mapping::{ContainerEntityListenerResolver, EntityListenerServiceResolver};
-use php_value::{Object, Value, same_object};
+use php_value::value::same_object;
+use php_value::{Object, Value};
 use php2rust_doctrine_orm::mapping::entity_listener_resolver::EntityListenerResolver;
 use php2rust_doctrine_orm::object::EntityObject;
 use php2rust_doctrine_persistence::php_reflection::{ClassInfo, register_class};

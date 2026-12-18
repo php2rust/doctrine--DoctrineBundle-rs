@@ -82,10 +82,7 @@ impl ContainerEntityListenerResolver {
         let Value::Object(object) = object else {
             return Err(Thrown::new(
                 "InvalidArgumentException",
-                format!(
-                    "An object was expected, but got \"{}\".",
-                    gettype(object)
-                ),
+                format!("An object was expected, but got \"{}\".", gettype(object)),
                 0,
             ));
         };

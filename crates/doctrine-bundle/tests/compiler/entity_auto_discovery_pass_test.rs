@@ -40,7 +40,10 @@ fn testPopulatesAutoDiscoverLocatorsWithTaggedEntityClasses() {
             .unwrap()
             .argument(0)
             .unwrap(),
-        Value::from(php_array!["App\\Entity\\Book", "App\\Entity\\AbstractContent"])
+        Value::from(php_array![
+            "App\\Entity\\Book",
+            "App\\Entity\\AbstractContent"
+        ])
     );
 }
 
@@ -57,7 +60,9 @@ fn testIgnoresExcludedClassesWithoutTheEntityTag() {
     let stub = Definition::with_class("App\\Entity\\Legacy");
     stub.set_abstract(true);
     stub.add_tag("container.excluded", php_array![]);
-    container.set_definition("App\\Entity\\Legacy", stub).unwrap();
+    container
+        .set_definition("App\\Entity\\Legacy", stub)
+        .unwrap();
 
     EntityAutoDiscoveryPass.process(&mut container).unwrap();
 

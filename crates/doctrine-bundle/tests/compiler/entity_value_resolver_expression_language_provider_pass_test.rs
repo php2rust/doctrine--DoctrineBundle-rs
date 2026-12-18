@@ -9,8 +9,7 @@ use symfony_dependency_injection::compiler::CompilerPassInterface;
 use symfony_dependency_injection::{ContainerBuilder, Reference};
 
 /// `TestExpressionLanguageProvider::class`.
-const TEST_EXPRESSION_LANGUAGE_PROVIDER: &str =
-    "Doctrine\\Bundle\\DoctrineBundle\\Tests\\DependencyInjection\\Fixtures\\TestExpressionLanguageProvider";
+const TEST_EXPRESSION_LANGUAGE_PROVIDER: &str = "Doctrine\\Bundle\\DoctrineBundle\\Tests\\DependencyInjection\\Fixtures\\TestExpressionLanguageProvider";
 
 /// The method calls as `[method, [referenced service ids]]`.
 fn calls(container: &ContainerBuilder) -> Vec<(String, Vec<String>)> {

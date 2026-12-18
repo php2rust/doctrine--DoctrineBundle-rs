@@ -61,8 +61,8 @@ use self::dbal::{
 };
 pub use self::object::ServiceObject;
 use self::orm::{
-    AttachEntityListeners, ContainerRepositoryFactory,
-    DriverObject, EventManagerService, ListenerObject, ManagerConfigurator, SchemaListener,
+    AttachEntityListeners, ContainerRepositoryFactory, DriverObject, EventManagerService,
+    ListenerObject, ManagerConfigurator, SchemaListener,
 };
 use self::registry::{Registry, RegistryService};
 use crate::container::psr_container_of;

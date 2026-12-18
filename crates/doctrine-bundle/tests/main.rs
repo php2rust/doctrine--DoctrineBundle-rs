@@ -13,7 +13,11 @@
 mod compiler {
     mod decorated_entity_managers_pass_test;
     mod entity_auto_discovery_pass_test;
+    mod entity_listener_pass_test;
     mod entity_value_resolver_expression_language_provider_pass_test;
+    mod middleware_pass_test;
+    mod remove_logging_middleware_pass_test;
+    mod support;
 }
 mod configuration_recorded;
 mod connection_factory_test;

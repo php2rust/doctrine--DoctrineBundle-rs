@@ -13,10 +13,10 @@ use std::sync::Arc;
 
 use php_value::{Thrown, Value};
 use psr_container::{ContainerInterface, Throwable};
+use symfony_dependency_injection::Error;
 use symfony_dependency_injection::container_builder::container_of;
 use symfony_dependency_injection::container_interface::{ContainerProtected, InvalidBehavior};
 use symfony_dependency_injection::service_locator::ServiceLocator;
-use symfony_dependency_injection::Error;
 use symfony_http_kernel::services::arc_of;
 
 /// A thrown container error as PHP's exception: its class and message.
