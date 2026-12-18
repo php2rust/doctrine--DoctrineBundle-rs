@@ -11,9 +11,11 @@
 )]
 
 mod abstract_doctrine_extension_test_case;
+mod bundle_configuration_builder;
 mod configuration_recorded;
 mod connection_factory_test;
 mod di_support;
+mod doctrine_extension_test;
 mod dump;
 mod extension_recorded;
 mod yaml_doctrine_extension_test;

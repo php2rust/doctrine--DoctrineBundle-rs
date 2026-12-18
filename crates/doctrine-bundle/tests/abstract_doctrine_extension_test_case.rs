@@ -31,7 +31,7 @@ use symfony_dependency_injection::{
 use symfony_doctrine_bridge::dependency_injection::compiler_pass::RegisterEventListenersAndSubscribersPass;
 
 use crate::di_support::{
-    TESTS, arr, assert_dic_constructor_arguments, assert_dic_definition_class,
+    TESTS, arr, assert_dic_constructor_arguments, assert_throws, instance_of, assert_dic_definition_class,
     assert_dic_definition_method_call_at, assert_dic_definition_method_call_count,
     assert_dic_definition_method_call_once, assert_equals, assert_same, at, bundles, classes,
     dir, method_calls, reference,
@@ -97,24 +97,6 @@ fn service(container: &mut ContainerBuilder, id: &str) -> Value {
         .get(id, InvalidBehavior::Exception)
         .unwrap_or_else(|e| panic!("{id}: {}: {}", e.class(), e.message()))
         .unwrap_or_else(|| panic!("{id}: no service"))
-}
-
-/// `$this->expectException($class)` with `expectExceptionMessage()`.
-#[track_caller]
-fn assert_throws<T>(result: Result<T>, class: &str, message: Option<&str>) {
-    match result {
-        Ok(_) => panic!("Failed asserting that exception of type \"{class}\" is thrown."),
-        Err(e) => {
-            assert_eq!(class, e.class(), "{}", e.message());
-            if let Some(message) = message {
-                assert!(
-                    e.message().contains(message),
-                    "Failed asserting that exception message '{}' contains '{message}'.",
-                    e.message()
-                );
-            }
-        }
-    }
 }
 
 /// A compiler pass for `loadContainer()`.
@@ -1419,7 +1401,7 @@ pub trait AbstractDoctrineExtensionTestCase {
         match compile_container(&mut container) {
             Ok(()) => panic!("Failed asserting that exception of type \"InvalidArgumentException\" is thrown."),
             Err(e) => {
-                assert_eq!("InvalidArgumentException", e.class());
+                assert!(instance_of(&e.class(), "InvalidArgumentException"), "{}", e.class());
                 let message = e.message();
                 // '/The service ".*" must not be abstract\./'
                 assert!(

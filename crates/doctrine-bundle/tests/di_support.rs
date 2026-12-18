@@ -23,7 +23,7 @@ use doctrine_bundle::services;
 use php_value::vectors::phpunit_equals;
 use php_value::{Key, PhpArray, Value};
 use symfony_dependency_injection::class_metadata::{
-    ClassMetadata, ClassRegistry, MethodMetadata, ParameterMetadata,
+    ClassMetadata, ClassRegistry, MethodMetadata,
 };
 use symfony_dependency_injection::{Definition, Reference};
 
@@ -88,14 +88,11 @@ fn add_fixtures(registry: &mut ClassRegistry) {
         ClassMetadata::class(&fixture("TestFilter"))
             .with_parent("Doctrine\\ORM\\Query\\Filter\\SQLFilter"),
     );
-    registry.add_class(
-        ClassMetadata::class(&fixture("Fixtures\\InvokableEntityListener")).with_method(
-            MethodMetadata::public("__invoke").with_parameters(vec![ParameterMetadata::new(
-                "args",
-                Some("object"),
-            )]),
-        ),
-    );
+    let mut invokable = ClassMetadata::class(&fixture("Fixtures\\InvokableEntityListener"))
+        .with_method(MethodMetadata::public("__invoke").with_return_type("void"))
+        .with_method(MethodMetadata::public("postPersist").with_return_type("void"));
+    invokable.is_final = true;
+    registry.add_class(invokable);
     registry.add_class(
         ClassMetadata::class(&fixture("Fixtures\\CustomEntityListenerServiceResolver"))
             .with_interfaces(&[
@@ -139,6 +136,47 @@ pub fn bundles(bundles: &[&str]) -> (PhpArray, PhpArray) {
         );
     }
     (map, metadata_map)
+}
+
+/// `$exception instanceof $class` for the exception classes the tests
+/// expect: Symfony's `InvalidArgumentException` and `LogicException`
+/// extend PHP's.
+pub fn instance_of(exception: &str, class: &str) -> bool {
+    exception == class
+        || [
+            "Symfony\\Component\\DependencyInjection\\Exception\\",
+            "Symfony\\Component\\Config\\Definition\\Exception\\",
+        ]
+        .iter()
+        .any(|namespace| exception.strip_prefix(namespace) == Some(class))
+}
+
+/// `$this->expectException($class)` and `expectExceptionMessage($message)`
+/// (the message contains `$message`).
+#[track_caller]
+pub fn assert_throws<T>(
+    result: symfony_dependency_injection::Result<T>,
+    class: &str,
+    message: Option<&str>,
+) {
+    match result {
+        Ok(_) => panic!("Failed asserting that exception of type \"{class}\" is thrown."),
+        Err(e) => {
+            assert!(
+                instance_of(&e.class(), class),
+                "Failed asserting that exception of type \"{}\" matches expected exception \"{class}\". Message was: \"{}\"",
+                e.class(),
+                e.message()
+            );
+            if let Some(message) = message {
+                assert!(
+                    e.message().contains(message),
+                    "Failed asserting that exception message '{}' contains '{message}'.",
+                    e.message()
+                );
+            }
+        }
+    }
 }
 
 /// `$array[$key]` (`null` when it is not set).
