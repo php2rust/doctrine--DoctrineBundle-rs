@@ -42,6 +42,7 @@ use php2rust_doctrine_orm::entity_manager::EntityManager;
 use php2rust_doctrine_orm::entity_manager_interface::EntityManagerInterface;
 use php2rust_doctrine_orm::event::LoadClassMetadataEventArgs;
 use php2rust_doctrine_orm::mapping::ClassMetadata as OrmClassMetadata;
+use php2rust_doctrine_orm::mapping::class_metadata::{GENERATOR_TYPE_CUSTOM, GENERATOR_TYPE_NONE};
 use php2rust_doctrine_orm::mapping::driver::attribute_driver::Paths;
 use php2rust_doctrine_orm::mapping::driver::{AttributeDriver, XmlDriver};
 use php2rust_doctrine_orm::mapping::entity_listener_resolver::EntityListenerResolver;
@@ -60,9 +61,9 @@ use symfony_doctrine_bridge::container_aware_event_manager::ContainerAwareEventM
 use symfony_doctrine_bridge::form::values::ObjectManagerObject;
 
 use super::object::{Method, ServiceObject};
-use crate::mapping::ContainerEntityListenerResolver;
-
-use php2rust_doctrine_orm::mapping::class_metadata::{GENERATOR_TYPE_CUSTOM, GENERATOR_TYPE_NONE};
+use crate::mapping::{
+    ClassMetadataFactory as BundleClassMetadataFactory, ContainerEntityListenerResolver,
+};
 
 /// A `TypeError` for an argument of a method.
 fn type_error(method: &str, position: usize, name: &str, type_name: &str, given: &Value) -> Thrown {
@@ -330,18 +331,19 @@ impl MappingDriver for BundleMappingDriver {
             .id_generator_locator
             .get(&class)
             .map_err(|e| Thrown::new(e.class(), e.message(), e.code()))?;
-        let mut info = metadata.write();
         let mut definition = PhpArray::new();
         definition.insert("instance", id_generator);
-        if let Some(custom) = &info.custom_generator_definition {
+        if let Some(custom) = &metadata.read().custom_generator_definition {
             for (key, value) in custom.iter() {
                 if definition.get(key).is_none() {
                     definition.insert(key.clone(), value.clone());
                 }
             }
         }
+        let mut info = metadata.write();
         info.set_custom_generator_definition(definition);
         info.set_id_generator_type(GENERATOR_TYPE_NONE);
+        drop(info);
         Ok(())
     }
 
@@ -551,7 +553,7 @@ pub const CONFIGURATION_METHODS: &[Method<Configuration>] = &[
             "cmfName",
         )?;
         // The bundle's factory is declared when a configuration can name it.
-        crate::mapping::ClassMetadataFactory::register();
+        BundleClassMetadataFactory::register();
         config.set_class_metadata_factory_name(&name);
         Ok(Value::Null)
     }),

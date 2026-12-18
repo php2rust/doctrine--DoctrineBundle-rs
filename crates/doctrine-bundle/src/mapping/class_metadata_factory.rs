@@ -1,5 +1,6 @@
-//! Port of Doctrine\Bundle\DoctrineBundle\Mapping\ClassMetadataFactory:
-//! the ORM's metadata factory, which gives a class the id generator
+//! Port of Doctrine\Bundle\DoctrineBundle\Mapping\ClassMetadataFactory.
+//!
+//! It is the ORM's metadata factory, which gives a class the id generator
 //! service the bundle's `MappingDriver` put in its custom generator
 //! definition (`instance`).
 //!
@@ -59,8 +60,8 @@ impl ClassMetadataFactorySubclass for ClassMetadataFactory {
     ) -> Result<(), Thrown> {
         this.parent_do_load_metadata(class, parent, root_entity_found, non_superclass_parents)?;
 
-        let mut info = class.write();
-        let Some(mut custom_generator_definition) = info.custom_generator_definition.clone()
+        let Some(mut custom_generator_definition) =
+            class.read().custom_generator_definition.clone()
         else {
             return Ok(());
         };
@@ -71,12 +72,14 @@ impl ClassMetadataFactorySubclass for ClassMetadataFactory {
             return Ok(());
         };
 
+        let mut info = class.write();
         info.set_id_generator_type(GENERATOR_TYPE_CUSTOM);
         info.set_id_generator(IdGenerator::Custom {
             class: generator.class().to_owned(),
         });
         custom_generator_definition.remove(&instance);
         info.set_custom_generator_definition(custom_generator_definition);
+        drop(info);
         Ok(())
     }
 }
