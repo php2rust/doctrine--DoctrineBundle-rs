@@ -8,12 +8,12 @@
 // - "versions": the installed versions the tree asks Composer about;
 // - "cases": [name, mode, debug, configs (lib/typed.php), outcome], as
 //   extension.php writes them;
-// - "classes": the classes the port names and their ancestors that only
-//   load with symfony/messenger (a class, or an ancestor, in its files),
-//   in the form of symfony_dependency_injection::recorded_classes;
-// - "transport_classes": those that only load with
-//   symfony/doctrine-messenger.
-// The Rust tests add them to the classes of extension.json.
+// - "classes": what PHP's reflection says of the classes the port names
+//   and their ancestors, on this install (as extension.php records them);
+// - "transport_classes": the names of those that only load with
+//   symfony/doctrine-messenger (the class, or an ancestor, in its files).
+// The Rust tests add them to the classes of extension.json, without the
+// transport classes for an install without symfony/doctrine-messenger.
 //
 // Output: crates/doctrine-bundle/tests/data/messenger.json
 
@@ -62,6 +62,6 @@ $names = class_names([MessageBusInterface::class]);
 echo json_encode([
     'versions' => versions(['doctrine/doctrine-bundle', 'symfony/doctrine-bridge', 'symfony/messenger', 'symfony/doctrine-messenger']),
     'cases' => $runCases($cases),
-    'classes' => record_classes($names, static fn (\ReflectionClass $r): bool => $declaredIn($r, ['symfony/messenger']) && !$declaredIn($r, ['symfony/doctrine-messenger'])),
-    'transport_classes' => record_classes($names, static fn (\ReflectionClass $r): bool => $declaredIn($r, ['symfony/doctrine-messenger'])),
+    'classes' => record_classes($names),
+    'transport_classes' => array_column(record_classes($names, static fn (\ReflectionClass $r): bool => $declaredIn($r, ['symfony/doctrine-messenger'])), 'name'),
 ], \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE | \JSON_THROW_ON_ERROR), "\n";

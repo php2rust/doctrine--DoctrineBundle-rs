@@ -58,18 +58,23 @@ static MESSENGER: LazyLock<Json> = LazyLock::new(|| {
     serde_json::from_str(include_str!("data/messenger.json")).expect("messenger.json")
 });
 
-/// `registry` with the classes symfony/messenger adds, and those of
-/// symfony/doctrine-messenger with `transport`.
+/// `registry` with the classes the messenger install adds (the others are
+/// the same on both installs), without those of symfony/doctrine-messenger
+/// unless `transport`.
 pub fn with_messenger(registry: &ClassRegistry, transport: bool) -> ClassRegistry {
     let mut registry = registry.clone();
-    let keys: &[&str] = if transport {
-        &["classes", "transport_classes"]
-    } else {
-        &["classes"]
-    };
-    for key in keys {
-        for entry in MESSENGER[*key].as_array().expect("classes") {
-            registry.add_class(class(entry, "vendor:/").expect("a recorded class"));
+    let transport_classes: Vec<&str> = MESSENGER["transport_classes"]
+        .as_array()
+        .expect("transport_classes")
+        .iter()
+        .filter_map(Json::as_str)
+        .collect();
+    for entry in MESSENGER["classes"].as_array().expect("classes") {
+        let class = class(entry, "vendor:/").expect("a recorded class");
+        if registry.class(&class.name).is_none()
+            && (transport || !transport_classes.contains(&class.name.as_str()))
+        {
+            registry.add_class(class);
         }
     }
     registry
