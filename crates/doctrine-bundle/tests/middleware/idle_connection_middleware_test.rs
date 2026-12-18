@@ -17,7 +17,8 @@ use php2rust_doctrine_dbal::driver::middleware::Middleware;
 use php2rust_doctrine_dbal::driver::{Driver, pdo_sqlite};
 
 /// `IdleConnectionDriver::class`.
-const IDLE_CONNECTION_DRIVER: &str = "Symfony\\Bridge\\Doctrine\\Middleware\\IdleConnection\\Driver";
+const IDLE_CONNECTION_DRIVER: &str =
+    "Symfony\\Bridge\\Doctrine\\Middleware\\IdleConnection\\Driver";
 
 fn time() -> i64 {
     i64::try_from(

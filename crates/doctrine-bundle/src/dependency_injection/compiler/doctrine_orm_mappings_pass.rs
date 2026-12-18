@@ -1,5 +1,6 @@
-//! Port of Doctrine\Bundle\DoctrineBundle\DependencyInjection\Compiler\DoctrineOrmMappingsPass:
-//! the bridge's `RegisterMappingsPass` for the ORM's metadata drivers,
+//! Port of Doctrine\Bundle\DoctrineBundle\DependencyInjection\Compiler\DoctrineOrmMappingsPass.
+//!
+//! The bridge's `RegisterMappingsPass` for the ORM's metadata drivers,
 //! with which a bundle registers its mappings.
 //!
 //! `createXmlMappingDriver()` takes `$enableXsdValidation` as a bool: the
@@ -82,7 +83,10 @@ impl DoctrineOrmMappingsPass {
     ) -> Self {
         let locator = Definition::new(
             Some(SYMFONY_FILE_LOCATOR),
-            PhpArray::list([Value::from(namespace_map(namespaces)), Value::from(".orm.xml")]),
+            PhpArray::list([
+                Value::from(namespace_map(namespaces)),
+                Value::from(".orm.xml"),
+            ]),
         );
         let driver = Definition::new(
             Some(XML_DRIVER),

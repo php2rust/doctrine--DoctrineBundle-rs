@@ -24,7 +24,10 @@ fn process(mut pass: DoctrineOrmMappingsPass) -> Definition {
 
     let chain_driver_def = Definition::new(None, PhpArray::new());
     container
-        .set_definition("doctrine.orm.default_metadata_driver", chain_driver_def.clone())
+        .set_definition(
+            "doctrine.orm.default_metadata_driver",
+            chain_driver_def.clone(),
+        )
         .unwrap();
 
     pass.process(&mut container).unwrap();
@@ -45,7 +48,8 @@ fn arg(args: &PhpArray, index: i64) -> &Value {
 #[test]
 fn testCreateXmlMappingDriver() {
     let namespaces = [("App\\Entity".to_owned(), "/path/to/mapping".to_owned())];
-    let pass = DoctrineOrmMappingsPass::create_xml_mapping_driver(&namespaces, Vec::new(), None, false);
+    let pass =
+        DoctrineOrmMappingsPass::create_xml_mapping_driver(&namespaces, Vec::new(), None, false);
 
     let driver_def = process(pass);
 

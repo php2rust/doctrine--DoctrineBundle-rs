@@ -186,7 +186,10 @@ fn testGetConnection() {
         &[],
     );
 
-    assert!(same(&conn, &registry.get_connection(Some("default")).unwrap()));
+    assert!(same(
+        &conn,
+        &registry.get_connection(Some("default")).unwrap()
+    ));
 }
 
 #[test]

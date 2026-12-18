@@ -37,7 +37,9 @@ fn fixtures() -> Vec<ClassMetadata> {
     .into_iter()
     .map(|name| ClassMetadata::class(&fixture(name)).with_parent(TYPE))
     .collect();
-    classes.push(ClassMetadata::class(&fixture("RegisterDbalTypePassNotAType")));
+    classes.push(ClassMetadata::class(&fixture(
+        "RegisterDbalTypePassNotAType",
+    )));
     classes
 }
 
@@ -105,7 +107,10 @@ fn get_global_types(container: &ContainerBuilder) -> PhpArray {
 
 /// `expectException(InvalidArgumentException::class)` and
 /// `expectExceptionMessage($message)`.
-fn assert_invalid_argument(result: Result<ContainerBuilder, symfony_dependency_injection::Error>, message: &str) {
+fn assert_invalid_argument(
+    result: Result<ContainerBuilder, symfony_dependency_injection::Error>,
+    message: &str,
+) {
     let Err(error) = result else {
         panic!("InvalidArgumentException expected");
     };
@@ -124,7 +129,10 @@ fn testOneServiceCannotProvideTwoTypeNamesWithoutTypeProvider() {
             .register("my_type", Some(&fixture("RegisterDbalTypePassMoneyType")))
             .unwrap()
             .add_tag("doctrine.dbal.type", php_array! { "type_name" => "money" })
-            .add_tag("doctrine.dbal.type", php_array! { "type_name" => "currency" });
+            .add_tag(
+                "doctrine.dbal.type",
+                php_array! { "type_name" => "currency" },
+            );
     });
 
     assert_invalid_argument(
@@ -147,7 +155,10 @@ fn testTaggedTypeIsReferencedByTheConnectionFactory() {
     container
         .set_parameter("doctrine.dbal.connection_factory.types", php_array![])
         .unwrap();
-    let factory = Definition::new(Some(CONNECTION_FACTORY), php_array![Value::Null, Value::Null]);
+    let factory = Definition::new(
+        Some(CONNECTION_FACTORY),
+        php_array![Value::Null, Value::Null],
+    );
     factory.set_public(true);
     container
         .set_definition("doctrine.dbal.connection_factory", factory)
@@ -189,10 +200,10 @@ fn testTypeMustBeASubclassOfTheDbalBaseType() {
         .unwrap();
 
     let not_a_type = fixture("RegisterDbalTypePassNotAType");
-    container
-        .register(&not_a_type, None)
-        .unwrap()
-        .add_tag("doctrine.dbal.type", php_array! { "type_name" => "invalid_type" });
+    container.register(&not_a_type, None).unwrap().add_tag(
+        "doctrine.dbal.type",
+        php_array! { "type_name" => "invalid_type" },
+    );
 
     let result = container.compile(false).map(|()| container);
 

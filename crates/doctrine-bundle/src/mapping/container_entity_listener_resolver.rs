@@ -1,5 +1,6 @@
-//! Port of Doctrine\Bundle\DoctrineBundle\Mapping\ContainerEntityListenerResolver:
-//! the entity listeners of an entity manager, from the listener services
+//! Port of Doctrine\Bundle\DoctrineBundle\Mapping\ContainerEntityListenerResolver.
+//!
+//! The entity listeners of an entity manager, from the listener services
 //! of a service locator, or instantiated by class name.
 //!
 //! `new $className()` is the ORM's listener object: an instance of a
@@ -92,6 +93,7 @@ impl ContainerEntityListenerResolver {
             Some(entry) => entry.1 = object.clone(),
             None => instances.push((class_name, object.clone())),
         }
+        drop(instances);
         Ok(())
     }
 

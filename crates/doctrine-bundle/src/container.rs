@@ -9,6 +9,7 @@
 )]
 
 use std::error::Error as StdError;
+use std::str;
 use std::sync::Arc;
 
 use php_value::{Thrown, Value};
@@ -43,7 +44,7 @@ impl ContainerInterface for Psr {
     }
 
     fn has(&self, id: &[u8]) -> bool {
-        std::str::from_utf8(id).is_ok_and(|id| self.0.has(id))
+        str::from_utf8(id).is_ok_and(|id| self.0.has(id))
     }
 }
 

@@ -195,8 +195,8 @@ const ENTITY_LISTENER_RESOLVER_METHODS: &[object::Method<ContainerEntityListener
             .map(|()| Value::Null)
     }),
     ("registerService", |resolver, args| {
-        let class_name = args.first().map(string).unwrap_or_default();
-        let service_id = args.get(1).map(string).unwrap_or_default();
+        let class_name = args.first().map_or_else(String::new, string);
+        let service_id = args.get(1).map_or_else(String::new, string);
         resolver.register_service(&class_name, &service_id);
         Ok(Value::Null)
     }),
@@ -206,7 +206,7 @@ const ENTITY_LISTENER_RESOLVER_METHODS: &[object::Method<ContainerEntityListener
         Ok(Value::Null)
     }),
     ("resolve", |resolver, args| {
-        let class_name = args.first().map(string).unwrap_or_default();
+        let class_name = args.first().map_or_else(String::new, string);
         resolver.resolve(&class_name).map(Value::Object)
     }),
 ];
