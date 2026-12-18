@@ -10,7 +10,10 @@
     reason = "test code: PHPUnit's test names, and a panic is a test failure"
 )]
 
+mod abstract_doctrine_extension_test_case;
 mod configuration_recorded;
 mod connection_factory_test;
+mod di_support;
 mod dump;
 mod extension_recorded;
+mod yaml_doctrine_extension_test;
