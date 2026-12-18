@@ -61,10 +61,12 @@ use self::dbal::{
 };
 pub use self::object::ServiceObject;
 use self::orm::{
-    AttachEntityListeners, ContainerEntityListenerResolver, ContainerRepositoryFactory,
-    DriverObject, EventManagerService, ListenerObject, ManagerConfigurator, SchemaListener,
+    AttachEntityListeners, ContainerRepositoryFactory, DriverObject, EventManagerService,
+    ListenerObject, ManagerConfigurator, SchemaListener,
 };
 use self::registry::{Registry, RegistryService};
+use crate::container::psr_container_of;
+use crate::mapping::{ContainerEntityListenerResolver, EntityListenerServiceResolver};
 
 const CONNECTION_FACTORY: &str = "Doctrine\\Bundle\\DoctrineBundle\\ConnectionFactory";
 const DSN_PARSER: &str = "Doctrine\\DBAL\\Tools\\DsnParser";
@@ -184,6 +186,30 @@ fn add(
         .with_constructor(constructor);
     registry.add_class(metadata);
 }
+
+/// The methods of `ContainerEntityListenerResolver` the container calls.
+const ENTITY_LISTENER_RESOLVER_METHODS: &[object::Method<ContainerEntityListenerResolver>] = &[
+    ("register", |resolver, args| {
+        resolver
+            .register_value(&args.first().cloned().unwrap_or_default())
+            .map(|()| Value::Null)
+    }),
+    ("registerService", |resolver, args| {
+        let class_name = args.first().map_or_else(String::new, string);
+        let service_id = args.get(1).map_or_else(String::new, string);
+        resolver.register_service(&class_name, &service_id);
+        Ok(Value::Null)
+    }),
+    ("clear", |resolver, args| {
+        let class_name = args.first().filter(|v| !v.is_null()).map(string);
+        resolver.clear(class_name.as_deref());
+        Ok(Value::Null)
+    }),
+    ("resolve", |resolver, args| {
+        let class_name = args.first().map_or_else(String::new, string);
+        resolver.resolve(&class_name).map(Value::Object)
+    }),
+];
 
 /// Adds the constructors of the services to `registry`.
 pub fn register_classes(registry: &mut ClassRegistry) {
@@ -472,13 +498,23 @@ fn register_orm(registry: &mut ClassRegistry) {
             mapper,
         ))
     });
-    add(registry, ENTITY_LISTENER_RESOLVER, |_| {
-        let resolver: Arc<dyn EntityListenerResolver> =
-            Arc::new(ContainerEntityListenerResolver::default());
-        Ok(ServiceObject::value(
+    add(registry, ENTITY_LISTENER_RESOLVER, |arguments| {
+        let container = required(
+            arguments,
             ENTITY_LISTENER_RESOLVER,
-            &["Doctrine\\ORM\\Mapping\\EntityListenerResolver"],
-            resolver,
+            0,
+            "container",
+            "Psr\\Container\\ContainerInterface",
+            psr_container_of,
+        )?;
+        Ok(ServiceObject::with_methods(
+            ENTITY_LISTENER_RESOLVER,
+            &[
+                "Doctrine\\Bundle\\DoctrineBundle\\Mapping\\EntityListenerServiceResolver",
+                "Doctrine\\ORM\\Mapping\\EntityListenerResolver",
+            ],
+            Arc::new(ContainerEntityListenerResolver::new(container)),
+            ENTITY_LISTENER_RESOLVER_METHODS,
         ))
     });
     add(registry, REPOSITORY_FACTORY, |arguments| {
