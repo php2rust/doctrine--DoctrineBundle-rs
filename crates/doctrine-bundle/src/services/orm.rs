@@ -344,7 +344,8 @@ impl ManagerConfigurator {
 
         let filter_collection = entity_manager.get_filters();
         for filter in &self.enabled_filters {
-            self.set_filter_parameters(filter, &filter_collection.enable(filter)?)?;
+            let enabled = filter_collection.enable(filter)?;
+            self.set_filter_parameters(filter, &enabled)?;
         }
         Ok(())
     }
