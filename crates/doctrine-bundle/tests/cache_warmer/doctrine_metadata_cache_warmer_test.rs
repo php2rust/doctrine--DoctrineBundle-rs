@@ -2,7 +2,8 @@
 //! without entities. The ORM port's metadata factory is a concrete type:
 //! the entity manager is a real one on an in-memory `SQLite` connection,
 //! whose factory has no metadata loaded (`getLoadedMetadata()` is `[]`)
-//! and maps no class (`getAllMetadata()` is `[]`), as the mock says.
+//! and maps no class of its empty directory (`getAllMetadata()` is `[]`),
+//! as the mock says.
 //!
 //! Upstream: doctrine/doctrine-bundle tests/CacheWarmer/DoctrineMetadataCacheWarmerTest.php
 
@@ -12,6 +13,7 @@
 )]
 
 use std::env;
+use std::fs;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -35,10 +37,12 @@ fn testWarmUpDumpsMetadataToThePhpArrayFile() {
     );
     let php_array_file = format!("{build_dir}/metadata.php");
 
+    // An empty directory of entities: no class is mapped.
+    let entities = format!("{build_dir}/entities");
+    fs::create_dir_all(&entities).unwrap();
+
     let config = Configuration::new();
-    config.set_metadata_driver_impl(Arc::new(
-        AttributeDriver::new(Vec::<String>::new(), true).unwrap(),
-    ));
+    config.set_metadata_driver_impl(Arc::new(AttributeDriver::new(vec![entities], true).unwrap()));
     let params = php_array! { "driver" => "pdo_sqlite", "memory" => true };
     let connection = Arc::new(DriverManager::get_connection(params, None).unwrap());
     let entity_manager = EntityManager::create(connection, config, None).unwrap();
@@ -48,4 +52,6 @@ fn testWarmUpDumpsMetadataToThePhpArrayFile() {
     assert!(warmer.is_optional());
     assert!(warmer.warm_up(&build_dir, Some(&build_dir)).unwrap().is_empty());
     assert!(Path::new(&php_array_file).exists());
+
+    fs::remove_dir_all(&build_dir).unwrap();
 }

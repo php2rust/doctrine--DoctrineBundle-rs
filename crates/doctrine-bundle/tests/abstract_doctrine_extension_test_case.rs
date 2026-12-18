@@ -26,6 +26,9 @@ use doctrine_bundle::dependency_injection::compiler::{
 use doctrine_bundle::services::dbal::ConnectionService;
 use doctrine_bundle::services::object::ServiceObject;
 use doctrine_bundle::services::orm::pool_class;
+use php2rust_doctrine_orm::entity_manager_interface::EntityManagerInterface;
+use symfony_dependency_injection::loader;
+use symfony_dependency_injection::service_object::initialize_lazy_object;
 use php_value::{Key, PhpArray, Value, php_array};
 use symfony_dependency_injection::compiler::{
     CompilerPassInterface, Pass, PassType, ResolveChildDefinitionsPass,
@@ -832,15 +835,11 @@ pub trait AbstractDoctrineExtensionTestCase {
         entity_manager_name: &str,
         cache_getter: Option<&str>,
     ) {
-        let mut container = self.load_container("orm_caches");
+        let container = self.load_container("orm_caches");
 
         let entity_manager_id = format!("doctrine.orm.{entity_manager_name}_entity_manager");
 
-        let em = container
-            .get(&entity_manager_id, InvalidBehavior::Exception)
-            .unwrap_or_else(|e| panic!("{entity_manager_id}: {}: {}", e.class(), e.message()))
-            .and_then(|em| ObjectManagerObject::entity_manager_of(&em))
-            .unwrap_or_else(|| panic!("{entity_manager_id} is not an EntityManager"));
+        let em = get_entity_manager(container, &entity_manager_id);
 
         let Some(cache_getter) = cache_getter else {
             return;
@@ -1002,7 +1001,7 @@ pub trait AbstractDoctrineExtensionTestCase {
     }
 
     fn testAddFilter(&self) {
-        let mut container = self.load_container("orm_filters");
+        let container = self.load_container("orm_filters");
 
         let def = definition(&container, "doctrine.orm.default_configuration");
         let args = [
@@ -1020,11 +1019,7 @@ pub trait AbstractDoctrineExtensionTestCase {
             ],
         );
 
-        let entity_manager = container
-            .get("doctrine.orm.entity_manager", InvalidBehavior::Exception)
-            .unwrap_or_else(|e| panic!("{}: {}", e.class(), e.message()))
-            .and_then(|em| ObjectManagerObject::entity_manager_of(&em))
-            .expect("doctrine.orm.entity_manager is an entity manager");
+        let entity_manager = get_entity_manager(container, "doctrine.orm.entity_manager");
         assert_eq!(2, entity_manager.get_filters().get_enabled_filters().len());
     }
 
@@ -1594,11 +1589,11 @@ pub trait AbstractDoctrineExtensionTestCase {
     }
 
     fn testNativeLazyObjectsWithoutConfig(&self) {
-        assert!(native_lazy_objects_enabled(&mut self.load_container("orm_native_lazy_objects_default")));
+        assert!(native_lazy_objects_enabled(self.load_container("orm_native_lazy_objects_default")));
     }
 
     fn testNativeLazyObjectsWithConfigTrue(&self) {
-        assert!(native_lazy_objects_enabled(&mut self.load_container("orm_native_lazy_objects_enable")));
+        assert!(native_lazy_objects_enabled(self.load_container("orm_native_lazy_objects_enable")));
     }
 
     fn testNativeLazyObjectsWithConfigFalse(&self) {
@@ -1648,14 +1643,29 @@ pub trait AbstractDoctrineExtensionTestCase {
 }
 
 /// `$container->get('doctrine.orm.entity_manager')->getConfiguration()->isNativeLazyObjectsEnabled()`.
-fn native_lazy_objects_enabled(container: &mut ContainerBuilder) -> bool {
-    container
-        .get("doctrine.orm.entity_manager", InvalidBehavior::Exception)
-        .unwrap_or_else(|e| panic!("{}: {}", e.class(), e.message()))
-        .and_then(|em| ObjectManagerObject::entity_manager_of(&em))
-        .expect("doctrine.orm.entity_manager is an entity manager")
+fn native_lazy_objects_enabled(container: ContainerBuilder) -> bool {
+    get_entity_manager(container, "doctrine.orm.entity_manager")
         .get_configuration()
         .is_native_lazy_objects_enabled()
+}
+
+/// `$container->get($id)` of an entity manager, initialized: the entity
+/// managers are lazy services, whose proxy the builder makes only once
+/// it is shared (PHP's builder makes the proxy itself).
+fn get_entity_manager(container: ContainerBuilder, id: &str) -> Arc<dyn EntityManagerInterface> {
+    let shared = loader::shared(container);
+    let proxy = {
+        let mut builder = loader::lock(&shared);
+        builder.set_shared(Arc::downgrade(&shared));
+        builder
+            .get(id, InvalidBehavior::Exception)
+            .unwrap_or_else(|e| panic!("{id}: {}: {}", e.class(), e.message()))
+            .unwrap_or_else(|| panic!("{id} is not set"))
+    };
+    let entity_manager = initialize_lazy_object(&proxy)
+        .unwrap_or_else(|e| panic!("{id}: {}: {}", e.class(), e.message()));
+    ObjectManagerObject::entity_manager_of(&entity_manager)
+        .unwrap_or_else(|| panic!("{id} is not an EntityManager"))
 }
 
 /// `$container->addCompilerPass($pass)`.
