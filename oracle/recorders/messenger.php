@@ -57,7 +57,9 @@ $declaredIn = static function (\ReflectionClass $r, array $packages): bool {
     return false;
 };
 
-$names = class_names([MessageBusInterface::class]);
+// symfony/messenger installs symfony/clock: the bridge's
+// RegisterDatePointTypePass looks for its DatePoint.
+$names = class_names([MessageBusInterface::class, 'Symfony\Component\Clock\DatePoint']);
 
 echo json_encode([
     'versions' => versions(['doctrine/doctrine-bundle', 'symfony/doctrine-bridge', 'symfony/messenger', 'symfony/doctrine-messenger']),
