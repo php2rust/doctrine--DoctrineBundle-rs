@@ -16,9 +16,11 @@ use doctrine_bundle::dependency_injection::compiler::{DbalSchemaFilterPass, Regi
 use doctrine_bundle::services::dbal::ConnectionService;
 use doctrine_bundle::services::object::ServiceObject;
 use doctrine_bundle::services::registry::registry_of;
-use php_value::{PhpArray, Value, php_array};
-use php2rust_doctrine_dbal::{Connection, ParameterTypes};
-use php2rust_doctrine_event_manager::{EventArgs, EventListener, ListenerError};
+use php_value::{PhpArray, Thrown, Value, php_array};
+use php2rust_doctrine_dbal::{Connection, Exception, ParameterTypes};
+use php2rust_doctrine_event_manager::{
+    EventArgs, EventListener, EventListenerRegistry as _, ListenerError,
+};
 use php2rust_doctrine_orm::entity_manager_interface::entity_manager_of;
 use php2rust_doctrine_orm::events::ON_CLEAR;
 use php2rust_doctrine_orm::run_now::run_now;
@@ -76,11 +78,7 @@ struct OnClear(Arc<Connection>);
 
 impl EventListener for OnClear {
     fn call(&self, _: &str, _: &dyn EventArgs) -> Result<(), ListenerError> {
-        run_now(
-            self.0
-                .execute_query("SELECT 1", &PhpArray::new(), &ParameterTypes::new()),
-        )
-        .unwrap();
+        select_1(&self.0);
         Ok(())
     }
 
@@ -94,10 +92,24 @@ fn connection(container: &Arc<dyn ContainerInterface>, id: &str) -> Arc<Connecti
     ServiceObject::<ConnectionService>::of(&get(container, id)).expect("a Connection")
 }
 
+/// Runs a DBAL call now (pdo_sqlite does not wait).
+fn now<T>(future: impl Future<Output = Result<T, Exception>>) -> T {
+    run_now(async {
+        future
+            .await
+            .map_err(|e| Thrown::new("Doctrine\\DBAL\\Exception", format!("{e:?}"), 0))
+    })
+    .unwrap()
+}
+
 /// `$connection->executeQuery('SELECT 1')`.
 fn select_1(connection: &Connection) {
-    run_now(connection.execute_query("SELECT 1", &PhpArray::new(), &ParameterTypes::new()))
-        .unwrap();
+    now(async {
+        connection
+            .execute_query("SELECT 1", &PhpArray::new(), &ParameterTypes::new())
+            .await
+            .map(drop)
+    });
 }
 
 #[test]
@@ -152,8 +164,7 @@ fn testResetKeepsConnectionsUsable() {
 
     assert!(connection.is_connected());
     assert_eq!(
-        run_now(connection.fetch_one("SELECT 1", &PhpArray::new(), &ParameterTypes::new()))
-            .unwrap(),
+        now(connection.fetch_one("SELECT 1", &PhpArray::new(), &ParameterTypes::new())),
         Some(Value::Int(1))
     );
 
