@@ -35,7 +35,7 @@ fn fixtures() -> Vec<ClassMetadata> {
 
 /// The container both tests build before registering the listeners.
 fn create_container() -> ContainerBuilder {
-    let mut container = container(php_array![], fixtures());
+    let mut container = container(&php_array![], fixtures());
     container
         .add_compiler_pass(
             Pass::new(EntityListenerPass),

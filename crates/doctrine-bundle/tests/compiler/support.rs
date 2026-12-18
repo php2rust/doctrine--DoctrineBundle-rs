@@ -48,7 +48,7 @@ pub fn classes(fixtures: Vec<ClassMetadata>) -> Arc<ClassRegistry> {
 
 /// `new ContainerBuilder(new ParameterBag($parameters))`, on the recorded
 /// classes and `fixtures`.
-pub fn container(parameters: PhpArray, fixtures: Vec<ClassMetadata>) -> ContainerBuilder {
+pub fn container(parameters: &PhpArray, fixtures: Vec<ClassMetadata>) -> ContainerBuilder {
     installed();
     let mut container = ContainerBuilder::new();
     container.set_class_registry(classes(fixtures));

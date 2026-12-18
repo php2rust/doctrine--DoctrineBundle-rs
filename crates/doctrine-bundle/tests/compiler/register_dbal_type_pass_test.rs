@@ -47,7 +47,7 @@ fn fixtures() -> Vec<ClassMetadata> {
 fn try_create_container(
     func: impl FnOnce(&mut ContainerBuilder),
 ) -> Result<ContainerBuilder, symfony_dependency_injection::Error> {
-    let mut container = container(kernel_debug_false(), fixtures());
+    let mut container = container(&kernel_debug_false(), fixtures());
 
     register_extension(&mut container);
 
@@ -97,10 +97,10 @@ fn get_global_types(container: &ContainerBuilder) -> PhpArray {
 
     let locator = arguments.get(&Key::Int(0)).unwrap();
     // The compiler inlines the locator in the factory when nothing else uses it.
-    let locator = match Reference::from_value(locator) {
-        Some(reference) => container.get_definition(reference.id()).unwrap(),
-        None => Definition::from_value(locator).expect("a Definition"),
-    };
+    let locator = Reference::from_value(locator).map_or_else(
+        || Definition::from_value(locator).expect("a Definition"),
+        |reference| container.get_definition(reference.id()).unwrap(),
+    );
 
     locator.argument(0).unwrap().as_array().unwrap().clone()
 }
@@ -143,7 +143,7 @@ fn testOneServiceCannotProvideTwoTypeNamesWithoutTypeProvider() {
 
 #[test]
 fn testTaggedTypeIsReferencedByTheConnectionFactory() {
-    let mut container = container(php_array![], fixtures());
+    let mut container = container(&php_array![], fixtures());
     container
         .add_compiler_pass(
             Pass::new(RegisterDbalTypePass),
@@ -186,7 +186,7 @@ fn testTaggedTypeIsReferencedByTheConnectionFactory() {
 
 #[test]
 fn testTypeMustBeASubclassOfTheDbalBaseType() {
-    let mut container = container(php_array![], fixtures());
+    let mut container = container(&php_array![], fixtures());
     container
         .add_compiler_pass(
             Pass::new(RegisterDbalTypePass),
@@ -224,13 +224,15 @@ fn testBuiltinTypeClassesArePreloaded() {
             .set_public(true);
     });
 
-    let preloaded: Vec<Value> = container
+    let preloaded = container
         .get_definition("connection_factory")
         .unwrap()
-        .tag("container.preload")
-        .values()
-        .filter_map(|tag| tag.as_array()?.get(&Key::from("class")).cloned())
-        .collect();
+        .tag("container.preload");
 
-    assert!(preloaded.contains(&Value::from("Doctrine\\DBAL\\Types\\BigIntType")));
+    assert!(
+        preloaded
+            .values()
+            .filter_map(|tag| tag.as_array()?.get(&Key::from("class")).cloned())
+            .any(|class| class == Value::from("Doctrine\\DBAL\\Types\\BigIntType"))
+    );
 }

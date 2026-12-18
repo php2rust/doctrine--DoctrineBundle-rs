@@ -24,7 +24,7 @@ use symfony_dependency_injection::{ContainerBuilder, Definition, Result};
 struct LoggingMiddlewareChildPass;
 
 impl CompilerPassInterface for LoggingMiddlewareChildPass {
-    fn class(&self) -> &str {
+    fn class(&self) -> &'static str {
         "Symfony\\Component\\DependencyInjection\\Compiler\\CompilerPassInterface@anonymous"
     }
 

@@ -13,7 +13,7 @@ struct DummyClass {
 }
 
 impl PhpObject for DummyClass {
-    fn class(&self) -> &str {
+    fn class(&self) -> &'static str {
         "Doctrine\\Bundle\\DoctrineBundle\\Tests\\Twig\\DummyClass"
     }
 

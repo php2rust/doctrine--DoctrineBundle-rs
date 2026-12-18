@@ -71,7 +71,7 @@ fn create_container(
     func: impl FnOnce(&mut ContainerBuilder),
     add_connections: bool,
 ) -> ContainerBuilder {
-    let mut container = container(kernel_debug_false(), fixtures());
+    let mut container = container(&kernel_debug_false(), fixtures());
 
     let logger_def = Definition::new(None, php_array![]);
     logger_def.set_class(Some("Psr\\Log\\NullLogger"));
@@ -233,10 +233,10 @@ fn get_middlewares_for_conn(
         }
 
         for middleware_def in middlewares.values() {
-            let middleware_def = match Reference::from_value(middleware_def) {
-                Some(reference) => container.get_definition(reference.id()).unwrap(),
-                None => Definition::from_value(middleware_def).unwrap(),
-            };
+            let middleware_def = Reference::from_value(middleware_def).map_or_else(
+                || Definition::from_value(middleware_def).unwrap(),
+                |reference| container.get_definition(reference.id()).unwrap(),
+            );
 
             if let Some(class) = middleware_class
                 && middleware_def.class().as_deref() != Some(class)
