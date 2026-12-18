@@ -28,8 +28,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use php_value::{Key, PhpArray, PhpString, Value};
 use php2rust_doctrine_dbal::driver::api::ExceptionConverter;
 use php2rust_doctrine_dbal::driver::middleware::{
-    AbstractConnectionMiddleware, AbstractDriverMiddleware, AbstractStatementMiddleware,
-    Middleware,
+    AbstractConnectionMiddleware, AbstractDriverMiddleware, AbstractStatementMiddleware, Middleware,
 };
 use php2rust_doctrine_dbal::driver::{
     BoxFuture, Connection as DriverConnection, Driver, NativeConnection, PlatformBox,
@@ -103,10 +102,7 @@ impl Middleware for DebugMiddleware {
             &connection_name,
         )
         .wrap(driver);
-        if !self
-            .debug_data_holder
-            .collects_backtraces(&connection_name)
-        {
+        if !self.debug_data_holder.collects_backtraces(&connection_name) {
             return driver;
         }
 
@@ -179,7 +175,10 @@ impl DriverConnection for BacktraceConnection {
     }
 
     #[inline(never)]
-    fn query<'a>(&'a self, sql: &'a str) -> BoxFuture<'a, Result<Box<dyn DriverResult>, Exception>> {
+    fn query<'a>(
+        &'a self,
+        sql: &'a str,
+    ) -> BoxFuture<'a, Result<Box<dyn DriverResult>, Exception>> {
         self.holder.add_query_backtrace(&self.connection_name);
         self.parent.query(sql)
     }
@@ -233,7 +232,12 @@ struct BacktraceStatement {
 }
 
 impl DriverStatement for BacktraceStatement {
-    fn bind_value(&mut self, param: &Key, value: Value, r#type: ParameterType) -> Result<(), Exception> {
+    fn bind_value(
+        &mut self,
+        param: &Key,
+        value: Value,
+        r#type: ParameterType,
+    ) -> Result<(), Exception> {
         self.parent.bind_value(param, value, r#type)
     }
 

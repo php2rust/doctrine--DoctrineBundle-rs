@@ -140,18 +140,18 @@ impl BacktraceDebugDataHolder {
 
     /// `getDataForConnection($connectionName, $dataForConn)`.
     fn get_data_for_connection(&self, connection_name: &Key, data_for_conn: &PhpArray) -> PhpArray {
-        PhpArray::list(
-            data_for_conn
-                .iter()
-                .enumerate()
-                .map(|(idx, (_, record))| {
-                    self.add_backtraces_if_available(connection_name, record, idx)
-                }),
-        )
+        PhpArray::list(data_for_conn.iter().enumerate().map(|(idx, (_, record))| {
+            self.add_backtraces_if_available(connection_name, record, idx)
+        }))
     }
 
     /// `addBacktracesIfAvailable($connectionName, $record, $idx)`.
-    fn add_backtraces_if_available(&self, connection_name: &Key, record: &Value, idx: usize) -> Value {
+    fn add_backtraces_if_available(
+        &self,
+        connection_name: &Key,
+        record: &Value,
+        idx: usize,
+    ) -> Value {
         let name = key_string(connection_name);
         let backtraces = self.backtraces();
         let Some((_, list)) = backtraces.iter().find(|(n, _)| *n == name) else {

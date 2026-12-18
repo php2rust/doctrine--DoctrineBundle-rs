@@ -118,8 +118,7 @@ const EXPRESSION_LANGUAGE: &str = "Symfony\\Component\\ExpressionLanguage\\Expre
 const ABSTRACT_TYPE: &str = "Symfony\\Component\\Form\\AbstractType";
 const FORM_TYPE_GUESSER_INTERFACE: &str = "Symfony\\Component\\Form\\FormTypeGuesserInterface";
 const MESSAGE_BUS_INTERFACE: &str = "Symfony\\Component\\Messenger\\MessageBusInterface";
-const POSTGRE_SQL_NOTIFY_ON_IDLE_LISTENER: &str =
-    "Symfony\\Component\\Messenger\\Bridge\\Doctrine\\EventListener\\PostgreSqlNotifyOnIdleListener";
+const POSTGRE_SQL_NOTIFY_ON_IDLE_LISTENER: &str = "Symfony\\Component\\Messenger\\Bridge\\Doctrine\\EventListener\\PostgreSqlNotifyOnIdleListener";
 const DOCTRINE_TRANSPORT_FACTORY: &str =
     "Symfony\\Component\\Messenger\\Bridge\\Doctrine\\Transport\\DoctrineTransportFactory";
 const PROPERTY_INFO_EXTRACTOR_INTERFACE: &str =

@@ -20,7 +20,7 @@ use std::any::Any;
 use std::sync::Arc;
 
 use doctrine_bundle::data_collector::DoctrineDataCollector;
-use php_value::{Key, PhpArray, Thrown, Value};
+use php_value::{Key, PhpArray, Thrown, Value, php_array};
 use php2rust_doctrine_dbal::DriverManager;
 use php2rust_doctrine_event_manager::EventManager;
 use php2rust_doctrine_orm::configuration::Configuration;
@@ -31,7 +31,6 @@ use php2rust_doctrine_persistence::mapping::AbstractClassMetadataFactory as _;
 use php2rust_doctrine_persistence::{
     ConnectionRegistry, ManagerRegistry, ObjectManager, ObjectRepository,
 };
-use php_value::php_array;
 use symfony_doctrine_bridge::middleware::debug::{DebugDataHolder, Query};
 use symfony_http_foundation::request::Request;
 use symfony_http_foundation::response::Response;
@@ -183,7 +182,10 @@ fn testDoesNotCollectEntities() {
 fn testLateCollectValidatesMapping() {
     let manager = entity_manager();
     let mut collector = create_collector(
-        vec![("default".to_owned(), Arc::clone(&manager) as Arc<dyn ObjectManager>)],
+        vec![(
+            "default".to_owned(),
+            Arc::clone(&manager) as Arc<dyn ObjectManager>,
+        )],
         true,
         None,
     );
@@ -242,7 +244,12 @@ fn testGetGroupedQueries() {
     assert_eq!(field(&default[0], "sql"), Value::from(sql));
     assert_eq!(field(&default[0], "count"), Value::Int(2));
 
-    add_query(&debug_data_holder, "SELECT * FROM bar", &PhpArray::new(), 25);
+    add_query(
+        &debug_data_holder,
+        "SELECT * FROM bar",
+        &PhpArray::new(),
+        25,
+    );
 
     collect(&mut collector);
     let grouped_queries = collector.get_grouped_queries();
@@ -257,8 +264,18 @@ fn testGetGroupedQueriesExecutionPercent() {
     let _clock = php_value::clock::mock_at(1_500_000_000.0);
     let debug_data_holder = Arc::new(DebugDataHolder::new());
 
-    add_query(&debug_data_holder, "SELECT * FROM foo", &PhpArray::new(), 100);
-    add_query(&debug_data_holder, "SELECT * FROM bar", &PhpArray::new(), 200);
+    add_query(
+        &debug_data_holder,
+        "SELECT * FROM foo",
+        &PhpArray::new(),
+        100,
+    );
+    add_query(
+        &debug_data_holder,
+        "SELECT * FROM bar",
+        &PhpArray::new(),
+        200,
+    );
 
     let mut collector = create_collector(Vec::new(), true, Some(debug_data_holder));
     collect(&mut collector);

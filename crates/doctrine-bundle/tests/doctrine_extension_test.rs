@@ -40,12 +40,12 @@ use symfony_dependency_injection::{
 };
 
 use crate::bundle_configuration_builder::BundleConfigurationBuilder;
-use crate::extension_recorded::with_messenger;
 use crate::di_support::{
     TESTS, arr, assert_dic_constructor_arguments, assert_dic_definition_method_call_at,
     assert_dic_definition_method_call_once, assert_equals, assert_same, assert_throws, at, bundles,
     classes, dir, equals, reference,
 };
+use crate::extension_recorded::with_messenger;
 
 const CONNECTION: &str = "Doctrine\\DBAL\\Connection";
 const ENTITY_MANAGER_INTERFACE: &str = "Doctrine\\ORM\\EntityManagerInterface";
@@ -1367,10 +1367,8 @@ fn testUseSchemaEditorApiIsNotSetByDefault() {
 #[test]
 fn testMessengerIntegration() {
     run(|| {
-        let mut container = get_container_with(
-            &["XmlBundle"],
-            Arc::new(with_messenger(&registry(), true)),
-        );
+        let mut container =
+            get_container_with(&["XmlBundle"], Arc::new(with_messenger(&registry(), true)));
         let extension = DoctrineExtension::new();
 
         let config = BundleConfigurationBuilder::create_builder()
@@ -1391,7 +1389,10 @@ fn testMessengerIntegration() {
             ("messenger.middleware.doctrine_dbal_transaction", 1),
             ("messenger.middleware.doctrine_dbal_ping_connection", 1),
             ("messenger.middleware.doctrine_dbal_close_connection", 1),
-            ("messenger.middleware.doctrine_dbal_open_transaction_logger", 2),
+            (
+                "messenger.middleware.doctrine_dbal_open_transaction_logger",
+                2,
+            ),
         ];
 
         let has_dbal_middlewares = symfony_config::composer::get_version("symfony/doctrine-bridge")
@@ -1417,10 +1418,8 @@ fn testMessengerIntegration() {
 #[test]
 fn testMessengerIntegrationWithDoctrineTransport() {
     run(|| {
-        let mut container = get_container_with(
-            &["XmlBundle"],
-            Arc::new(with_messenger(&registry(), true)),
-        );
+        let mut container =
+            get_container_with(&["XmlBundle"], Arc::new(with_messenger(&registry(), true)));
         let extension = DoctrineExtension::new();
 
         let config = BundleConfigurationBuilder::create_builder()
@@ -1462,10 +1461,8 @@ fn testMessengerIntegrationWithDoctrineTransport() {
 #[test]
 fn testMessengerIntegrationWithoutDoctrineTransport() {
     run(|| {
-        let mut container = get_container_with(
-            &["XmlBundle"],
-            Arc::new(with_messenger(&registry(), false)),
-        );
+        let mut container =
+            get_container_with(&["XmlBundle"], Arc::new(with_messenger(&registry(), false)));
         let extension = DoctrineExtension::new();
 
         let config = BundleConfigurationBuilder::create_builder()

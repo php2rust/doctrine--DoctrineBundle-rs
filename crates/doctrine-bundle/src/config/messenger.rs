@@ -14,6 +14,7 @@ use symfony_dependency_injection::loader::configurator::{
 };
 
 /// `return static function (ContainerConfigurator $container) { ... }`.
+#[expect(clippy::too_many_lines, reason = "upstream's service list")]
 pub(super) fn configure(container: &ContainerConfigurator) -> Result<()> {
     let services = container.services()?;
 
@@ -64,7 +65,9 @@ pub(super) fn configure(container: &ContainerConfigurator) -> Result<()> {
     services
         .set(
             Some("messenger.middleware.doctrine_dbal_open_transaction_logger"),
-            Some("Symfony\\Bridge\\Doctrine\\Messenger\\DoctrineDbalOpenTransactionLoggerMiddleware"),
+            Some(
+                "Symfony\\Bridge\\Doctrine\\Messenger\\DoctrineDbalOpenTransactionLoggerMiddleware",
+            ),
         )?
         .r#abstract(true)?
         .args(php_array![service("doctrine"), service("logger")])?;
@@ -72,7 +75,9 @@ pub(super) fn configure(container: &ContainerConfigurator) -> Result<()> {
     services
         .set(
             Some("doctrine.orm.messenger.event_subscriber.doctrine_clear_entity_manager"),
-            Some("Symfony\\Bridge\\Doctrine\\Messenger\\DoctrineClearEntityManagerWorkerSubscriber"),
+            Some(
+                "Symfony\\Bridge\\Doctrine\\Messenger\\DoctrineClearEntityManagerWorkerSubscriber",
+            ),
         )?
         .tag("kernel.event_subscriber", PhpArray::new())?
         .args(php_array![service("doctrine")])?;

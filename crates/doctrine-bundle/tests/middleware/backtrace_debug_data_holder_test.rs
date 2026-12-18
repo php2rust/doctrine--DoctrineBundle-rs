@@ -95,7 +95,10 @@ impl BacktraceDebugDataHolderTest {
             type_name::<Self>(),
             "{backtrace:?}"
         );
-        assert_eq!(string(&field(&last_call, "function")), "testBacktracesEnabled");
+        assert_eq!(
+            string(&field(&last_call, "function")),
+            "testBacktracesEnabled"
+        );
     }
 
     #[inline(never)]

@@ -13,8 +13,8 @@ use symfony_dependency_injection::argument::ServiceClosureArgument;
 use symfony_dependency_injection::class_metadata::ClassMetadata;
 use symfony_dependency_injection::compiler::{CompilerPassInterface, Pass, PassType};
 use symfony_dependency_injection::kernel::BundleInterface;
-use symfony_doctrine_bridge::dependency_injection::compiler_pass::RegisterDatePointTypePass;
 use symfony_dependency_injection::{ContainerBuilder, Definition, Reference};
+use symfony_doctrine_bridge::dependency_injection::compiler_pass::RegisterDatePointTypePass;
 
 use super::support::{container, kernel_debug_false, register_extension};
 
@@ -249,7 +249,10 @@ impl CompilerPassInterface for OtherPass {
         "CompilerPassInterface@anonymous"
     }
 
-    fn process(&mut self, _container: &mut ContainerBuilder) -> symfony_dependency_injection::Result<()> {
+    fn process(
+        &mut self,
+        _container: &mut ContainerBuilder,
+    ) -> symfony_dependency_injection::Result<()> {
         Ok(())
     }
 }

@@ -14,10 +14,16 @@
 //!
 //! Upstream: doctrine/doctrine-bundle src/DataCollector/DoctrineDataCollector.php
 
+#![expect(
+    clippy::disallowed_types,
+    reason = "the registry, its managers and the debug data holder are shared (Arc), as PHP shares the objects"
+)]
+
 use std::cmp::Ordering;
 use std::fmt;
 use std::sync::Arc;
 
+use php_value::ops::to_float;
 use php_value::{Key, PhpArray, Value};
 use php2rust_doctrine_orm::entity_manager_interface::{EntityManagerInterface, entity_manager_of};
 use php2rust_doctrine_orm::mapping::ClassMetadata;
@@ -86,12 +92,12 @@ fn array(value: Option<&Value>) -> PhpArray {
 fn float(value: Option<&Value>) -> f64 {
     match value {
         Some(Value::Float(float)) => *float,
-        Some(value) => php_value::ops::to_float(value),
+        Some(value) => to_float(value),
         None => 0.0,
     }
 }
 
-fn int(value: Option<&Value>) -> i64 {
+const fn int(value: Option<&Value>) -> i64 {
     match value {
         Some(Value::Int(int)) => *int,
         _ => 0,
@@ -146,7 +152,7 @@ impl DoctrineDataCollector {
 
     /// The bridge's collector.
     #[must_use]
-    pub fn parent(&self) -> &BaseCollector {
+    pub const fn parent(&self) -> &BaseCollector {
         &self.parent
     }
 
@@ -223,7 +229,12 @@ impl DoctrineDataCollector {
         *self.managed_entity_count.get_or_insert_with(|| {
             entity_counts
                 .values()
-                .map(|entities| array(Some(entities)).values().map(|n| int(Some(n))).sum::<i64>())
+                .map(|entities| {
+                    array(Some(entities))
+                        .values()
+                        .map(|n| int(Some(n)))
+                        .sum::<i64>()
+                })
                 .sum()
         })
     }
@@ -247,7 +258,10 @@ impl DoctrineDataCollector {
             for (i, query) in array(Some(queries)).iter() {
                 let query = array(Some(query));
                 let key = query.get(&Key::from("sql")).cloned().unwrap_or(Value::Null);
-                let position = match connection_grouped_queries.iter().position(|(sql, _)| *sql == key) {
+                let position = match connection_grouped_queries
+                    .iter()
+                    .position(|(sql, _)| *sql == key)
+                {
                     Some(position) => position,
                     None => {
                         let mut grouped = query.clone();
@@ -270,8 +284,10 @@ impl DoctrineDataCollector {
                 total_execution_ms += execution_ms;
             }
 
-            let mut connection_grouped_queries: Vec<PhpArray> =
-                connection_grouped_queries.into_iter().map(|(_, query)| query).collect();
+            let mut connection_grouped_queries: Vec<PhpArray> = connection_grouped_queries
+                .into_iter()
+                .map(|(_, query)| query)
+                .collect();
             connection_grouped_queries.sort_by(|a, b| {
                 let (a, b) = (
                     float(a.get(&Key::from("executionMS"))),
@@ -383,7 +399,8 @@ impl DataCollectorInterface for DoctrineDataCollector {
         self.data.insert("entities", Value::Array(entities));
         self.data.insert("errors", Value::Array(PhpArray::new()));
         self.data.insert("caches", Value::Array(caches));
-        self.data.insert("entityCounts", Value::Array(entity_counts));
+        self.data
+            .insert("entityCounts", Value::Array(entity_counts));
         self.grouped_queries = None;
     }
 
