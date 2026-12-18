@@ -12,7 +12,7 @@
     reason = "the loader and its locator are shared as an Arc, as symfony-config holds them"
 )]
 
-use std::sync::{Arc, LazyLock, PoisonError};
+use std::sync::{Arc, LazyLock};
 
 use php_value::Value;
 use symfony_config::FileLocator;
@@ -59,7 +59,7 @@ impl AbstractDoctrineExtensionTestCase for YamlDoctrineExtensionTest {
         let container = Arc::try_unwrap(shared)
             .map_err(|_| Error::logic("the loader kept the container"))?
             .into_inner()
-            .unwrap_or_else(PoisonError::into_inner);
+            .expect("the loader did not panic");
         result.map_err(|e| from_config_error(&e))?;
         Ok(container)
     }

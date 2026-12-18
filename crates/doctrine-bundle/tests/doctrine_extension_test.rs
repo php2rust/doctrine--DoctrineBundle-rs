@@ -825,6 +825,7 @@ fn testDbalWrapperClass() {
 }
 
 #[test]
+#[expect(clippy::too_many_lines, reason = "upstream's test, assertion by assertion")]
 fn testDependencyInjectionConfigurationDefaults() {
     run(|| {
         let mut container = get_container(&["XmlBundle"]);

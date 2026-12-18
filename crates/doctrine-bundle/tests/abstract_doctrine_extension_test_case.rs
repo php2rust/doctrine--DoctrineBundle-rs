@@ -814,7 +814,10 @@ pub trait AbstractDoctrineExtensionTestCase {
         );
     }
 
-    #[expect(clippy::too_many_lines, reason = "upstream's test, assertion by assertion")]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "upstream's test, assertion by assertion"
+    )]
     fn testSecondLevelCache(&self) {
         let container = self.load_container("orm_second_level_cache");
 
@@ -1041,12 +1044,22 @@ pub trait AbstractDoctrineExtensionTestCase {
         );
         assert_equals(
             calls[1].clone(),
-            expected(foo_entity, foo_listener, "postPersist", "postPersist".into()),
+            expected(
+                foo_entity,
+                foo_listener,
+                "postPersist",
+                "postPersist".into(),
+            ),
             "",
         );
         assert_equals(
             calls[2].clone(),
-            expected(foo_entity, foo_listener, "postLoad", "postLoadHandler".into()),
+            expected(
+                foo_entity,
+                foo_listener,
+                "postLoad",
+                "postLoadHandler".into(),
+            ),
             "",
         );
         assert_equals(
@@ -1056,7 +1069,12 @@ pub trait AbstractDoctrineExtensionTestCase {
         );
         assert_equals(
             calls[4].clone(),
-            expected(bar_entity, bar_listener, "prePersist", "prePersistHandler".into()),
+            expected(
+                bar_entity,
+                bar_listener,
+                "prePersist",
+                "prePersistHandler".into(),
+            ),
             "",
         );
         assert_equals(
