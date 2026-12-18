@@ -47,7 +47,7 @@ src/Middleware/IdleConnectionMiddleware.php	IdleConnectionMiddleware	28	ported	c
 src/Orm/ManagerRegistryAwareEntityManagerProvider.php	ManagerRegistryAwareEntityManagerProvider	33	pending	
 src/PropertyInfo/DoctrineExtractor.php	DoctrineExtractor	58	ported	crates/doctrine-bundle/src/services/property_info.rs
 src/Registry.php	Registry	106	ported	crates/doctrine-bundle/src/services/registry.rs
-src/Repository/ContainerRepositoryFactory.php	ContainerRepositoryFactory	60	ported	crates/doctrine-bundle/src/services/orm.rs
-src/Repository/ServiceEntityRepository.php	ServiceEntityRepository	102	pending	
-src/Repository/ServiceEntityRepositoryInterface.php	ServiceEntityRepositoryInterface	5	pending	
+src/Repository/ContainerRepositoryFactory.php	ContainerRepositoryFactory	60	ported	crates/doctrine-bundle/src/repository/container_repository_factory.rs
+src/Repository/ServiceEntityRepository.php	ServiceEntityRepository	102	ported	crates/doctrine-bundle/src/repository/service_entity_repository.rs
+src/Repository/ServiceEntityRepositoryInterface.php	ServiceEntityRepositoryInterface	5	ported	crates/doctrine-bundle/src/repository/service_entity_repository.rs
 src/Twig/DoctrineExtension.php	DoctrineExtension	125	ported	crates/doctrine-bundle/src/twig/doctrine_extension.rs

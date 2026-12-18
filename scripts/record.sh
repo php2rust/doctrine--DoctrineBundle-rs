@@ -13,7 +13,7 @@
 # uses its own install, of oracle/messenger/composer.json, in
 # upstream/oracle-vendor-messenger/.
 #
-# Targets: configuration, extension, messenger
+# Targets: configuration, extension, kernel, messenger, orm-fixtures
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
@@ -59,6 +59,8 @@ install
 case "$target" in
     configuration) record configuration configuration.json ;;
     extension) record extension extension.json ;;
+    kernel) record kernel kernel.json ;;
     messenger) record messenger messenger.json ;;
+    orm-fixtures) record orm_fixtures orm_fixtures.json ;;
     *) echo "unknown target: $target" >&2; exit 2 ;;
 esac

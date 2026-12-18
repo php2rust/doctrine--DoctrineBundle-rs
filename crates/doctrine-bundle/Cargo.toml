@@ -19,6 +19,7 @@ path = "tests/main.rs"
 backtrace = { workspace = true }
 dbal-psr-log = { workspace = true }
 php-value = { workspace = true }
+php2rust-doctrine-collections = { workspace = true }
 php2rust-doctrine-dbal = { workspace = true }
 php2rust-doctrine-event-manager = { workspace = true }
 php2rust-doctrine-orm = { workspace = true }
@@ -57,6 +58,9 @@ symfony-deprecation-contracts = { workspace = true }
 symfony-yaml = { workspace = true }
 # recorded_classes, for the classes PHP declared.
 symfony-dependency-injection = { workspace = true, features = ["vectors"] }
+# The test kernel (tests/test_kernel.rs): FrameworkBundle and DoctrineBundle.
+symfony-console-dependency-injection = { workspace = true }
+symfony-framework-bundle = { workspace = true }
 
 [lints]
 workspace = true
