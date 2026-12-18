@@ -39,6 +39,7 @@ mod compiler {
 }
 mod configuration_recorded;
 mod connection_factory_test;
+mod container_test;
 mod data_collector {
     mod doctrine_data_collector_test;
 }
