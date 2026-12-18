@@ -32,7 +32,7 @@
 
 use std::any::Any;
 use std::sync::{Arc, Mutex, Weak};
-use std::{fmt, ptr};
+use std::ptr;
 
 use php_value::{PhpArray, PhpObject, Thrown, Value};
 use php2rust_doctrine_event_manager::{

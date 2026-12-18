@@ -2496,6 +2496,7 @@ dependencies = [
 name = "php2rust-doctrine-bundle"
 version = "0.1.0"
 dependencies = [
+ "php2rust-doctrine-collections",
  "php2rust-doctrine-dbal",
  "php2rust-doctrine-event-manager",
  "php2rust-doctrine-orm",
