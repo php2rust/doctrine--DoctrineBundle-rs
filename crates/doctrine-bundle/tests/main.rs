@@ -10,6 +10,8 @@
     reason = "test code: PHPUnit's test names, and a panic is a test failure"
 )]
 
+mod abstract_doctrine_extension_test_case;
+mod bundle_configuration_builder;
 mod bundle_test;
 mod cache_schema_subscriber_test;
 mod compiler {
@@ -29,6 +31,8 @@ mod dbal {
     mod regex_schema_asset_filter_test;
     mod schema_assets_filter_manager_test;
 }
+mod di_support;
+mod doctrine_extension_test;
 mod dump;
 mod extension_recorded;
 mod lock_store_schema_listener_test;
@@ -53,3 +57,4 @@ mod test_kernel;
 mod twig {
     mod doctrine_extension_test;
 }
+mod yaml_doctrine_extension_test;
