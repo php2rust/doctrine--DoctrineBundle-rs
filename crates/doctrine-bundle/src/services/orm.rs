@@ -55,7 +55,7 @@ use php2rust_doctrine_orm::repository::RepositoryFactory;
 use php2rust_doctrine_orm::tools::attach_entity_listeners_listener::AttachEntityListenersListener;
 use php2rust_doctrine_persistence::mapping::ClassMetadata;
 use php2rust_doctrine_persistence::mapping::driver::{
-    FileDriver, MappingDriver, MappingDriverChain,
+    ClassLocator, ClassNames, FileDriver, MappingDriver, MappingDriverChain,
 };
 use symfony_dependency_injection::service_locator::ServiceLocator;
 use symfony_doctrine_bridge::container_aware_event_manager::ContainerAwareEventManager;
@@ -152,6 +152,37 @@ pub const SIMPLIFIED_XML_DRIVER: &str = "Doctrine\\ORM\\Mapping\\Driver\\Simplif
 pub const MAPPING_DRIVER_CHAIN: &str = "Doctrine\\Persistence\\Mapping\\Driver\\MappingDriverChain";
 /// `Doctrine\Bundle\DoctrineBundle\Mapping\MappingDriver`.
 pub const BUNDLE_MAPPING_DRIVER: &str = "Doctrine\\Bundle\\DoctrineBundle\\Mapping\\MappingDriver";
+
+/// `Doctrine\Persistence\Mapping\Driver\ClassNames`.
+pub const CLASS_NAMES: &str = "Doctrine\\Persistence\\Mapping\\Driver\\ClassNames";
+
+/// A class locator object.
+pub type ClassLocatorObject = ServiceObject<dyn ClassLocator>;
+
+/// `new ClassNames($classNames)`.
+#[must_use]
+pub fn class_names(class_names: &PhpArray) -> Value {
+    let locator: Arc<dyn ClassLocator> = Arc::new(ClassNames::new(class_names.values().map(string)));
+    ClassLocatorObject::value(
+        CLASS_NAMES,
+        &["Doctrine\\Persistence\\Mapping\\Driver\\ClassLocator"],
+        locator,
+    )
+}
+
+/// `new AttributeDriver($classLocator)`.
+pub fn attribute_driver_of_locator(locator: Arc<dyn ClassLocator>) -> Result<Value, Thrown> {
+    let driver = AttributeDriver::new(
+        php2rust_doctrine_orm::mapping::driver::attribute_driver::Paths::Locator(locator),
+        true,
+    )?;
+    let driver: Arc<dyn MappingDriver> = Arc::new(driver);
+    Ok(DriverObject::value(
+        ATTRIBUTE_DRIVER,
+        DRIVER_INTERFACES,
+        driver,
+    ))
+}
 
 /// `new AttributeDriver($paths)`.
 pub fn attribute_driver(paths: &PhpArray) -> Result<Value, Thrown> {

@@ -763,8 +763,16 @@ fn register_orm(registry: &mut ClassRegistry) {
 
 fn register_drivers(registry: &mut ClassRegistry) {
     add(registry, orm::ATTRIBUTE_DRIVER, |arguments| {
+        // `array|ClassLocator $paths`
+        if let Some(locator) = orm::ClassLocatorObject::of(&argument(arguments, 0, "paths")) {
+            return orm::attribute_driver_of_locator(locator).map_err(|e| error(&e));
+        }
         let paths = array(arguments, orm::ATTRIBUTE_DRIVER, 0, "paths")?;
         orm::attribute_driver(&paths).map_err(|e| error(&e))
+    });
+    add(registry, orm::CLASS_NAMES, |arguments| {
+        let class_names = array(arguments, orm::CLASS_NAMES, 0, "classNames")?;
+        Ok(orm::class_names(&class_names))
     });
     add(registry, orm::SIMPLIFIED_XML_DRIVER, |arguments| {
         let prefixes = array(arguments, orm::SIMPLIFIED_XML_DRIVER, 0, "prefixes")?;
