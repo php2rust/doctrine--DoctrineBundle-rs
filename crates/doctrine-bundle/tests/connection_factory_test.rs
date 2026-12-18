@@ -1,9 +1,9 @@
 //! `ConnectionFactoryTest`: the parameters of the connections the
 //! factory creates, and the types the container gives it.
 //!
-//! `testDefaultCharsetNonMySql` is not ported: its `FakeConnection`
-//! wrapper class extends `Doctrine\DBAL\Connection`, which the DBAL port
-//! cannot subclass.
+//! `FakeConnection` (`class FakeConnection extends Connection`) is a
+//! wrapper class registered with the DBAL port, whose constructor counts
+//! its instances.
 //!
 //! Upstream: doctrine/doctrine-bundle tests/ConnectionFactoryTest.php
 
@@ -13,13 +13,16 @@
 )]
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicI64, Ordering};
 
 use doctrine_bundle::services::dbal::ConnectionFactory;
 use php_value::{Key, PhpArray, PhpString, Value, php_array};
 use php2rust_doctrine_dbal::platforms::AbstractPlatform;
 use php2rust_doctrine_dbal::schema::{DefaultSchemaManagerFactory, TypeObject};
 use php2rust_doctrine_dbal::types::{Type, get_type, has_type};
-use php2rust_doctrine_dbal::{Configuration, Connection, Exception, deprecations};
+use php2rust_doctrine_dbal::{
+    Configuration, Connection, Exception, WrapperClass, deprecations, register_wrapper_class,
+};
 use symfony_dependency_injection::service_locator::{LocatorEntry, ServiceLocator};
 
 /// `ConnectionFactoryConfigType::class`.
@@ -74,6 +77,45 @@ fn testConfigTypesAreRegisteredAsInstances() {
         get_type("global_config_type").expect("getType()").class(),
         CONFIG_TYPE
     );
+}
+
+/// `FakeConnection::class`.
+const FAKE_CONNECTION: &str = "Doctrine\\Bundle\\DoctrineBundle\\Tests\\FakeConnection";
+
+/// `FakeConnection::$creationCount`.
+static CREATION_COUNT: AtomicI64 = AtomicI64::new(0);
+
+/// `class FakeConnection extends Connection`, declared to the DBAL port:
+/// its constructor counts the instances (`++self::$creationCount`).
+fn declare_fake_connection() {
+    register_wrapper_class(WrapperClass {
+        name: FAKE_CONNECTION,
+        construct: |params, driver, config| {
+            CREATION_COUNT.fetch_add(1, Ordering::SeqCst);
+
+            Ok(Connection::new(params, driver, config))
+        },
+    });
+}
+
+#[test]
+fn testDefaultCharsetNonMySql() {
+    declare_fake_connection();
+    let factory = ConnectionFactory::new(None, None);
+    let params = php_array! {
+        "driverClass" => "Doctrine\\DBAL\\Driver\\PDO\\SQLite\\Driver",
+        "wrapperClass" => FAKE_CONNECTION,
+    };
+
+    let creation_count = CREATION_COUNT.load(Ordering::SeqCst);
+    let connection = factory
+        .create_connection(params, Some(configuration()), &PhpArray::new())
+        .expect("createConnection()");
+
+    assert!(connection.instance_of(FAKE_CONNECTION));
+    let params = connection.get_params();
+    assert_eq!(param(params, "charset"), &Value::from("utf8"));
+    assert_eq!(1 + creation_count, CREATION_COUNT.load(Ordering::SeqCst));
 }
 
 /// `(new ConnectionFactory())->createConnection($params, $this->configuration)`.

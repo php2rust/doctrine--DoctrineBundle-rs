@@ -3,7 +3,11 @@
 //! The ORM's entity manager returns its concrete metadata factory, unit of
 //! work and configuration, which cannot be stubbed: a test that stubs them
 //! runs on an `EntityManager` over an in-memory SQLite connection whose
-//! loaded metadata is set (`setMetadataFor()`). The stubbed
+//! loaded metadata is set (`setMetadataFor()`), or on a decorator of one
+//! ([`StubbedEntityManager`]) whose metadata factory is a subclass of the
+//! ORM's (`ClassMetadataFactory::new_subclass()`) and whose unit of work
+//! answers `getIdentityMap()` through its overrides. `newLazyGhost()` of
+//! `EntityManager` is `EntityManager::new_lazy_ghost()`. The stubbed
 //! `DebugDataHolder::getData()` is a `DebugDataHolder` that recorded the
 //! queries under a mocked clock: its `executionMS` is the duration of the
 //! query, in seconds, as the bridge's collector gives it, so the test's
@@ -21,13 +25,20 @@ use std::sync::Arc;
 
 use doctrine_bundle::data_collector::DoctrineDataCollector;
 use php_value::clock::{mock_at, usleep};
-use php_value::{Key, PhpArray, Thrown, Value, php_array};
+use php_value::object::StdClass;
+use php_value::{Key, Object, PhpArray, Thrown, Value, php_array};
 use php2rust_doctrine_dbal::DriverManager;
 use php2rust_doctrine_event_manager::EventManager;
 use php2rust_doctrine_orm::configuration::Configuration;
+use php2rust_doctrine_orm::decorator::{Decorated, EntityManagerDecorator};
 use php2rust_doctrine_orm::entity_manager::EntityManager;
+use php2rust_doctrine_orm::entity_manager_interface::EntityManagerInterface;
 use php2rust_doctrine_orm::mapping::ClassMetadata;
+use php2rust_doctrine_orm::mapping::class_metadata_factory::{
+    ClassMetadataFactory as OrmClassMetadataFactory, ClassMetadataFactorySubclass,
+};
 use php2rust_doctrine_orm::mapping::driver::AttributeDriver;
+use php2rust_doctrine_orm::unit_of_work::{UnitOfWork, UnitOfWorkOverrides};
 use php2rust_doctrine_persistence::mapping::AbstractClassMetadataFactory as _;
 use php2rust_doctrine_persistence::{
     ConnectionRegistry, ManagerRegistry, ObjectManager, ObjectRepository,
@@ -38,6 +49,7 @@ use symfony_http_foundation::response::Response;
 use symfony_http_kernel::data_collector::{DataCollectorInterface, LateDataCollectorInterface};
 
 const FIRST_ENTITY: &str = "TestBundle\\Test\\Entity\\Test1";
+const SECOND_ENTITY: &str = "TestBundle\\Test\\Entity\\Test2";
 
 /// `createStub(ManagerRegistry::class)`.
 struct StubRegistry {
@@ -122,12 +134,137 @@ fn create_collector(
     should_validate_schema: bool,
     debug_data_holder: Option<Arc<DebugDataHolder>>,
 ) -> DoctrineDataCollector {
+    create_collector_with(managers, should_validate_schema, debug_data_holder, &[])
+}
+
+/// `createCollector($managers, $shouldValidateSchema, $debugDataHolder,
+/// $secondLevelCacheManagers)`.
+fn create_collector_with(
+    managers: Vec<(String, Arc<dyn ObjectManager>)>,
+    should_validate_schema: bool,
+    debug_data_holder: Option<Arc<DebugDataHolder>>,
+    second_level_cache_managers: &[String],
+) -> DoctrineDataCollector {
     DoctrineDataCollector::new(
         Arc::new(StubRegistry { managers }),
         should_validate_schema,
         debug_data_holder,
-        &[],
+        second_level_cache_managers,
     )
+}
+
+/// `createStub(ClassMetadataFactory::class)`: `getLoadedMetadata()` and
+/// `getMetadataFor()` as the test configures them; `isTransient()` is
+/// `false`.
+struct StubClassMetadataFactory {
+    loaded_metadata: Vec<Arc<ClassMetadata>>,
+    metadata_for: Option<String>,
+}
+
+impl ClassMetadataFactorySubclass for StubClassMetadataFactory {
+    fn get_metadata_for(
+        &self,
+        this: &OrmClassMetadataFactory,
+        class_name: &str,
+    ) -> Result<Arc<ClassMetadata>, Thrown> {
+        self.metadata_for.as_ref().map_or_else(
+            || this.parent_get_metadata_for(class_name),
+            |message| {
+                Err(Thrown::new(
+                    "Doctrine\\Persistence\\Mapping\\MappingException",
+                    message.as_str(),
+                    0,
+                ))
+            },
+        )
+    }
+
+    fn is_transient(
+        &self,
+        _this: &OrmClassMetadataFactory,
+        _class_name: &str,
+    ) -> Result<bool, Thrown> {
+        Ok(false)
+    }
+
+    fn get_loaded_metadata(
+        &self,
+        _this: &OrmClassMetadataFactory,
+    ) -> Vec<(String, Arc<ClassMetadata>)> {
+        self.loaded_metadata
+            .iter()
+            .enumerate()
+            .map(|(i, metadata)| (i.to_string(), Arc::clone(metadata)))
+            .collect()
+    }
+}
+
+/// The unit of work's `getIdentityMap()`, stubbed.
+struct StubIdentityMap(Vec<(String, Vec<(String, Object)>)>);
+
+impl UnitOfWorkOverrides for StubIdentityMap {
+    fn get_identity_map(
+        &self,
+        _unit_of_work: &UnitOfWork,
+    ) -> Option<Vec<(String, Vec<(String, Object)>)>> {
+        Some(self.0.clone())
+    }
+}
+
+/// `createStub(EntityManagerInterface::class)` with `getMetadataFactory()`,
+/// `getConfiguration()` and `getUnitOfWork()` configured: a decorator of
+/// an [`entity_manager()`] whose factory is `factory` (`getClassMetadata()`
+/// and `isTransient()` ask it, as `SchemaValidator` asks the manager's
+/// factory) and whose unit of work gives `identity_map`.
+struct StubbedEntityManager {
+    wrapped: Arc<dyn EntityManagerInterface>,
+    factory: Arc<OrmClassMetadataFactory>,
+}
+
+impl StubbedEntityManager {
+    /// The stub, as the registry's manager.
+    fn stub(
+        factory: StubClassMetadataFactory,
+        identity_map: Vec<(String, Vec<(String, Object)>)>,
+    ) -> Arc<dyn ObjectManager> {
+        let wrapped: Arc<dyn EntityManagerInterface> = entity_manager();
+        wrapped
+            .get_unit_of_work()
+            .set_overrides(Some(Arc::new(StubIdentityMap(identity_map))));
+        Arc::new(Decorated(Self {
+            wrapped,
+            factory: Arc::new(OrmClassMetadataFactory::new_subclass(
+                "Doctrine\\ORM\\Mapping\\ClassMetadataFactory",
+                Arc::new(factory),
+            )),
+        }))
+    }
+}
+
+impl EntityManagerDecorator for StubbedEntityManager {
+    fn wrapped(&self) -> &Arc<dyn EntityManagerInterface> {
+        &self.wrapped
+    }
+
+    fn get_metadata_factory(&self) -> &Arc<OrmClassMetadataFactory> {
+        &self.factory
+    }
+
+    fn get_class_metadata(&self, class_name: &str) -> Result<Arc<ClassMetadata>, Thrown> {
+        self.factory.get_metadata_for(class_name)
+    }
+
+    fn is_transient(&self, class_name: &str) -> Result<bool, Thrown> {
+        self.factory.is_transient(class_name)
+    }
+}
+
+/// `new stdClass()`.
+fn std_class() -> Object {
+    match StdClass::object(PhpArray::new()) {
+        Value::Object(object) => object,
+        _ => unreachable!("an object"),
+    }
 }
 
 /// `createEntityMetadata($entityFQCN)`.
@@ -296,4 +433,101 @@ fn testGetGroupedQueriesExecutionPercent() {
     let second_item = &default[1];
     assert!((percent(second_item) - 33.333).abs() <= 0.001);
     assert_eq!(field(second_item, "sql"), Value::from("SELECT * FROM foo"));
+}
+
+#[test]
+fn testCollectEntities() {
+    let manager = StubbedEntityManager::stub(
+        StubClassMetadataFactory {
+            loaded_metadata: vec![
+                Arc::new(create_entity_metadata(FIRST_ENTITY)),
+                Arc::new(create_entity_metadata(SECOND_ENTITY)),
+                Arc::new(create_entity_metadata(FIRST_ENTITY)),
+            ],
+            metadata_for: None,
+        },
+        vec![
+            (FIRST_ENTITY.to_owned(), vec![("0".to_owned(), std_class())]),
+            (
+                SECOND_ENTITY.to_owned(),
+                vec![("0".to_owned(), std_class()), ("1".to_owned(), std_class())],
+            ),
+        ],
+    );
+    let mut collector = create_collector(
+        vec![("default".to_owned(), manager)],
+        true,
+        Some(Arc::new(DebugDataHolder::new())),
+    );
+
+    collect(&mut collector);
+
+    let entities = collector.get_entities();
+    let Some(Value::Array(default)) = entities.get(&Key::from("default")) else {
+        panic!("assertArrayHasKey('default', $entities)");
+    };
+    assert_eq!(default.len(), 2);
+    assert_eq!(collector.get_managed_entity_count(), 3);
+}
+
+#[test]
+fn testCollectReportsSecondLevelCacheOfUnusedLazyManagers() {
+    let config = Configuration::new();
+    config.set_metadata_driver_impl(Arc::new(
+        AttributeDriver::new(Vec::<String>::new(), true).unwrap(),
+    ));
+    let params = php_array! { "driver" => "pdo_sqlite", "memory" => true };
+    let connection = Arc::new(DriverManager::get_connection(params, None).unwrap());
+    let manager: Arc<dyn ObjectManager> = EntityManager::new_lazy_ghost(
+        connection,
+        config,
+        Arc::new(|_| panic!("The entity manager should not be initialized.")),
+    )
+    .unwrap();
+    let mut collector = create_collector_with(
+        vec![("default".to_owned(), manager)],
+        true,
+        None,
+        &["default".to_owned()],
+    );
+
+    collect(&mut collector);
+
+    assert!(collector.get_cache_enabled());
+    assert_eq!(
+        collector.get_cache_counts(),
+        php_array! { "puts" => 0, "hits" => 0, "misses" => 0 }
+    );
+}
+
+#[test]
+fn testLateCollectReportsMappingExceptions() {
+    let metadata = create_entity_metadata(FIRST_ENTITY);
+    metadata
+        .write()
+        .map_many_to_one(php_array! {
+            "fieldName" => "broken",
+            "targetEntity" => "stdClass",
+        })
+        .unwrap();
+    let manager = StubbedEntityManager::stub(
+        StubClassMetadataFactory {
+            loaded_metadata: vec![Arc::new(metadata)],
+            metadata_for: Some("Broken mapping.".to_owned()),
+        },
+        Vec::new(),
+    );
+    let mut collector = create_collector(vec![("default".to_owned(), manager)], true, None);
+
+    collect(&mut collector);
+    collector.late_collect();
+
+    assert_eq!(
+        collector.get_mapping_errors(),
+        php_array! {
+            "default" => php_array! {
+                FIRST_ENTITY => PhpArray::list([Value::from("Broken mapping.")]),
+            },
+        }
+    );
 }

@@ -45,6 +45,9 @@ use php2rust_doctrine_orm::mapping::typed_field_mapper::{
 };
 use php2rust_doctrine_orm::repository::RepositoryFactory;
 use php2rust_doctrine_orm::tools::attach_entity_listeners_listener::AttachEntityListenersListener;
+use php2rust_doctrine_orm::tools::console::{EntityManagerProvider, command as orm_commands};
+use symfony_console::application::SharedCommand;
+use symfony_console::command::command::Command;
 use symfony_dependency_injection::InvalidBehavior;
 use symfony_dependency_injection::class_metadata::{ClassMetadata, ClassRegistry};
 use symfony_dependency_injection::container_builder::container_of;
@@ -74,6 +77,7 @@ use crate::container::psr_container_of;
 use crate::dbal::{RegexSchemaAssetFilter, SchemaAssetsFilterManager};
 use crate::mapping::{ContainerEntityListenerResolver, EntityListenerServiceResolver};
 use crate::middleware::{BacktraceDebugDataHolder, DebugMiddleware};
+use crate::orm::ManagerRegistryAwareEntityManagerProvider;
 use crate::repository::ContainerRepositoryFactory;
 
 const CONNECTION_FACTORY: &str = "Doctrine\\Bundle\\DoctrineBundle\\ConnectionFactory";
@@ -197,6 +201,108 @@ fn add(
         .map_or_else(|| ClassMetadata::class(class), |c| (*c).clone())
         .with_constructor(constructor);
     registry.add_class(metadata);
+}
+
+/// An ORM console command of `doctrine.orm.command.entity_manager_provider`.
+type OrmCommand = fn(Arc<dyn EntityManagerProvider>) -> symfony_console::Result<Command>;
+
+/// The ORM console commands `config/orm.php` declares, with their
+/// `new $class($entityManagerProvider)`.
+const ORM_COMMANDS: &[(&str, OrmCommand)] = &[
+    (
+        orm_commands::clear_cache::metadata_command::CLASS,
+        orm_commands::clear_cache::MetadataCommand::command,
+    ),
+    (
+        orm_commands::clear_cache::query_command::CLASS,
+        orm_commands::clear_cache::QueryCommand::command,
+    ),
+    (
+        orm_commands::clear_cache::result_command::CLASS,
+        orm_commands::clear_cache::ResultCommand::command,
+    ),
+    (
+        orm_commands::clear_cache::collection_region_command::CLASS,
+        orm_commands::clear_cache::CollectionRegionCommand::command,
+    ),
+    (
+        orm_commands::clear_cache::entity_region_command::CLASS,
+        orm_commands::clear_cache::EntityRegionCommand::command,
+    ),
+    (
+        orm_commands::clear_cache::query_region_command::CLASS,
+        orm_commands::clear_cache::QueryRegionCommand::command,
+    ),
+    (
+        orm_commands::schema_tool::create_command::CLASS,
+        orm_commands::schema_tool::CreateCommand::command,
+    ),
+    (
+        orm_commands::schema_tool::drop_command::CLASS,
+        orm_commands::schema_tool::DropCommand::command,
+    ),
+    (
+        orm_commands::schema_tool::update_command::CLASS,
+        orm_commands::schema_tool::UpdateCommand::command,
+    ),
+    (
+        orm_commands::info_command::CLASS,
+        orm_commands::InfoCommand::command,
+    ),
+    (
+        orm_commands::mapping_describe_command::CLASS,
+        orm_commands::MappingDescribeCommand::command,
+    ),
+    (
+        orm_commands::run_dql_command::CLASS,
+        orm_commands::RunDqlCommand::command,
+    ),
+    (
+        orm_commands::validate_schema_command::CLASS,
+        orm_commands::ValidateSchemaCommand::command,
+    ),
+];
+
+/// The entity manager provider of the ORM console commands, and the
+/// commands.
+fn register_orm_commands(registry: &mut ClassRegistry) {
+    add(
+        registry,
+        ManagerRegistryAwareEntityManagerProvider::CLASS,
+        |arguments| {
+            let manager_registry = required(
+                arguments,
+                ManagerRegistryAwareEntityManagerProvider::CLASS,
+                0,
+                "managerRegistry",
+                "Doctrine\\Persistence\\ManagerRegistry",
+                registry::registry_of,
+            )?;
+            let provider: Arc<dyn EntityManagerProvider> = Arc::new(
+                ManagerRegistryAwareEntityManagerProvider::new(manager_registry),
+            );
+            Ok(ServiceObject::value(
+                ManagerRegistryAwareEntityManagerProvider::CLASS,
+                &["Doctrine\\ORM\\Tools\\Console\\EntityManagerProvider"],
+                provider,
+            ))
+        },
+    );
+    for &(class, command) in ORM_COMMANDS {
+        add(registry, class, move |arguments| {
+            let provider = required(
+                arguments,
+                class,
+                0,
+                "entityManagerProvider",
+                "Doctrine\\ORM\\Tools\\Console\\EntityManagerProvider",
+                ServiceObject::<dyn EntityManagerProvider>::of,
+            )?;
+            let command = command(provider)
+                .map_err(|e| Error::new(ErrorKind::Other(e.class().to_owned()), e.message()))?;
+            Ok(SharedCommand::new(command).to_value())
+        });
+    }
 }
 
 /// The methods of `ContainerEntityListenerResolver` the container calls.
@@ -411,7 +517,7 @@ fn register_middlewares(registry: &mut ClassRegistry) {
             "Psr\\Log\\LoggerInterface",
             logger_of,
         )?;
-        let middleware = LoggingMiddleware::new(Arc::new(dbal::DbalLogger(logger)));
+        let middleware = LoggingMiddleware::new(logger);
         Ok(middleware_value(
             LOGGING_MIDDLEWARE,
             MiddlewareService::Other(Arc::new(middleware)),
@@ -642,6 +748,7 @@ fn register_cache_adapters(registry: &mut ClassRegistry) {
 
 #[expect(clippy::too_many_lines, reason = "one constructor per service class")]
 fn register_orm(registry: &mut ClassRegistry) {
+    register_orm_commands(registry);
     add(registry, ORM_CONFIGURATION, |_| {
         Ok(ServiceObject::with_methods(
             ORM_CONFIGURATION,

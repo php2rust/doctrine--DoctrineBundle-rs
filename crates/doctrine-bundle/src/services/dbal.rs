@@ -45,7 +45,7 @@ use php2rust_doctrine_dbal::tools::DsnParser;
 use php2rust_doctrine_dbal::types::{ConversionError, PhpMappingType, Type, get_type_registry};
 use php2rust_doctrine_dbal::{
     Configuration, Connection, DriverManager, ParameterType, SchemaAssetsFilter,
-    StaticServerVersionProvider,
+    StaticServerVersionProvider, is_connection_class, new_connection,
 };
 use php2rust_doctrine_orm::run_now::run_now;
 use symfony_dependency_injection::container_interface::{ContainerProtected, InvalidBehavior};
@@ -341,7 +341,7 @@ impl ConnectionFactory {
             let mut wrapper_class = None;
             if let Some(class) = get(&params, "wrapperClass") {
                 let class = class.to_php_string().unwrap_or_default();
-                if class.as_bytes() != CONNECTION.as_bytes() {
+                if !is_subclass_of_connection(class.as_bytes()) {
                     return Err(Thrown::new(
                         "Doctrine\\DBAL\\Exception\\InvalidWrapperClass",
                         format!(
@@ -352,7 +352,9 @@ impl ConnectionFactory {
                     ));
                 }
                 wrapper_class = Some(class);
-                params.insert("wrapperClass", Value::Null);
+                // `$params['wrapperClass'] = null`: DBAL's `isset()` sees no
+                // wrapper class (the DBAL port reads a null one as a class).
+                params.remove(&Key::from("wrapperClass"));
             }
 
             let connection = DriverManager::get_connection(params, config.clone())
@@ -384,11 +386,16 @@ impl ConnectionFactory {
                 }
             }
 
-            if let Some(class) = wrapper_class {
-                params.insert("wrapperClass", Value::String(class));
-            }
+            let wrapper_class = wrapper_class.map_or_else(
+                || PhpString::from(CONNECTION),
+                |class| {
+                    params.insert("wrapperClass", Value::String(class.clone()));
+                    class
+                },
+            );
 
-            Connection::new(params, driver, config)
+            new_connection(wrapper_class.as_bytes(), params, driver, config)
+                .map_err(|e| dbal_error(&e))?
         } else {
             DriverManager::get_connection(params, config).map_err(|e| dbal_error(&e))?
         };
@@ -458,6 +465,14 @@ impl ConnectionFactory {
 }
 
 /// `$params['serverVersion'] ?? $params['primary']['serverVersion'] ?? ''`.
+/// `is_subclass_of($class, Connection::class)`: a class that extends
+/// `Connection` (`PrimaryReadReplicaConnection` or a registered wrapper
+/// class), not `Connection` itself.
+fn is_subclass_of_connection(class: &[u8]) -> bool {
+    let class = class.strip_prefix(b"\\").unwrap_or(class);
+    is_connection_class(class) && !class.eq_ignore_ascii_case(CONNECTION.as_bytes())
+}
+
 fn server_version(params: &PhpArray) -> String {
     let version = get(params, "serverVersion")
         .cloned()
@@ -844,34 +859,3 @@ pub const MIDDLEWARE_METHODS: &[Method<MiddlewareService>] = &[(
         Ok(Value::Null)
     },
 )];
-
-/// The container's logger as the logger of DBAL's logging middleware
-/// (another revision of psr-log, the same interface).
-pub struct DbalLogger(pub Arc<dyn psr_log::LoggerInterface>);
-
-impl dbal_psr_log::LoggerInterface for DbalLogger {
-    fn log(&self, level: dbal_psr_log::LogLevel, message: &str, context: dbal_psr_log::Context) {
-        let level = match level {
-            dbal_psr_log::LogLevel::Emergency => psr_log::LogLevel::Emergency,
-            dbal_psr_log::LogLevel::Alert => psr_log::LogLevel::Alert,
-            dbal_psr_log::LogLevel::Critical => psr_log::LogLevel::Critical,
-            dbal_psr_log::LogLevel::Error => psr_log::LogLevel::Error,
-            dbal_psr_log::LogLevel::Warning => psr_log::LogLevel::Warning,
-            dbal_psr_log::LogLevel::Notice => psr_log::LogLevel::Notice,
-            dbal_psr_log::LogLevel::Info => psr_log::LogLevel::Info,
-            dbal_psr_log::LogLevel::Debug => psr_log::LogLevel::Debug,
-        };
-        let context = context
-            .into_iter()
-            .map(|(key, value)| {
-                let value = match value {
-                    dbal_psr_log::ContextValue::String(s) => psr_log::ContextValue::String(s),
-                    dbal_psr_log::ContextValue::Exception(e) => psr_log::ContextValue::Exception(e),
-                    dbal_psr_log::ContextValue::Value(v) => psr_log::ContextValue::Value(v),
-                };
-                (key, value)
-            })
-            .collect();
-        self.0.log(level, message, context);
-    }
-}

@@ -21,6 +21,10 @@ use doctrine_bundle::services::registry::{Registry, RegistryService, registry_of
 use php_value::{Object, PhpArray, Thrown, Value, php_array};
 use php2rust_doctrine_dbal::{Configuration, Connection};
 use php2rust_doctrine_orm::entity_manager_interface::entity_manager_of;
+use php2rust_doctrine_orm::mapping::class_metadata_factory::{
+    ClassMetadataFactory as OrmClassMetadataFactory, ClassMetadataFactorySubclass,
+    register_class_metadata_factory_class,
+};
 use php2rust_doctrine_orm::object::construct;
 use php2rust_doctrine_orm::run_now::run_now;
 use php2rust_doctrine_persistence::mapping::{ClassMetadata, ClassMetadataFactory};
@@ -456,6 +460,41 @@ fn testGetManagerForClassDoesNotInitializeManagersThatDoNotMapTheClass() {
         &em,
         registry
             .get_manager_for_class(TEST_DEFAULT_REPO_ENTITY_PROXY)
+            .unwrap()
+    ));
+}
+
+/// `CustomClassMetadataFactory::class`.
+const CUSTOM_CLASS_METADATA_FACTORY: &str = "Doctrine\\Bundle\\DoctrineBundle\\Tests\\DependencyInjection\\Fixtures\\CustomClassMetadataFactory";
+
+/// `class CustomClassMetadataFactory extends ClassMetadataFactory` (the
+/// ORM's).
+struct CustomClassMetadataFactory;
+
+impl ClassMetadataFactorySubclass for CustomClassMetadataFactory {
+    fn is_transient(
+        &self,
+        this: &OrmClassMetadataFactory,
+        class_name: &str,
+    ) -> Result<bool, Thrown> {
+        Ok(class_name != "stdClass" && this.parent_is_transient(class_name)?)
+    }
+}
+
+#[test]
+fn testGetManagerForClassUsesCustomMetadataFactories() {
+    register_class_metadata_factory_class(
+        CUSTOM_CLASS_METADATA_FACTORY,
+        Arc::new(|| Arc::new(CustomClassMetadataFactory)),
+    );
+
+    let container =
+        boot_kernel(php_array!["class_metadata_factory_name" => CUSTOM_CLASS_METADATA_FACTORY]);
+
+    assert!(same_manager(
+        &get(&container, "doctrine.orm.default_entity_manager"),
+        doctrine(&container)
+            .get_manager_for_class("stdClass")
             .unwrap()
     ));
 }

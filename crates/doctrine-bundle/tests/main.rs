@@ -20,6 +20,9 @@ mod cache_warmer {
 mod command {
     mod create_database_doctrine_test;
     mod drop_database_doctrine_test;
+    mod proxy {
+        mod info_doctrine_command_test;
+    }
     mod support;
 }
 mod compiler {
@@ -28,6 +31,7 @@ mod compiler {
     mod entity_auto_discovery_pass_test;
     mod entity_listener_pass_test;
     mod entity_value_resolver_expression_language_provider_pass_test;
+    mod id_generator_pass_test;
     mod middleware_pass_test;
     mod register_dbal_type_pass_test;
     mod remove_logging_middleware_pass_test;
@@ -60,6 +64,7 @@ mod property_info {
     mod doctrine_extractor_test;
 }
 mod registry_test;
+mod service_repository_test;
 mod repository {
     mod container_repository_factory_test;
     mod service_entity_repository_test;

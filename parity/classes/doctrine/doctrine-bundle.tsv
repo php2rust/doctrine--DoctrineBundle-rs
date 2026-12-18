@@ -36,7 +36,7 @@ src/DependencyInjection/Configuration.php	Configuration	667	ported	crates/doctri
 src/DependencyInjection/DoctrineExtension.php	DoctrineExtension	1088	ported	crates/doctrine-bundle/src/dependency_injection/doctrine_extension.rs
 src/DoctrineBundle.php	DoctrineBundle	116	ported	crates/doctrine-bundle/src/doctrine_bundle.rs
 src/ManagerConfigurator.php	ManagerConfigurator	36	ported	crates/doctrine-bundle/src/services/orm.rs
-src/Mapping/ClassMetadataFactory.php	ClassMetadataFactory	22	pending	
+src/Mapping/ClassMetadataFactory.php	ClassMetadataFactory	22	ported	crates/doctrine-bundle/src/mapping/class_metadata_factory.rs
 src/Mapping/ContainerEntityListenerResolver.php	ContainerEntityListenerResolver	62	ported	crates/doctrine-bundle/src/mapping/container_entity_listener_resolver.rs
 src/Mapping/EntityListenerServiceResolver.php	EntityListenerServiceResolver	7	ported	crates/doctrine-bundle/src/mapping/entity_listener_service_resolver.rs
 src/Mapping/MappingDriver.php	MappingDriver	41	ported	crates/doctrine-bundle/src/services/orm.rs
@@ -44,7 +44,7 @@ src/Middleware/BacktraceDebugDataHolder.php	BacktraceDebugDataHolder	54	ported	c
 src/Middleware/ConnectionNameAwareInterface.php	ConnectionNameAwareInterface	6	ported	crates/doctrine-bundle/src/middleware/mod.rs
 src/Middleware/DebugMiddleware.php	DebugMiddleware	26	ported	crates/doctrine-bundle/src/middleware/debug_middleware.rs
 src/Middleware/IdleConnectionMiddleware.php	IdleConnectionMiddleware	28	ported	crates/doctrine-bundle/src/services/dbal.rs
-src/Orm/ManagerRegistryAwareEntityManagerProvider.php	ManagerRegistryAwareEntityManagerProvider	33	pending	
+src/Orm/ManagerRegistryAwareEntityManagerProvider.php	ManagerRegistryAwareEntityManagerProvider	33	ported	crates/doctrine-bundle/src/orm/manager_registry_aware_entity_manager_provider.rs
 src/PropertyInfo/DoctrineExtractor.php	DoctrineExtractor	58	ported	crates/doctrine-bundle/src/services/property_info.rs
 src/Registry.php	Registry	106	ported	crates/doctrine-bundle/src/services/registry.rs
 src/Repository/ContainerRepositoryFactory.php	ContainerRepositoryFactory	60	ported	crates/doctrine-bundle/src/repository/container_repository_factory.rs

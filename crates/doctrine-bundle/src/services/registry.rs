@@ -9,9 +9,10 @@
 //! object and a manager the bridge's `ObjectManagerObject`. A lazy
 //! entity manager service is the container's lazy proxy
 //! (`isUninitialized()` asks it); the registry hands out the manager it
-//! proxies, initialized. Resetting a manager removes the built service,
-//! so that the next `get()` builds a new one (PHP resets the lazy object
-//! in place).
+//! proxies, initialized. Resetting a manager of a compiled container
+//! resets its lazy proxy in place, as PHP resets the lazy object (the
+//! bridge's `reset_container_service()`); on another container, the
+//! built service is removed, so that the next `get()` builds a new one.
 //!
 //! `new ReflectionClass($class)`: a class persistence's class registry
 //! declares is reflected there; another class the application's class
@@ -44,8 +45,11 @@ use symfony_dependency_injection::service_locator::ServiceLocator;
 use symfony_dependency_injection::service_object::{
     initialize_lazy_object, is_uninitialized_lazy_object,
 };
+use symfony_dependency_injection::{Container as DiContainer, object};
 use symfony_doctrine_bridge::form::values::ObjectManagerObject;
-use symfony_doctrine_bridge::manager_registry::{ManagerContainer, ManagerRegistry};
+use symfony_doctrine_bridge::manager_registry::{
+    ManagerContainer, ManagerRegistry, reset_container_service,
+};
 use symfony_doctrine_bridge::manager_registry_object::{ManagerRegistryObject, Method};
 
 use super::dbal::ConnectionService;
@@ -102,8 +106,33 @@ impl ManagerContainer for Container {
     }
 
     fn reset(&self, id: &str) -> Result<(), Thrown> {
-        // A lazy manager is reset in place in PHP; here the next get()
-        // builds a new one.
+        // The ORM's entity manager is reset in place as a lazy ghost, as
+        // PHP resets the lazy object: the services that hold it (a
+        // decorator) keep it.
+        let value = self
+            .0
+            .get(id, InvalidBehavior::Exception)
+            .map_err(|e| Thrown::new(e.class(), e.message(), e.code()))?
+            .unwrap_or_default();
+        if is_uninitialized_lazy_object(&value) {
+            return Ok(());
+        }
+        let value = initialize_lazy_object(&value)
+            .map_err(|e| Thrown::new(e.class(), e.message(), e.code()))?;
+        if let Some(manager) = ObjectManagerObject::entity_manager_of(&value)
+            && let Some(entity_manager) = manager.as_entity_manager()
+        {
+            if !entity_manager.is_uninitialized_lazy_object() {
+                entity_manager.reset_as_lazy_ghost(Arc::new(|_| Ok(())));
+            }
+            return Ok(());
+        }
+        // A compiled container resets another lazy manager in place;
+        // another container builds a new one at the next get().
+        let this = self.0.to_value();
+        if let Some(container) = object::downcast::<DiContainer>(&this) {
+            return reset_container_service(container, id);
+        }
         let _ = self.0.set(id, None);
         Ok(())
     }
@@ -230,7 +259,17 @@ impl Registry {
             .container
             .get(service_id, InvalidBehavior::Exception)
             .map_err(|e| Thrown::new(e.class(), e.message(), e.code()))?;
-        Ok(manager.is_some_and(|manager| is_uninitialized_lazy_object(&manager)))
+        let Some(manager) = manager else {
+            return Ok(false);
+        };
+        if is_uninitialized_lazy_object(&manager) {
+            return Ok(true);
+        }
+        // An entity manager reset as a lazy ghost.
+        let manager = initialize_lazy_object(&manager)
+            .map_err(|e| Thrown::new(e.class(), e.message(), e.code()))?;
+        Ok(ObjectManagerObject::entity_manager_of(&manager)
+            .is_some_and(|manager| manager.is_uninitialized_lazy_object()))
     }
 }
 
