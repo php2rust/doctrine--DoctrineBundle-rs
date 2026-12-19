@@ -228,8 +228,7 @@ pub fn simplified_xml_driver(
 /// `Doctrine\ORM\Mapping\Driver\XmlDriver`.
 pub const XML_DRIVER: &str = "Doctrine\\ORM\\Mapping\\Driver\\XmlDriver";
 /// `Doctrine\Persistence\Mapping\Driver\SymfonyFileLocator`.
-pub const SYMFONY_FILE_LOCATOR: &str =
-    "Doctrine\\Persistence\\Mapping\\Driver\\SymfonyFileLocator";
+pub const SYMFONY_FILE_LOCATOR: &str = "Doctrine\\Persistence\\Mapping\\Driver\\SymfonyFileLocator";
 
 /// A file locator object.
 pub type FileLocatorObject = ServiceObject<dyn FileLocator>;

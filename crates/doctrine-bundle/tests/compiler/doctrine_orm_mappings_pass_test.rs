@@ -20,7 +20,7 @@ use php2rust_doctrine_orm::mapping::ClassMetadata;
 use php2rust_doctrine_orm::mapping::driver::AttributeDriver;
 use php2rust_doctrine_persistence::mapping::RuntimeReflectionService;
 use php2rust_doctrine_persistence::mapping::driver::{
-    Included, MappingDriver, MappingDriverChain, register_mapping_file,
+    Included, MappingDriverChain, register_mapping_file,
 };
 use serde_json::{Value as Json, json};
 use symfony_dependency_injection::compiler::{CompilerPassInterface, Pass, PassType};
@@ -241,6 +241,7 @@ fn declare_php_mapping() {
                     php_array! { "fieldName" => "id", "type" => "integer", "id" => true },
                 )?;
                 metadata.map_field(php_array! { "fieldName" => "title", "type" => "string" })?;
+                drop(metadata);
             }
             Ok(Included::Value(Value::from(1)))
         }),

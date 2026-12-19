@@ -93,10 +93,7 @@ impl DoctrineOrmMappingsPass {
         let (map, namespaces) = namespace_map(namespaces);
         let locator = Definition::new(
             Some(SYMFONY_FILE_LOCATOR),
-            PhpArray::list([
-                Value::from(map),
-                Value::from(".orm.xml"),
-            ]),
+            PhpArray::list([Value::from(map), Value::from(".orm.xml")]),
         );
         let driver = Definition::new(
             Some(XML_DRIVER),
