@@ -59,7 +59,7 @@ use symfony_dependency_injection::exception::{Error, ErrorKind, Result};
 use symfony_dependency_injection::logger_object::logger_of;
 use symfony_dependency_injection::service_locator::ServiceLocator;
 use symfony_doctrine_bridge::container_aware_event_manager::{
-    ContainerAwareEventManager, InitialListener, ListenerRef,
+    ContainerAwareEventManager, InitialListener, ListenerLocator, ListenerRef,
 };
 use symfony_doctrine_bridge::{id_generator, types as bridge_types};
 use symfony_event_dispatcher::EventSubscriber;
@@ -353,6 +353,8 @@ pub fn register_classes(registry: &mut ClassRegistry) {
     bridge::register_classes(registry);
     bridge_types::register_classes(registry);
     id_generator::register_classes(registry);
+    // `new $class()` of the ORM, for a generator that is no service.
+    id_generator::register();
 }
 
 /// `ConnectionFactory`'s `?ServiceProviderInterface $types`.
@@ -1086,7 +1088,6 @@ fn register_listeners(registry: &mut ClassRegistry) {
     add(registry, ContainerAwareEventManager::CLASS, |arguments| {
         let class = ContainerAwareEventManager::CLASS;
         let locator = listener_container(&argument(arguments, 0, "container"), class)?;
-        let mut events: Vec<String> = Vec::new();
         let mut listeners = Vec::new();
         for entry in array(arguments, class, 1, "listeners")?.values() {
             let Value::Array(entry) = entry else {
@@ -1097,11 +1098,6 @@ fn register_listeners(registry: &mut ClassRegistry) {
             match (values.next(), values.next()) {
                 (Some(Value::Array(names)), Some(Value::String(id))) => {
                     let names: Vec<String> = names.values().map(string).collect();
-                    for name in &names {
-                        if !events.contains(name) {
-                            events.push(name.clone());
-                        }
-                    }
                     listeners.push(InitialListener::Listener(
                         names,
                         ListenerRef::Service(id.to_string_lossy().into_owned()),
@@ -1132,14 +1128,11 @@ fn register_listeners(registry: &mut ClassRegistry) {
                     )) as ListenerError
                 })
         };
-        let manager = ContainerAwareEventManager::new(Arc::new(locate), listeners);
+        let locate: ListenerLocator = Arc::new(locate);
         Ok(ServiceObject::value(
             class,
             &["Doctrine\\Common\\EventManager"],
-            Arc::new(EventManagerService {
-                manager: Arc::new(manager),
-                events,
-            }),
+            Arc::new(EventManagerService::new(&locate, listeners)),
         ))
     });
     add(registry, ATTACH_ENTITY_LISTENERS, |_| {

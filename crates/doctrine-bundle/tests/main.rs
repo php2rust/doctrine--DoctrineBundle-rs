@@ -51,6 +51,7 @@ mod dbal {
 mod di_support;
 mod doctrine_extension_test;
 mod dump;
+mod event_manager_test;
 mod extension_recorded;
 mod lock_store_schema_listener_test;
 mod mapping {
