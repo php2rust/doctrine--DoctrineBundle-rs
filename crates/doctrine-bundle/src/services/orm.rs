@@ -14,6 +14,8 @@
 //!   asked for), as in PHP. Each entity manager has its own list, so a
 //!   listener added to or removed from one is not for the others of the
 //!   same connection, nor for the event manager service.
+//!   `getAllListeners()` gives the object that removes a listener; the
+//!   service itself does not.
 //! - The schema listeners of the cache, lock and remember-me stores do
 //!   nothing: they only add tables for stores of those kinds, which are
 //!   not ported.
