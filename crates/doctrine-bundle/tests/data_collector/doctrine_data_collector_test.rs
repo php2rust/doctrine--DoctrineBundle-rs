@@ -131,7 +131,7 @@ fn entity_manager() -> Arc<EntityManager> {
     ));
     let params = php_array! { "driver" => "pdo_sqlite", "memory" => true };
     let connection = Arc::new(DriverManager::get_connection(params, None).unwrap());
-    EntityManager::create(connection, config, Some(EventManager::new())).unwrap()
+    EntityManager::create(connection, config, Some(Arc::new(EventManager::new()))).unwrap()
 }
 
 /// `createCollector($managers, $shouldValidateSchema, $debugDataHolder)`.
@@ -538,6 +538,7 @@ fn testCollectReportsSecondLevelCacheOfUnusedLazyManagers() {
     let manager: Arc<dyn ObjectManager> = EntityManager::new_lazy_ghost(
         connection,
         config,
+        None,
         Arc::new(|_| panic!("The entity manager should not be initialized.")),
     )
     .unwrap();

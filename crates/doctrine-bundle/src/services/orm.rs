@@ -7,15 +7,6 @@
 //! manager and the entity manager.
 //!
 //! Rust differences:
-//! - The ORM's entity manager takes doctrine/event-manager's
-//!   `EventManager`, not the bridge's `ContainerAwareEventManager`: it
-//!   gets each listener service as a listener of its own, which makes
-//!   the service when the event is first dispatched (or its class is
-//!   asked for), as in PHP. Each entity manager has its own list, so a
-//!   listener added to or removed from one is not for the others of the
-//!   same connection, nor for the event manager service.
-//!   `getAllListeners()` gives the object that removes a listener; the
-//!   service itself does not.
 //! - The schema listeners of the cache, lock and remember-me stores do
 //!   nothing: they only add tables for stores of those kinds, which are
 //!   not ported.
@@ -37,7 +28,7 @@ use std::sync::{Arc, Mutex, OnceLock, Weak};
 
 use php_value::{PhpArray, PhpObject, Thrown, Value};
 use php2rust_doctrine_event_manager::{
-    EventArgs, EventListener, EventListenerRegistry, EventManager, ListenerError,
+    EventArgs, EventListener, EventManagerInterface, ListenerError,
 };
 use php2rust_doctrine_orm::cache::pool::{ArrayAdapter, CacheItemPool};
 use php2rust_doctrine_orm::cache::{CacheConfiguration, CacheFactory, RegionsConfiguration};
@@ -59,15 +50,13 @@ use php2rust_doctrine_orm::tools::ResolveTargetEntityListener;
 use php2rust_doctrine_orm::tools::attach_entity_listeners_listener::AttachEntityListenersListener;
 use php2rust_doctrine_persistence::mapping::ClassMetadata;
 use php2rust_doctrine_persistence::mapping::driver::{
-    ClassLocator, ClassNames, FileDriver, MappingDriver, MappingDriverChain,
+    ClassLocator, ClassNames, FileDriver, FileDriverLocator, FileLocator, MappingDriver,
+    MappingDriverChain, PHPDriver, StaticPHPDriver, StaticPHPDriverPaths, SymfonyFileLocator,
 };
 use symfony_dependency_injection::class_metadata::{ClassRegistry, GhostInitializer};
 use symfony_dependency_injection::exception::to_thrown;
 use symfony_dependency_injection::service_locator::ServiceLocator;
 use symfony_dependency_injection::service_object;
-use symfony_doctrine_bridge::container_aware_event_manager::{
-    ContainerAwareEventManager, InitialListener, ListenerLocator, ListenerRef,
-};
 use symfony_doctrine_bridge::form::values::ObjectManagerObject;
 
 use super::classes::declare_class;
@@ -223,6 +212,102 @@ pub fn simplified_xml_driver(
         XML_DRIVER_METHODS,
     ))
 }
+
+/// `Doctrine\ORM\Mapping\Driver\XmlDriver`.
+pub const XML_DRIVER: &str = "Doctrine\\ORM\\Mapping\\Driver\\XmlDriver";
+/// `Doctrine\Persistence\Mapping\Driver\SymfonyFileLocator`.
+pub const SYMFONY_FILE_LOCATOR: &str = "Doctrine\\Persistence\\Mapping\\Driver\\SymfonyFileLocator";
+
+/// A file locator object.
+pub type FileLocatorObject = ServiceObject<dyn FileLocator>;
+
+/// `new SymfonyFileLocator($prefixes, $fileExtension, $nsSeparator)`.
+pub fn symfony_file_locator(
+    prefixes: &PhpArray,
+    file_extension: Option<&str>,
+    ns_separator: &str,
+) -> Result<Value, Thrown> {
+    let locator = SymfonyFileLocator::new(string_map(prefixes), file_extension, ns_separator)?;
+    let locator: Arc<dyn FileLocator> = Arc::new(locator);
+    Ok(FileLocatorObject::value(
+        SYMFONY_FILE_LOCATOR,
+        &["Doctrine\\Persistence\\Mapping\\Driver\\FileLocator"],
+        locator,
+    ))
+}
+
+/// `(array) $paths`, as strings.
+fn paths(value: &Value) -> Option<Vec<String>> {
+    match value {
+        Value::Array(paths) => Some(paths.values().map(string).collect()),
+        Value::String(_) => Some(vec![string(value)]),
+        _ => None,
+    }
+}
+
+/// A `string|array|FileLocator $locator`; `None` for another type.
+#[must_use]
+pub fn file_driver_locator(value: &Value) -> Option<FileDriverLocator> {
+    FileLocatorObject::of(value)
+        .map(FileDriverLocator::Locator)
+        .or_else(|| paths(value).map(FileDriverLocator::Paths))
+}
+
+/// An `array|string|ClassLocator $paths`; `None` for another type.
+#[must_use]
+pub fn static_php_driver_paths(value: &Value) -> Option<StaticPHPDriverPaths> {
+    ClassLocatorObject::of(value)
+        .map(StaticPHPDriverPaths::Locator)
+        .or_else(|| paths(value).map(StaticPHPDriverPaths::Paths))
+}
+
+/// `new XmlDriver($locator, $fileExtension, $isXsdValidationEnabled)`.
+#[must_use]
+pub fn xml_driver(
+    locator: FileDriverLocator,
+    file_extension: &str,
+    is_xsd_validation_enabled: bool,
+) -> Value {
+    let driver: Arc<dyn MappingDriver> = Arc::new(XmlDriver::create(
+        locator,
+        file_extension,
+        is_xsd_validation_enabled,
+    ));
+    DriverObject::with_methods(XML_DRIVER, DRIVER_INTERFACES, driver, XML_DRIVER_METHODS)
+}
+
+/// `new PHPDriver($locator)`.
+#[must_use]
+pub fn php_driver(locator: FileDriverLocator) -> Value {
+    let driver: Arc<dyn MappingDriver> = Arc::new(PHPDriver::new(locator));
+    DriverObject::with_methods(
+        PHPDriver::CLASS,
+        DRIVER_INTERFACES,
+        driver,
+        PHP_DRIVER_METHODS,
+    )
+}
+
+/// `new StaticPHPDriver($paths)`.
+#[must_use]
+pub fn static_php_driver(paths: StaticPHPDriverPaths) -> Value {
+    let driver: Arc<dyn MappingDriver> = Arc::new(StaticPHPDriver::new(paths));
+    DriverObject::value(StaticPHPDriver::CLASS, DRIVER_INTERFACES, driver)
+}
+
+const PHP_DRIVER_METHODS: &[Method<dyn MappingDriver>] =
+    &[("setGlobalBasename", |driver, args| {
+        let file = string_arg(
+            args,
+            "Doctrine\\Persistence\\Mapping\\Driver\\FileDriver::setGlobalBasename",
+            0,
+            "file",
+        )?;
+        if let Some(driver) = driver.downcast_ref::<PHPDriver>() {
+            driver.set_global_basename(&file);
+        }
+        Ok(Value::Null)
+    })];
 
 const XML_DRIVER_METHODS: &[Method<dyn MappingDriver>] =
     &[("setGlobalBasename", |driver, args| {
@@ -928,144 +1013,6 @@ impl EventListener for SchemaListener {
     }
 }
 
-/// The event manager service: the bridge's manager, and its listeners as
-/// the entity managers get them.
-pub struct EventManagerService {
-    /// The bridge's manager.
-    pub manager: Arc<ContainerAwareEventManager>,
-    /// The events and the listener of each entry the constructor got.
-    listeners: Vec<(Vec<String>, Arc<dyn EventListener>)>,
-}
-
-/// A listener service: the bridge's manager with that one listener, which
-/// makes the service when an event first needs it.
-struct ListenerService {
-    id: String,
-    events: Vec<String>,
-    manager: ContainerAwareEventManager,
-}
-
-/// A listener service as a listener of the ORM's `EventManager`.
-struct LazyListener {
-    /// The listener services of the same event manager.
-    services: Arc<[ListenerService]>,
-    index: usize,
-    class: OnceLock<String>,
-}
-
-impl EventListener for LazyListener {
-    fn call(&self, event_name: &str, event_args: &dyn EventArgs) -> Result<(), ListenerError> {
-        // `initializeListeners()` makes all listeners of an event before
-        // it calls the first one.
-        for service in &*self.services {
-            if service.events.iter().any(|event| event == event_name) {
-                service.manager.try_get_listeners(event_name)?;
-            }
-        }
-        self.services[self.index]
-            .manager
-            .try_dispatch_event(event_name, Some(event_args))
-    }
-
-    /// The service's class: this makes the service, as PHP's
-    /// `getAllListeners()` does. Its id when it cannot be made.
-    fn class(&self) -> &str {
-        self.class.get_or_init(|| {
-            let service = &self.services[self.index];
-            service
-                .events
-                .first()
-                .and_then(|event| service.manager.try_get_listeners(event).ok())
-                .and_then(|listeners| listeners.first().map(|(_, l)| l.class().to_owned()))
-                .unwrap_or_else(|| service.id.clone())
-        })
-    }
-}
-
-impl EventManagerService {
-    /// `new ContainerAwareEventManager($container, $listeners)`.
-    #[must_use]
-    pub fn new(container: &ListenerLocator, listeners: Vec<InitialListener>) -> Self {
-        // `(id, events)` of each service; each entry's service or object.
-        let mut services: Vec<(String, Vec<String>)> = Vec::new();
-        let mut entries = Vec::new();
-        for listener in &listeners {
-            let (events, id) = match listener {
-                InitialListener::Listener(events, ListenerRef::Service(id)) => (events, id),
-                InitialListener::Listener(events, ListenerRef::Object(object)) => {
-                    entries.push((events.clone(), Err(Arc::clone(object))));
-                    continue;
-                }
-                InitialListener::Other(_) => continue,
-            };
-            let index = services
-                .iter()
-                .position(|(known, _)| known == id)
-                .unwrap_or_else(|| {
-                    services.push((id.clone(), Vec::new()));
-                    services.len() - 1
-                });
-            services[index].1.extend(events.iter().cloned());
-            entries.push((events.clone(), Ok(index)));
-        }
-        // A subscriber is refused on first use, whichever listener that is.
-        let refused: Vec<InitialListener> = listeners
-            .iter()
-            .filter(|listener| matches!(listener, InitialListener::Other(_)))
-            .cloned()
-            .collect();
-        let services: Arc<[ListenerService]> = services
-            .into_iter()
-            .map(|(id, events)| {
-                let mut listeners = refused.clone();
-                listeners.push(InitialListener::Listener(
-                    events.clone(),
-                    ListenerRef::Service(id.clone()),
-                ));
-                ListenerService {
-                    manager: ContainerAwareEventManager::new(Arc::clone(container), listeners),
-                    id,
-                    events,
-                }
-            })
-            .collect();
-        let lazy: Vec<Arc<dyn EventListener>> = (0..services.len())
-            .map(|index| {
-                Arc::new(LazyListener {
-                    services: Arc::clone(&services),
-                    index,
-                    class: OnceLock::new(),
-                }) as Arc<dyn EventListener>
-            })
-            .collect();
-        Self {
-            manager: Arc::new(ContainerAwareEventManager::new(
-                Arc::clone(container),
-                listeners,
-            )),
-            listeners: entries
-                .into_iter()
-                .map(|(events, listener)| {
-                    let listener = listener.map_or_else(|object| object, |i| Arc::clone(&lazy[i]));
-                    (events, listener)
-                })
-                .collect(),
-        }
-    }
-
-    /// The event manager the ORM's entity manager gets: each listener is
-    /// listed and removed on its own.
-    #[must_use]
-    pub fn event_manager(&self) -> EventManager {
-        let mut manager = EventManager::new();
-        for (events, listener) in &self.listeners {
-            let events: Vec<&str> = events.iter().map(String::as_str).collect();
-            manager.add_event_listener(&events, Arc::clone(listener));
-        }
-        manager
-    }
-}
-
 /// `ReflectionClass::isUninitializedLazyObject($object)` of a service: a
 /// lazy proxy not initialized yet, or the ORM's lazy ghost of an entity
 /// manager (`EntityManager::is_uninitialized_lazy_object()`).
@@ -1077,13 +1024,13 @@ pub fn is_uninitialized_lazy_object(object: &Value) -> bool {
 
 /// `newLazyGhost()` of `new EntityManager($conn, $config, $eventManager)`.
 ///
-/// It is the ORM's lazy ghost over `$conn` and `$config`
-/// (`EntityManager::new_lazy_ghost()`). Its initializer gives it `$eventManager`, as the constructor would, then
-/// runs the container's `initializer` on it.
+/// It is the ORM's lazy ghost over `$conn`, `$config` and `$eventManager`
+/// (`EntityManager::new_lazy_ghost()`). Its initializer runs the
+/// container's `initializer` on it.
 pub fn entity_manager_ghost(
     connection: Arc<php2rust_doctrine_dbal::Connection>,
     config: &Configuration,
-    event_manager: Option<Arc<EventManagerService>>,
+    event_manager: Option<Arc<dyn EventManagerInterface>>,
     initializer: GhostInitializer,
 ) -> Result<Value, Thrown> {
     let this: Arc<OnceLock<Weak<EntityManager>>> = Arc::default();
@@ -1091,10 +1038,8 @@ pub fn entity_manager_ghost(
     let em = EntityManager::new_lazy_ghost(
         connection,
         config.clone(),
-        Arc::new(move |em: &EntityManager| {
-            if let Some(event_manager) = &event_manager {
-                em.with_event_manager(|manager| *manager = event_manager.event_manager());
-            }
+        event_manager,
+        Arc::new(move |_: &EntityManager| {
             let Some(em) = ghost.get().and_then(Weak::upgrade) else {
                 return Ok(());
             };
@@ -1111,13 +1056,9 @@ pub fn entity_manager_ghost(
 pub fn entity_manager(
     connection: Arc<php2rust_doctrine_dbal::Connection>,
     config: &Configuration,
-    event_manager: Option<&EventManagerService>,
+    event_manager: Option<Arc<dyn EventManagerInterface>>,
 ) -> Result<Value, Thrown> {
-    let em = EntityManager::create(
-        connection,
-        config.clone(),
-        event_manager.map(EventManagerService::event_manager),
-    )?;
+    let em = EntityManager::create(connection, config.clone(), event_manager)?;
     let manager: Arc<dyn php2rust_doctrine_persistence::ObjectManager> = em;
     Ok(ObjectManagerObject::value(&manager))
 }

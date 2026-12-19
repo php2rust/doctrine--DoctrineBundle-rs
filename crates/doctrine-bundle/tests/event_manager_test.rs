@@ -1,6 +1,6 @@
-//! The event manager an entity manager gets from the container's
-//! `ContainerAwareEventManager`: each listener service is listed, made
-//! and removed on its own. The bridge's uid generators are the ORM's
+//! The container's `ContainerAwareEventManager` as the event manager of an
+//! entity manager: each listener service is listed, made and removed on its
+//! own, for all who share the event manager. The bridge's uid generators are the ORM's
 //! custom id generators once the bundle's services are registered.
 //!
 //! Upstream: none (the behaviour of symfony/doctrine-bridge
@@ -15,16 +15,14 @@
 use std::mem;
 use std::sync::{Arc, Mutex};
 
-use doctrine_bundle::services::orm::EventManagerService;
 use doctrine_bundle::services::register_classes;
 use php2rust_doctrine_event_manager::{
-    EventArgs, EventDispatcher as _, EventListener, EventListenerIntrospector as _,
-    EventListenerRegistry as _, EventManager, ListenerError,
+    EventArgs, EventListener, EventManagerInterface, ListenerError,
 };
 use php2rust_doctrine_orm::id::new_custom_generator;
 use symfony_dependency_injection::class_metadata::ClassRegistry;
 use symfony_doctrine_bridge::container_aware_event_manager::{
-    InitialListener, ListenerLocator, ListenerRef,
+    ContainerAwareEventManager, InitialListener, ListenerLocator, ListenerRef,
 };
 
 /// What happened, in order.
@@ -76,16 +74,19 @@ fn listener(events: &[&str], id: &str) -> InitialListener {
 }
 
 /// `A` listens to both events, after `B` for `onFlush`.
-fn event_manager(log: &Log) -> EventManager {
-    EventManagerService::new(
-        &container(log),
+fn event_manager(log: &Log) -> Arc<dyn EventManagerInterface> {
+    event_manager_on(container(log))
+}
+
+fn event_manager_on(container: ListenerLocator) -> Arc<dyn EventManagerInterface> {
+    Arc::new(ContainerAwareEventManager::new(
+        container,
         vec![
             listener(&["prePersist"], "A"),
             listener(&["prePersist", "onFlush"], "B"),
             listener(&["onFlush"], "A"),
         ],
-    )
-    .event_manager()
+    ))
 }
 
 fn taken(log: &Log) -> Vec<String> {
@@ -134,7 +135,7 @@ fn all_listeners_lists_each_listener_service() {
 #[test]
 fn one_listener_is_removed_by_its_class() {
     let log = Log::default();
-    let mut manager = event_manager(&log);
+    let manager = event_manager(&log);
     for (event, listeners) in manager.get_all_listeners() {
         for (_, listener) in listeners {
             if listener.class() == "App\\A" {
@@ -146,6 +147,22 @@ fn one_listener_is_removed_by_its_class() {
 
     manager.dispatch_event("prePersist", None).unwrap();
     manager.dispatch_event("onFlush", None).unwrap();
+    assert_eq!(taken(&log), ["App\\B::prePersist", "App\\B::onFlush"]);
+}
+
+/// `removeEventListener()` finds the service object before any event.
+#[test]
+fn a_listener_is_removed_by_its_service() {
+    let log = Log::default();
+    let container = container(&log);
+    let manager = event_manager_on(Arc::clone(&container));
+    let shared = Arc::clone(&manager);
+    let service = container("A").unwrap();
+    manager.remove_event_listener(&["prePersist", "onFlush"], &service);
+    taken(&log);
+
+    shared.dispatch_event("prePersist", None).unwrap();
+    shared.dispatch_event("onFlush", None).unwrap();
     assert_eq!(taken(&log), ["App\\B::prePersist", "App\\B::onFlush"]);
 }
 

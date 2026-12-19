@@ -1,0 +1,176 @@
+{
+    "cases": [
+        [
+            "xml",
+            "directory => namespace",
+            {
+                "calls": [
+                    [
+                        "addDriver",
+                        [
+                            "Doctrine\\ORM\\Mapping\\Driver\\XmlDriver",
+                            [
+                                [
+                                    "Doctrine\\Persistence\\Mapping\\Driver\\SymfonyFileLocator",
+                                    [
+                                        [
+                                            [
+                                                "DIR",
+                                                "Doctrine\\Bundle\\DoctrineBundle\\Tests\\Repository\\Fixtures"
+                                            ]
+                                        ],
+                                        ".orm.xml"
+                                    ]
+                                ],
+                                ".dcm.xml",
+                                false
+                            ]
+                        ],
+                        "Doctrine\\Bundle\\DoctrineBundle\\Tests\\Repository\\Fixtures"
+                    ]
+                ],
+                "namespaces": [
+                    "Doctrine\\Bundle\\DoctrineBundle\\Tests\\Repository\\Fixtures"
+                ],
+                "classes": [
+                    "Doctrine\\Bundle\\DoctrineBundle\\Tests\\Repository\\Fixtures\\Article"
+                ],
+                "metadata": {
+                    "table": "articles",
+                    "fields": [
+                        "title",
+                        "id"
+                    ]
+                }
+            }
+        ],
+        [
+            "php",
+            "directory => namespace",
+            {
+                "calls": [
+                    [
+                        "addDriver",
+                        [
+                            "Doctrine\\Persistence\\Mapping\\Driver\\PHPDriver",
+                            [
+                                [
+                                    "Doctrine\\Persistence\\Mapping\\Driver\\SymfonyFileLocator",
+                                    [
+                                        [
+                                            [
+                                                "DIR",
+                                                "Doctrine\\Bundle\\DoctrineBundle\\Tests\\Repository\\Fixtures"
+                                            ]
+                                        ],
+                                        ".php"
+                                    ]
+                                ]
+                            ]
+                        ],
+                        "Doctrine\\Bundle\\DoctrineBundle\\Tests\\Repository\\Fixtures"
+                    ]
+                ],
+                "namespaces": [
+                    "Doctrine\\Bundle\\DoctrineBundle\\Tests\\Repository\\Fixtures"
+                ],
+                "classes": [
+                    "Doctrine\\Bundle\\DoctrineBundle\\Tests\\Repository\\Fixtures\\Article"
+                ],
+                "metadata": {
+                    "table": "articles",
+                    "fields": [
+                        "id",
+                        "title"
+                    ]
+                }
+            }
+        ],
+        [
+            "xml",
+            "namespace => directory",
+            {
+                "calls": [
+                    [
+                        "addDriver",
+                        [
+                            "Doctrine\\ORM\\Mapping\\Driver\\XmlDriver",
+                            [
+                                [
+                                    "Doctrine\\Persistence\\Mapping\\Driver\\SymfonyFileLocator",
+                                    [
+                                        [
+                                            [
+                                                "Doctrine\\Bundle\\DoctrineBundle\\Tests\\Repository\\Fixtures",
+                                                "DIR"
+                                            ]
+                                        ],
+                                        ".orm.xml"
+                                    ]
+                                ],
+                                ".dcm.xml",
+                                false
+                            ]
+                        ],
+                        "DIR"
+                    ]
+                ],
+                "namespaces": [
+                    "DIR"
+                ],
+                "classes": [
+                    "throws",
+                    "Doctrine\\Persistence\\Mapping\\MappingException",
+                    "File mapping drivers must have a valid directory path, however the given path [Doctrine\\Bundle\\DoctrineBundle\\Tests\\Repository\\Fixtures] seems to be incorrect!"
+                ],
+                "metadata": [
+                    "throws",
+                    "Doctrine\\Persistence\\Mapping\\MappingException",
+                    "The class 'Doctrine\\Bundle\\DoctrineBundle\\Tests\\Repository\\Fixtures\\Article' was not found in the chain configured namespaces DIR"
+                ]
+            }
+        ],
+        [
+            "php",
+            "namespace => directory",
+            {
+                "calls": [
+                    [
+                        "addDriver",
+                        [
+                            "Doctrine\\Persistence\\Mapping\\Driver\\PHPDriver",
+                            [
+                                [
+                                    "Doctrine\\Persistence\\Mapping\\Driver\\SymfonyFileLocator",
+                                    [
+                                        [
+                                            [
+                                                "Doctrine\\Bundle\\DoctrineBundle\\Tests\\Repository\\Fixtures",
+                                                "DIR"
+                                            ]
+                                        ],
+                                        ".php"
+                                    ]
+                                ]
+                            ]
+                        ],
+                        "DIR"
+                    ]
+                ],
+                "namespaces": [
+                    "DIR"
+                ],
+                "classes": [
+                    "throws",
+                    "Doctrine\\Persistence\\Mapping\\MappingException",
+                    "File mapping drivers must have a valid directory path, however the given path [Doctrine\\Bundle\\DoctrineBundle\\Tests\\Repository\\Fixtures] seems to be incorrect!"
+                ],
+                "metadata": [
+                    "throws",
+                    "Doctrine\\Persistence\\Mapping\\MappingException",
+                    "The class 'Doctrine\\Bundle\\DoctrineBundle\\Tests\\Repository\\Fixtures\\Article' was not found in the chain configured namespaces DIR"
+                ]
+            }
+        ]
+    ]
+}

@@ -32,12 +32,19 @@ const SYMFONY_FILE_LOCATOR: &str = "Doctrine\\Persistence\\Mapping\\Driver\\Symf
 #[derive(Debug, Clone)]
 pub struct DoctrineOrmMappingsPass(RegisterMappingsPass);
 
-/// `$namespaces` (namespace => directory) as an array.
-fn namespace_map(namespaces: &[(String, String)]) -> PhpArray {
-    namespaces
+/// `$namespaces` (directory path => namespace) as an array, and the
+/// namespaces the pass registers the driver for: the array's values.
+fn namespace_map(namespaces: &[(String, String)]) -> (PhpArray, Vec<String>) {
+    let map: PhpArray = namespaces
         .iter()
-        .map(|(namespace, directory)| (namespace.as_str(), Value::from(directory.as_str())))
-        .collect()
+        .map(|(directory, namespace)| (directory.as_str(), Value::from(namespace.as_str())))
+        .collect();
+    let values = map
+        .values()
+        .filter_map(Value::to_php_string)
+        .map(|namespace| namespace.to_string_lossy().into_owned())
+        .collect();
+    (map, values)
 }
 
 /// A list of strings as an array.
@@ -74,19 +81,19 @@ impl DoctrineOrmMappingsPass {
 
     /// `createXmlMappingDriver($namespaces, $managerParameters,
     /// $enabledParameter, $enableXsdValidation)`: `namespaces` maps
-    /// namespaces to mapping directories.
+    /// mapping directories to namespaces, as upstream's docblock says
+    /// (its test has them the other way round, with which no mapping
+    /// loads).
     pub fn create_xml_mapping_driver(
         namespaces: &[(String, String)],
         manager_parameters: Vec<String>,
         enabled_parameter: Option<&str>,
         enable_xsd_validation: bool,
     ) -> Self {
+        let (map, namespaces) = namespace_map(namespaces);
         let locator = Definition::new(
             Some(SYMFONY_FILE_LOCATOR),
-            PhpArray::list([
-                Value::from(namespace_map(namespaces)),
-                Value::from(".orm.xml"),
-            ]),
+            PhpArray::list([Value::from(map), Value::from(".orm.xml")]),
         );
         let driver = Definition::new(
             Some(XML_DRIVER),
@@ -99,29 +106,30 @@ impl DoctrineOrmMappingsPass {
 
         Self::new(
             Value::from(driver),
-            namespaces.iter().map(|(n, _)| n.clone()).collect(),
+            namespaces,
             manager_parameters,
             enabled_parameter,
         )
     }
 
     /// `createPhpMappingDriver($namespaces, $managerParameters,
-    /// $enabledParameter)`: `namespaces` maps namespaces to mapping
-    /// directories.
+    /// $enabledParameter)`: `namespaces` maps mapping directories to
+    /// namespaces, as [`Self::create_xml_mapping_driver`]'s.
     pub fn create_php_mapping_driver(
         namespaces: &[(String, String)],
         manager_parameters: Vec<String>,
         enabled_parameter: Option<&str>,
     ) -> Self {
+        let (map, namespaces) = namespace_map(namespaces);
         let locator = Definition::new(
             Some(SYMFONY_FILE_LOCATOR),
-            PhpArray::list([Value::from(namespace_map(namespaces)), Value::from(".php")]),
+            PhpArray::list([Value::from(map), Value::from(".php")]),
         );
         let driver = Definition::new(Some(PHP_DRIVER), PhpArray::list([Value::from(locator)]));
 
         Self::new(
             Value::from(driver),
-            namespaces.iter().map(|(n, _)| n.clone()).collect(),
+            namespaces,
             manager_parameters,
             enabled_parameter,
         )
