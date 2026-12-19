@@ -2817,7 +2817,7 @@ dependencies = [
 [[package]]
 name = "php2rust-doctrine-persistence"
 version = "0.1.0"
-source = "git+https://github.com/php2rust/doctrine--persistence-rs?rev=65634012aef62deed418596458c6be8d2e4cd93b#65634012aef62deed418596458c6be8d2e4cd93b"
+source = "git+https://github.com/php2rust/doctrine--persistence-rs?rev=edad394f28fac9a430f09593546eccc6056b221c#edad394f28fac9a430f09593546eccc6056b221c"
 dependencies = [
  "php2rust-doctrine-collections",
  "php2rust-doctrine-event-manager",
