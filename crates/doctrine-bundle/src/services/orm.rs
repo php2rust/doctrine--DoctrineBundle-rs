@@ -8,10 +8,14 @@
 //!
 //! Rust differences:
 //! - The ORM's entity manager takes doctrine/event-manager's
-//!   `EventManager`: the entity manager gets one that sends each event
-//!   the bridge's `ContainerAwareEventManager` has listeners for to that
-//!   manager, which loads its listener services when the event is first
-//!   dispatched, as in PHP.
+//!   `EventManager`, not the bridge's `ContainerAwareEventManager`: it
+//!   gets each listener service as a listener of its own, which makes
+//!   the service when the event is first dispatched (or its class is
+//!   asked for), as in PHP. Each entity manager has its own list, so a
+//!   listener added to or removed from one is not for the others of the
+//!   same connection, nor for the event manager service.
+//!   `getAllListeners()` gives the object that removes a listener; the
+//!   service itself does not.
 //! - The schema listeners of the cache, lock and remember-me stores do
 //!   nothing: they only add tables for stores of those kinds, which are
 //!   not ported.
@@ -57,13 +61,16 @@ use php2rust_doctrine_persistence::mapping::ClassMetadata;
 use php2rust_doctrine_persistence::mapping::driver::{
     ClassLocator, ClassNames, FileDriver, MappingDriver, MappingDriverChain,
 };
-use symfony_dependency_injection::class_metadata::GhostInitializer;
+use symfony_dependency_injection::class_metadata::{ClassRegistry, GhostInitializer};
 use symfony_dependency_injection::exception::to_thrown;
 use symfony_dependency_injection::service_locator::ServiceLocator;
 use symfony_dependency_injection::service_object;
-use symfony_doctrine_bridge::container_aware_event_manager::ContainerAwareEventManager;
+use symfony_doctrine_bridge::container_aware_event_manager::{
+    ContainerAwareEventManager, InitialListener, ListenerLocator, ListenerRef,
+};
 use symfony_doctrine_bridge::form::values::ObjectManagerObject;
 
+use super::classes::declare_class;
 use super::object::{Method, ServiceObject};
 use crate::mapping::{
     ClassMetadataFactory as BundleClassMetadataFactory, ContainerEntityListenerResolver,
@@ -751,7 +758,48 @@ pub type ListenerObject = ServiceObject<dyn EventListener>;
 
 /// `Doctrine\ORM\Tools\AttachEntityListenersListener` as a
 /// `loadClassMetadata` listener.
-pub struct AttachEntityListeners(pub Arc<AttachEntityListenersListener>);
+pub struct AttachEntityListeners {
+    /// The ORM's listener.
+    pub listener: Arc<AttachEntityListenersListener>,
+    /// The classes of the container that made the service: a listener
+    /// class of them is declared for the ORM ([`declare_class`]).
+    pub classes: Option<Arc<ClassRegistry>>,
+}
+
+impl AttachEntityListeners {
+    /// `addEntityListener($entityClass, $listenerClass, $eventName = null,
+    /// $listenerCallback = null)`: the method calls `DoctrineExtension`
+    /// adds for the `entity_listeners` configuration.
+    ///
+    /// # Errors
+    ///
+    /// PHP's `TypeError` for an argument of another type.
+    pub fn add_entity_listener(&self, arguments: &[Value]) -> Result<Value, Thrown> {
+        const METHOD: &str =
+            "Doctrine\\ORM\\Tools\\AttachEntityListenersListener::addEntityListener";
+        let optional = |position: usize, name: &str| -> Result<Option<String>, Thrown> {
+            match arg(arguments, position) {
+                Value::Null => Ok(None),
+                value @ Value::String(_) => Ok(Some(string(&value))),
+                other => Err(type_error(METHOD, position + 1, name, "?string", &other)),
+            }
+        };
+        let entity_class = string_arg(arguments, METHOD, 0, "entityClass")?;
+        let listener_class = string_arg(arguments, METHOD, 1, "listenerClass")?;
+        let event_name = optional(2, "eventName")?;
+        let listener_callback = optional(3, "listenerCallback")?;
+        if let Some(classes) = &self.classes {
+            declare_class(classes, &listener_class);
+        }
+        self.listener.add_entity_listener(
+            &entity_class,
+            &listener_class,
+            event_name.as_deref(),
+            listener_callback.as_deref(),
+        );
+        Ok(Value::Null)
+    }
+}
 
 impl EventListener for AttachEntityListeners {
     fn call(&self, event_name: &str, event_args: &dyn EventArgs) -> Result<(), ListenerError> {
@@ -765,7 +813,7 @@ impl EventListener for AttachEntityListeners {
         else {
             return Ok(());
         };
-        let hook = self.0.hook();
+        let hook = self.listener.hook();
         hook(args.get_class_metadata()).map_err(|e| Box::new(e) as ListenerError)
     }
 
@@ -880,36 +928,140 @@ impl EventListener for SchemaListener {
     }
 }
 
-/// The event manager service: the bridge's manager, and the events it
-/// has listeners for.
+/// The event manager service: the bridge's manager, and its listeners as
+/// the entity managers get them.
 pub struct EventManagerService {
     /// The bridge's manager.
     pub manager: Arc<ContainerAwareEventManager>,
-    /// The events of its listeners, as the constructor got them.
-    pub events: Vec<String>,
+    /// The events and the listener of each entry the constructor got.
+    listeners: Vec<(Vec<String>, Arc<dyn EventListener>)>,
 }
 
-/// A listener that sends an event to the bridge's manager.
-struct Forward(Arc<ContainerAwareEventManager>);
+/// A listener service: the bridge's manager with that one listener, which
+/// makes the service when an event first needs it.
+struct ListenerService {
+    id: String,
+    events: Vec<String>,
+    manager: ContainerAwareEventManager,
+}
 
-impl EventListener for Forward {
+/// A listener service as a listener of the ORM's `EventManager`.
+struct LazyListener {
+    /// The listener services of the same event manager.
+    services: Arc<[ListenerService]>,
+    index: usize,
+    class: OnceLock<String>,
+}
+
+impl EventListener for LazyListener {
     fn call(&self, event_name: &str, event_args: &dyn EventArgs) -> Result<(), ListenerError> {
-        self.0.try_dispatch_event(event_name, Some(event_args))
+        // `initializeListeners()` makes all listeners of an event before
+        // it calls the first one.
+        for service in &*self.services {
+            if service.events.iter().any(|event| event == event_name) {
+                service.manager.try_get_listeners(event_name)?;
+            }
+        }
+        self.services[self.index]
+            .manager
+            .try_dispatch_event(event_name, Some(event_args))
     }
 
-    fn class(&self) -> &'static str {
-        ContainerAwareEventManager::CLASS
+    /// The service's class: this makes the service, as PHP's
+    /// `getAllListeners()` does. Its id when it cannot be made.
+    fn class(&self) -> &str {
+        self.class.get_or_init(|| {
+            let service = &self.services[self.index];
+            service
+                .events
+                .first()
+                .and_then(|event| service.manager.try_get_listeners(event).ok())
+                .and_then(|listeners| listeners.first().map(|(_, l)| l.class().to_owned()))
+                .unwrap_or_else(|| service.id.clone())
+        })
     }
 }
 
 impl EventManagerService {
-    /// The event manager the ORM's entity manager gets.
+    /// `new ContainerAwareEventManager($container, $listeners)`.
+    #[must_use]
+    pub fn new(container: &ListenerLocator, listeners: Vec<InitialListener>) -> Self {
+        // `(id, events)` of each service; each entry's service or object.
+        let mut services: Vec<(String, Vec<String>)> = Vec::new();
+        let mut entries = Vec::new();
+        for listener in &listeners {
+            let (events, id) = match listener {
+                InitialListener::Listener(events, ListenerRef::Service(id)) => (events, id),
+                InitialListener::Listener(events, ListenerRef::Object(object)) => {
+                    entries.push((events.clone(), Err(Arc::clone(object))));
+                    continue;
+                }
+                InitialListener::Other(_) => continue,
+            };
+            let index = services
+                .iter()
+                .position(|(known, _)| known == id)
+                .unwrap_or_else(|| {
+                    services.push((id.clone(), Vec::new()));
+                    services.len() - 1
+                });
+            services[index].1.extend(events.iter().cloned());
+            entries.push((events.clone(), Ok(index)));
+        }
+        // A subscriber is refused on first use, whichever listener that is.
+        let refused: Vec<InitialListener> = listeners
+            .iter()
+            .filter(|listener| matches!(listener, InitialListener::Other(_)))
+            .cloned()
+            .collect();
+        let services: Arc<[ListenerService]> = services
+            .into_iter()
+            .map(|(id, events)| {
+                let mut listeners = refused.clone();
+                listeners.push(InitialListener::Listener(
+                    events.clone(),
+                    ListenerRef::Service(id.clone()),
+                ));
+                ListenerService {
+                    manager: ContainerAwareEventManager::new(Arc::clone(container), listeners),
+                    id,
+                    events,
+                }
+            })
+            .collect();
+        let lazy: Vec<Arc<dyn EventListener>> = (0..services.len())
+            .map(|index| {
+                Arc::new(LazyListener {
+                    services: Arc::clone(&services),
+                    index,
+                    class: OnceLock::new(),
+                }) as Arc<dyn EventListener>
+            })
+            .collect();
+        Self {
+            manager: Arc::new(ContainerAwareEventManager::new(
+                Arc::clone(container),
+                listeners,
+            )),
+            listeners: entries
+                .into_iter()
+                .map(|(events, listener)| {
+                    let listener = listener.map_or_else(|object| object, |i| Arc::clone(&lazy[i]));
+                    (events, listener)
+                })
+                .collect(),
+        }
+    }
+
+    /// The event manager the ORM's entity manager gets: each listener is
+    /// listed and removed on its own.
     #[must_use]
     pub fn event_manager(&self) -> EventManager {
         let mut manager = EventManager::new();
-        let forward: Arc<dyn EventListener> = Arc::new(Forward(Arc::clone(&self.manager)));
-        let events: Vec<&str> = self.events.iter().map(String::as_str).collect();
-        manager.add_event_listener(&events, forward);
+        for (events, listener) in &self.listeners {
+            let events: Vec<&str> = events.iter().map(String::as_str).collect();
+            manager.add_event_listener(&events, Arc::clone(listener));
+        }
         manager
     }
 }

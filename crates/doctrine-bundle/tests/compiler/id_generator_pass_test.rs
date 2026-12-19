@@ -4,9 +4,10 @@
 //! service, in a container that `FrameworkExtension` and
 //! `DoctrineExtension` load ([`extensions_container`]).
 //!
-//! The ORM's `ClassMetadata::$idGenerator` is the generator's class
-//! (`IdGenerator::Custom`), so `assertInstanceOf(CustomIdGenerator::class,
-//! $metadata->idGenerator)` compares it. `CustomIdGenerator` is declared
+//! The ORM's `ClassMetadata::$idGenerator` is `IdGenerator::Custom` of the
+//! service: `assertInstanceOf(CustomIdGenerator::class,
+//! $metadata->idGenerator)` compares its class, and the test also checks
+//! that the service's object generates. `CustomIdGenerator` is declared
 //! with its Rust constructor, as PHP autoloads it.
 //!
 //! Upstream: doctrine/doctrine-bundle tests/DependencyInjection/Compiler/IdGeneratorPassTest.php
@@ -19,9 +20,9 @@
 use std::sync::Arc;
 
 use doctrine_bundle::dependency_injection::compiler::{IdGeneratorPass, RegisterDbalTypePass};
-use doctrine_bundle::services::object::ServiceObject;
-use php_value::{Value, php_array};
-use php2rust_doctrine_orm::id::IdGenerator;
+use php_value::{Object, Thrown, Value, php_array};
+use php2rust_doctrine_orm::entity_manager_interface::EntityManagerInterface;
+use php2rust_doctrine_orm::id::{AbstractIdGenerator, IdGeneratorObject};
 use symfony_dependency_injection::compiler::{Pass, PassType};
 use symfony_dependency_injection::service_object::initialize_lazy_object;
 use symfony_dependency_injection::{ClassMetadata, InvalidBehavior, loader};
@@ -33,6 +34,20 @@ use crate::test_kernel::extensions_container;
 /// `CustomIdGenerator::class`.
 const CUSTOM_ID_GENERATOR: &str =
     "Doctrine\\Bundle\\DoctrineBundle\\Tests\\DependencyInjection\\Fixtures\\CustomIdGenerator";
+
+/// `class CustomIdGenerator extends AbstractIdGenerator`: `generateId()`
+/// gives 42.
+struct CustomIdGenerator;
+
+impl AbstractIdGenerator for CustomIdGenerator {
+    fn generate_id(
+        &self,
+        _em: &dyn EntityManagerInterface,
+        _entity: Option<&Object>,
+    ) -> Result<Value, Thrown> {
+        Ok(Value::Int(42))
+    }
+}
 
 /// `AbstractIdGenerator::class`.
 const ABSTRACT_ID_GENERATOR: &str = "Doctrine\\ORM\\Id\\AbstractIdGenerator";
@@ -62,10 +77,9 @@ fn testRepositoryServiceWiring() {
                 ClassMetadata::class(CUSTOM_ID_GENERATOR)
                     .with_parent(ABSTRACT_ID_GENERATOR)
                     .with_constructor(|_| {
-                        Ok(ServiceObject::value(
+                        Ok(IdGeneratorObject::value(
                             CUSTOM_ID_GENERATOR,
-                            &[ABSTRACT_ID_GENERATOR],
-                            Arc::new(()),
+                            Arc::new(CustomIdGenerator),
                         ))
                     }),
             );
@@ -119,9 +133,11 @@ fn testRepositoryServiceWiring() {
         ObjectManagerObject::entity_manager_of(&initialize_lazy_object(&entity_manager).unwrap())
             .unwrap();
     let metadata = entity_manager.get_class_metadata(entity).unwrap();
-    let id_generator = metadata.read().id_generator.clone();
-    assert!(
-        matches!(&id_generator, Some(IdGenerator::Custom { class }) if class == CUSTOM_ID_GENERATOR),
-        "{id_generator:?}"
+    let id_generator = metadata.read().id_generator.clone().unwrap();
+    assert_eq!(id_generator.class_name(), CUSTOM_ID_GENERATOR);
+    let generator = id_generator.custom_instance().unwrap();
+    assert_eq!(
+        generator.generate_id(&*entity_manager, None).unwrap(),
+        Value::Int(42)
     );
 }
