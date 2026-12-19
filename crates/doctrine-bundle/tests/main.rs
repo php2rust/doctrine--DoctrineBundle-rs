@@ -11,6 +11,7 @@
 )]
 
 mod abstract_doctrine_extension_test_case;
+mod application_classes_test;
 mod bundle_configuration_builder;
 mod bundle_test;
 mod cache_schema_subscriber_test;

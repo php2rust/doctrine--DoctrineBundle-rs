@@ -18,6 +18,7 @@
 )]
 
 pub mod bridge;
+pub mod classes;
 pub mod dbal;
 pub mod object;
 pub mod orm;
@@ -50,7 +51,9 @@ use php2rust_doctrine_orm::tools::console::{EntityManagerProvider, command as or
 use symfony_console::application::SharedCommand;
 use symfony_console::command::command::Command;
 use symfony_dependency_injection::InvalidBehavior;
-use symfony_dependency_injection::class_metadata::{ClassMetadata, ClassRegistry};
+use symfony_dependency_injection::class_metadata::{
+    ClassMetadata, ClassRegistry, current_class_registry,
+};
 use symfony_dependency_injection::container_builder::container_of;
 use symfony_dependency_injection::exception::{Error, ErrorKind, Result};
 use symfony_dependency_injection::logger_object::logger_of;
@@ -58,7 +61,7 @@ use symfony_dependency_injection::service_locator::ServiceLocator;
 use symfony_doctrine_bridge::container_aware_event_manager::{
     ContainerAwareEventManager, InitialListener, ListenerRef,
 };
-use symfony_doctrine_bridge::types as bridge_types;
+use symfony_doctrine_bridge::{id_generator, types as bridge_types};
 use symfony_event_dispatcher::EventSubscriber;
 use symfony_event_dispatcher::dependency_injection::CallableObject;
 use symfony_http_kernel::debug::services::StopwatchObject;
@@ -349,6 +352,7 @@ pub fn register_classes(registry: &mut ClassRegistry) {
     register_listeners(registry);
     bridge::register_classes(registry);
     bridge_types::register_classes(registry);
+    id_generator::register_classes(registry);
 }
 
 /// `ConnectionFactory`'s `?ServiceProviderInterface $types`.
@@ -1113,6 +1117,10 @@ fn register_listeners(registry: &mut ClassRegistry) {
                     ServiceObject::<orm::ResolveTargetEntities>::of(&value)
                         .map(|listener| listener as Arc<dyn EventListener>)
                 })
+                .or_else(|| {
+                    ServiceObject::<AttachEntityListeners>::of(&value)
+                        .map(|listener| listener as Arc<dyn EventListener>)
+                })
                 .ok_or_else(|| {
                     Box::new(Thrown::new(
                         "TypeError",
@@ -1135,13 +1143,17 @@ fn register_listeners(registry: &mut ClassRegistry) {
         ))
     });
     add(registry, ATTACH_ENTITY_LISTENERS, |_| {
-        let listener: Arc<dyn EventListener> = Arc::new(AttachEntityListeners(Arc::new(
-            AttachEntityListenersListener::new(),
-        )));
-        Ok(ListenerObject::value(
+        Ok(ServiceObject::with_methods(
             ATTACH_ENTITY_LISTENERS,
             &[],
-            listener,
+            Arc::new(AttachEntityListeners {
+                listener: Arc::new(AttachEntityListenersListener::new()),
+                classes: current_class_registry(),
+            }),
+            &[(
+                "addEntityListener",
+                AttachEntityListeners::add_entity_listener,
+            )],
         ))
     });
     register_resolve_target_entity_listener(registry);

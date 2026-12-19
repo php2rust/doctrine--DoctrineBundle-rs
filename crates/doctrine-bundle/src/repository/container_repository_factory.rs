@@ -29,6 +29,7 @@ use php2rust_doctrine_orm::mapping::ClassMetadata;
 use php2rust_doctrine_orm::repository::RepositoryFactory;
 use php2rust_doctrine_persistence::php_reflection;
 use psr_container::ContainerInterface;
+use symfony_dependency_injection::class_metadata::{ClassRegistry, current_class_registry};
 
 use super::repository_of;
 use super::service_entity_repository::{
@@ -36,6 +37,7 @@ use super::service_entity_repository::{
 };
 use crate::container::thrown;
 use crate::dependency_injection::compiler::service_repository_compiler_pass::REPOSITORY_SERVICE_TAG;
+use crate::services::classes::declare_class;
 
 /// The guard of a lock; a poisoned one as the panic left it.
 #[expect(
@@ -54,6 +56,9 @@ fn runtime_exception(message: String) -> Thrown {
 /// (`@internal`).
 pub struct ContainerRepositoryFactory {
     container: Arc<dyn ContainerInterface>,
+    /// The classes of the container that makes the factory: a repository
+    /// class of them is declared for the ORM ([`declare_class`]).
+    classes: Option<Arc<ClassRegistry>>,
     managed_repositories: Mutex<HashMap<String, Arc<EntityRepository>>>,
 }
 
@@ -75,7 +80,16 @@ impl ContainerRepositoryFactory {
         register_classes();
         Self {
             container,
+            classes: current_class_registry(),
             managed_repositories: Mutex::new(HashMap::new()),
+        }
+    }
+
+    /// Loads the class, as `class_exists()` does: the container's class
+    /// of that name is declared for the ORM.
+    fn autoload(&self, class: &str) {
+        if let Some(classes) = &self.classes {
+            declare_class(classes, class);
         }
     }
 
@@ -109,6 +123,7 @@ impl ContainerRepositoryFactory {
 
         // `new $repositoryClassName(...)`, returned as an `EntityRepository`
         if !repository_class_name.eq_ignore_ascii_case(ENTITY_REPOSITORY) {
+            self.autoload(&repository_class_name);
             if !php_reflection::class_exists(&repository_class_name) {
                 return Err(Thrown::new(
                     "Error",
@@ -168,6 +183,7 @@ impl RepositoryFactory for ContainerRepositoryFactory {
                 });
             }
 
+            self.autoload(&custom_repository_name);
             // if not in the container but the class/id implements the interface, throw an error
             if php_reflection::is_a(&custom_repository_name, SERVICE_ENTITY_REPOSITORY_INTERFACE) {
                 return Err(runtime_exception(format!(

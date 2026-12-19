@@ -57,13 +57,14 @@ use php2rust_doctrine_persistence::mapping::ClassMetadata;
 use php2rust_doctrine_persistence::mapping::driver::{
     ClassLocator, ClassNames, FileDriver, MappingDriver, MappingDriverChain,
 };
-use symfony_dependency_injection::class_metadata::GhostInitializer;
+use symfony_dependency_injection::class_metadata::{ClassRegistry, GhostInitializer};
 use symfony_dependency_injection::exception::to_thrown;
 use symfony_dependency_injection::service_locator::ServiceLocator;
 use symfony_dependency_injection::service_object;
 use symfony_doctrine_bridge::container_aware_event_manager::ContainerAwareEventManager;
 use symfony_doctrine_bridge::form::values::ObjectManagerObject;
 
+use super::classes::declare_class;
 use super::object::{Method, ServiceObject};
 use crate::mapping::{
     ClassMetadataFactory as BundleClassMetadataFactory, ContainerEntityListenerResolver,
@@ -751,7 +752,47 @@ pub type ListenerObject = ServiceObject<dyn EventListener>;
 
 /// `Doctrine\ORM\Tools\AttachEntityListenersListener` as a
 /// `loadClassMetadata` listener.
-pub struct AttachEntityListeners(pub Arc<AttachEntityListenersListener>);
+pub struct AttachEntityListeners {
+    /// The ORM's listener.
+    pub listener: Arc<AttachEntityListenersListener>,
+    /// The classes of the container that made the service: a listener
+    /// class of them is declared for the ORM ([`declare_class`]).
+    pub classes: Option<Arc<ClassRegistry>>,
+}
+
+impl AttachEntityListeners {
+    /// `addEntityListener($entityClass, $listenerClass, $eventName = null,
+    /// $listenerCallback = null)`: the method calls `DoctrineExtension`
+    /// adds for the `entity_listeners` configuration.
+    ///
+    /// # Errors
+    ///
+    /// PHP's `TypeError` for an argument of another type.
+    pub fn add_entity_listener(&self, arguments: &[Value]) -> Result<Value, Thrown> {
+        const METHOD: &str = "Doctrine\\ORM\\Tools\\AttachEntityListenersListener::addEntityListener";
+        let optional = |position: usize, name: &str| -> Result<Option<String>, Thrown> {
+            match arg(arguments, position) {
+                Value::Null => Ok(None),
+                value @ Value::String(_) => Ok(Some(string(&value))),
+                other => Err(type_error(METHOD, position + 1, name, "?string", &other)),
+            }
+        };
+        let entity_class = string_arg(arguments, METHOD, 0, "entityClass")?;
+        let listener_class = string_arg(arguments, METHOD, 1, "listenerClass")?;
+        let event_name = optional(2, "eventName")?;
+        let listener_callback = optional(3, "listenerCallback")?;
+        if let Some(classes) = &self.classes {
+            declare_class(classes, &listener_class);
+        }
+        self.listener.add_entity_listener(
+            &entity_class,
+            &listener_class,
+            event_name.as_deref(),
+            listener_callback.as_deref(),
+        );
+        Ok(Value::Null)
+    }
+}
 
 impl EventListener for AttachEntityListeners {
     fn call(&self, event_name: &str, event_args: &dyn EventArgs) -> Result<(), ListenerError> {
@@ -765,7 +806,7 @@ impl EventListener for AttachEntityListeners {
         else {
             return Ok(());
         };
-        let hook = self.0.hook();
+        let hook = self.listener.hook();
         hook(args.get_class_metadata()).map_err(|e| Box::new(e) as ListenerError)
     }
 

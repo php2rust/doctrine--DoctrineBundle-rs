@@ -4,10 +4,10 @@
 //! service the bundle's `MappingDriver` put in its custom generator
 //! definition (`instance`).
 //!
-//! The ORM's `ClassMetadata::$idGenerator` is a generator class, not an
-//! object: the class gets `IdGenerator::Custom` of the service's class,
-//! whose generator the ORM finds by that class. `assert($instance
-//! instanceof AbstractIdGenerator)` is not checked (an assertion).
+//! The service is an `IdGeneratorObject` of the ORM, which the class gets
+//! as its generator. A service of another Rust type gives the generator
+//! the ORM has registered for its class; `assert($instance instanceof
+//! AbstractIdGenerator)` is not checked (an assertion).
 //!
 //! `DoctrineBundle` source copyright (c) Fabien Potencier, Doctrine Project;
 //! distributed under MIT.
@@ -67,16 +67,17 @@ impl ClassMetadataFactorySubclass for ClassMetadataFactory {
         };
 
         let instance = Key::from("instance");
-        let Some(Value::Object(generator)) = custom_generator_definition.get(&instance).cloned()
+        let Some(service @ Value::Object(generator)) = custom_generator_definition.get(&instance)
         else {
             return Ok(());
         };
 
+        let id_generator = IdGenerator::from_service(service)
+            .unwrap_or_else(|| IdGenerator::new_custom(generator.class()));
+
         let mut info = class.write();
         info.set_id_generator_type(GENERATOR_TYPE_CUSTOM);
-        info.set_id_generator(IdGenerator::Custom {
-            class: generator.class().to_owned(),
-        });
+        info.set_id_generator(id_generator);
         custom_generator_definition.remove(&instance);
         info.set_custom_generator_definition(custom_generator_definition);
         drop(info);
