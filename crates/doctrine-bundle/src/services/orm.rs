@@ -50,7 +50,8 @@ use php2rust_doctrine_orm::tools::ResolveTargetEntityListener;
 use php2rust_doctrine_orm::tools::attach_entity_listeners_listener::AttachEntityListenersListener;
 use php2rust_doctrine_persistence::mapping::ClassMetadata;
 use php2rust_doctrine_persistence::mapping::driver::{
-    ClassLocator, ClassNames, FileDriver, MappingDriver, MappingDriverChain,
+    ClassLocator, ClassNames, FileDriver, FileDriverLocator, FileLocator, MappingDriver,
+    MappingDriverChain, PHPDriver, StaticPHPDriver, StaticPHPDriverPaths, SymfonyFileLocator,
 };
 use symfony_dependency_injection::class_metadata::{ClassRegistry, GhostInitializer};
 use symfony_dependency_injection::exception::to_thrown;
@@ -211,6 +212,102 @@ pub fn simplified_xml_driver(
         XML_DRIVER_METHODS,
     ))
 }
+
+/// `Doctrine\ORM\Mapping\Driver\XmlDriver`.
+pub const XML_DRIVER: &str = "Doctrine\\ORM\\Mapping\\Driver\\XmlDriver";
+/// `Doctrine\Persistence\Mapping\Driver\SymfonyFileLocator`.
+pub const SYMFONY_FILE_LOCATOR: &str = "Doctrine\\Persistence\\Mapping\\Driver\\SymfonyFileLocator";
+
+/// A file locator object.
+pub type FileLocatorObject = ServiceObject<dyn FileLocator>;
+
+/// `new SymfonyFileLocator($prefixes, $fileExtension, $nsSeparator)`.
+pub fn symfony_file_locator(
+    prefixes: &PhpArray,
+    file_extension: Option<&str>,
+    ns_separator: &str,
+) -> Result<Value, Thrown> {
+    let locator = SymfonyFileLocator::new(string_map(prefixes), file_extension, ns_separator)?;
+    let locator: Arc<dyn FileLocator> = Arc::new(locator);
+    Ok(FileLocatorObject::value(
+        SYMFONY_FILE_LOCATOR,
+        &["Doctrine\\Persistence\\Mapping\\Driver\\FileLocator"],
+        locator,
+    ))
+}
+
+/// `(array) $paths`, as strings.
+fn paths(value: &Value) -> Option<Vec<String>> {
+    match value {
+        Value::Array(paths) => Some(paths.values().map(string).collect()),
+        Value::String(_) => Some(vec![string(value)]),
+        _ => None,
+    }
+}
+
+/// A `string|array|FileLocator $locator`; `None` for another type.
+#[must_use]
+pub fn file_driver_locator(value: &Value) -> Option<FileDriverLocator> {
+    FileLocatorObject::of(value)
+        .map(FileDriverLocator::Locator)
+        .or_else(|| paths(value).map(FileDriverLocator::Paths))
+}
+
+/// An `array|string|ClassLocator $paths`; `None` for another type.
+#[must_use]
+pub fn static_php_driver_paths(value: &Value) -> Option<StaticPHPDriverPaths> {
+    ClassLocatorObject::of(value)
+        .map(StaticPHPDriverPaths::Locator)
+        .or_else(|| paths(value).map(StaticPHPDriverPaths::Paths))
+}
+
+/// `new XmlDriver($locator, $fileExtension, $isXsdValidationEnabled)`.
+#[must_use]
+pub fn xml_driver(
+    locator: FileDriverLocator,
+    file_extension: &str,
+    is_xsd_validation_enabled: bool,
+) -> Value {
+    let driver: Arc<dyn MappingDriver> = Arc::new(XmlDriver::create(
+        locator,
+        file_extension,
+        is_xsd_validation_enabled,
+    ));
+    DriverObject::with_methods(XML_DRIVER, DRIVER_INTERFACES, driver, XML_DRIVER_METHODS)
+}
+
+/// `new PHPDriver($locator)`.
+#[must_use]
+pub fn php_driver(locator: FileDriverLocator) -> Value {
+    let driver: Arc<dyn MappingDriver> = Arc::new(PHPDriver::new(locator));
+    DriverObject::with_methods(
+        PHPDriver::CLASS,
+        DRIVER_INTERFACES,
+        driver,
+        PHP_DRIVER_METHODS,
+    )
+}
+
+/// `new StaticPHPDriver($paths)`.
+#[must_use]
+pub fn static_php_driver(paths: StaticPHPDriverPaths) -> Value {
+    let driver: Arc<dyn MappingDriver> = Arc::new(StaticPHPDriver::new(paths));
+    DriverObject::value(StaticPHPDriver::CLASS, DRIVER_INTERFACES, driver)
+}
+
+const PHP_DRIVER_METHODS: &[Method<dyn MappingDriver>] =
+    &[("setGlobalBasename", |driver, args| {
+        let file = string_arg(
+            args,
+            "Doctrine\\Persistence\\Mapping\\Driver\\FileDriver::setGlobalBasename",
+            0,
+            "file",
+        )?;
+        if let Some(driver) = driver.downcast_ref::<PHPDriver>() {
+            driver.set_global_basename(&file);
+        }
+        Ok(Value::Null)
+    })];
 
 const XML_DRIVER_METHODS: &[Method<dyn MappingDriver>] =
     &[("setGlobalBasename", |driver, args| {
