@@ -283,7 +283,6 @@ impl EntityManagerInterface for StubEntityManager {
     fn get_proxy(&self, _: &str, _: &PhpArray) -> Result<Object, Thrown> {
         not_configured("getProxy")
     }
-
 }
 
 /// `createStub(ManagerRegistry::class)`, with `getManagerForClass()`

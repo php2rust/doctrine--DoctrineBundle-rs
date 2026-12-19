@@ -24,9 +24,7 @@ use doctrine_bundle::services::object::ServiceObject;
 use doctrine_bundle::services::registry::registry_of;
 use php_value::{PhpArray, Thrown, Value, php_array};
 use php2rust_doctrine_dbal::{Connection, Exception, ParameterTypes};
-use php2rust_doctrine_event_manager::{
-    EventArgs, EventListener, EventListenerRegistry as _, ListenerError,
-};
+use php2rust_doctrine_event_manager::{EventArgs, EventListener, ListenerError};
 use php2rust_doctrine_orm::entity_manager_interface::entity_manager_of;
 use php2rust_doctrine_orm::events::ON_CLEAR;
 use php2rust_doctrine_orm::run_now::run_now;
@@ -126,7 +124,9 @@ fn testConnectionsAreClosedAfterEntityManagersAreCleared() {
     let manager = entity_manager_of(registry.get_manager(None).unwrap()).unwrap();
     let connection = Arc::clone(manager.get_connection());
     let listener: Arc<dyn EventListener> = Arc::new(OnClear(Arc::clone(&connection)));
-    manager.with_event_manager(|events| events.add_event_listener(&[ON_CLEAR], listener));
+    manager
+        .get_event_manager()
+        .add_event_listener(&[ON_CLEAR], listener);
 
     kernel.shutdown().unwrap();
 
