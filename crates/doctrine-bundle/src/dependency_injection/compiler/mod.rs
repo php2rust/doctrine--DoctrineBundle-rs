@@ -20,7 +20,7 @@ pub mod service_repository_compiler_pass;
 pub use cache_schema_subscriber_pass::CacheSchemaSubscriberPass;
 pub use dbal_schema_filter_pass::DbalSchemaFilterPass;
 pub use decorated_entity_managers_pass::DecoratedEntityManagersPass;
-pub use doctrine_orm_mappings_pass::{DoctrineOrmMappingsPass, MappedNamespace};
+pub use doctrine_orm_mappings_pass::{DoctrineOrmMappingsPass, MappedClasses, MappedNamespace};
 pub use entity_auto_discovery_pass::EntityAutoDiscoveryPass;
 pub use entity_listener_pass::EntityListenerPass;
 pub use entity_value_resolver_expression_language_provider_pass::EntityValueResolverExpressionLanguageProviderPass;

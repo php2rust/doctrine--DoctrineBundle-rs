@@ -12,7 +12,9 @@
 
 use std::sync::Arc;
 
-use doctrine_bundle::dependency_injection::compiler::{DoctrineOrmMappingsPass, MappedNamespace};
+use doctrine_bundle::dependency_injection::compiler::{
+    DoctrineOrmMappingsPass, MappedClasses, MappedNamespace,
+};
 use doctrine_bundle::services::orm::DriverObject;
 use doctrine_bundle::services::run_time_classes;
 use php_value::{Key, PhpArray, Thrown, Value, php_array};
@@ -124,14 +126,11 @@ fn testCreatePhpMappingDriver() {
 
 #[test]
 fn testCreateAttributeMappingDriver() {
-    let namespaces = vec!["App\\Entity".to_owned()];
-    let directories = ["/path/to/mapping".to_owned()];
-    let pass = DoctrineOrmMappingsPass::create_attribute_mapping_driver(
-        namespaces,
-        &directories,
-        Vec::new(),
-        None,
-    );
+    let classes = MappedClasses {
+        namespaces: vec!["App\\Entity".to_owned()],
+        directories: vec!["/path/to/mapping".to_owned()],
+    };
+    let pass = DoctrineOrmMappingsPass::create_attribute_mapping_driver(classes, Vec::new(), None);
 
     let driver_def = process(pass);
 
@@ -146,14 +145,11 @@ fn testCreateAttributeMappingDriver() {
 
 #[test]
 fn testCreateStaticPhpMappingDriver() {
-    let namespaces = vec!["App\\Entity".to_owned()];
-    let directories = ["/path/to/mapping".to_owned()];
-    let pass = DoctrineOrmMappingsPass::create_static_php_mapping_driver(
-        namespaces,
-        &directories,
-        Vec::new(),
-        None,
-    );
+    let classes = MappedClasses {
+        namespaces: vec!["App\\Entity".to_owned()],
+        directories: vec!["/path/to/mapping".to_owned()],
+    };
+    let pass = DoctrineOrmMappingsPass::create_static_php_mapping_driver(classes, Vec::new(), None);
 
     let driver_def = process(pass);
 
@@ -174,8 +170,10 @@ fn testAttributeDriverIsRegistered() {
             container_builder
                 .add_compiler_pass(
                     Pass::new(DoctrineOrmMappingsPass::create_attribute_mapping_driver(
-                        vec![driver_namespace.to_owned()],
-                        &["dummy/path".to_owned()],
+                        MappedClasses {
+                            namespaces: vec![driver_namespace.to_owned()],
+                            directories: vec!["dummy/path".to_owned()],
+                        },
                         Vec::new(),
                         None,
                     )),

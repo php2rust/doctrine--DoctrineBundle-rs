@@ -52,6 +52,17 @@ pub struct MappedNamespace {
     pub namespace: String,
 }
 
+/// `$namespaces` and `$directories` of the factories whose drivers read
+/// the classes themselves: two lists of strings, which do not pair up. The
+/// fields have names so that they cannot be given the wrong way round.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct MappedClasses {
+    /// The namespaces of the mapped classes.
+    pub namespaces: Vec<String>,
+    /// The directories with the mapped classes.
+    pub directories: Vec<String>,
+}
+
 /// `$namespaces` (directory path => namespace) as an array, and the
 /// namespaces the pass registers the driver for: the array's values.
 fn namespace_map(namespaces: &[MappedNamespace]) -> (PhpArray, Vec<String>) {
@@ -163,19 +174,18 @@ impl DoctrineOrmMappingsPass {
     /// `createAttributeMappingDriver($namespaces, $directories,
     /// $managerParameters, $enabledParameter)`.
     pub fn create_attribute_mapping_driver(
-        namespaces: Vec<String>,
-        directories: &[String],
+        classes: MappedClasses,
         manager_parameters: Vec<String>,
         enabled_parameter: Option<&str>,
     ) -> Self {
         let driver = Definition::new(
             Some(ATTRIBUTE_DRIVER),
-            PhpArray::list([Value::from(list(directories))]),
+            PhpArray::list([Value::from(list(&classes.directories))]),
         );
 
         Self::new(
             Value::from(driver),
-            namespaces,
+            classes.namespaces,
             manager_parameters,
             enabled_parameter,
         )
@@ -184,19 +194,18 @@ impl DoctrineOrmMappingsPass {
     /// `createStaticPhpMappingDriver($namespaces, $directories,
     /// $managerParameters, $enabledParameter)`.
     pub fn create_static_php_mapping_driver(
-        namespaces: Vec<String>,
-        directories: &[String],
+        classes: MappedClasses,
         manager_parameters: Vec<String>,
         enabled_parameter: Option<&str>,
     ) -> Self {
         let driver = Definition::new(
             Some(STATIC_PHP_DRIVER),
-            PhpArray::list([Value::from(list(directories))]),
+            PhpArray::list([Value::from(list(&classes.directories))]),
         );
 
         Self::new(
             Value::from(driver),
-            namespaces,
+            classes.namespaces,
             manager_parameters,
             enabled_parameter,
         )
