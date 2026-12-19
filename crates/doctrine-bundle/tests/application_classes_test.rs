@@ -21,6 +21,7 @@ use doctrine_bundle::services::classes::declare_class;
 use doctrine_bundle::services::orm::AttachEntityListeners;
 use doctrine_bundle::services::{ServiceObject, register_classes};
 use php_value::{PhpArray, Value};
+use php2rust_doctrine_orm::entity_manager_interface::EntityManagerInterface;
 use php2rust_doctrine_orm::mapping::ClassMetadata;
 use php2rust_doctrine_orm::repository::RepositoryFactory;
 use php2rust_doctrine_persistence::php_reflection::{self, ReflectionClass};
@@ -149,7 +150,7 @@ fn a_repository_class_of_the_container_is_created() {
     let factory = with_class_registry(&Arc::new(registry), || {
         ContainerRepositoryFactory::new(Container::new(None))
     });
-    let em = |repository: &'static str| {
+    let em = |repository: &'static str| -> Arc<dyn EntityManagerInterface> {
         StubEntityManager::new(move |class| {
             let metadata = ClassMetadata::new(class, None, None);
             metadata.write().custom_repository_class_name = Some(repository.to_owned());
