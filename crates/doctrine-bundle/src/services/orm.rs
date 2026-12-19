@@ -775,7 +775,8 @@ impl AttachEntityListeners {
     ///
     /// PHP's `TypeError` for an argument of another type.
     pub fn add_entity_listener(&self, arguments: &[Value]) -> Result<Value, Thrown> {
-        const METHOD: &str = "Doctrine\\ORM\\Tools\\AttachEntityListenersListener::addEntityListener";
+        const METHOD: &str =
+            "Doctrine\\ORM\\Tools\\AttachEntityListenersListener::addEntityListener";
         let optional = |position: usize, name: &str| -> Result<Option<String>, Thrown> {
             match arg(arguments, position) {
                 Value::Null => Ok(None),

@@ -14,7 +14,9 @@
 
 use std::sync::Arc;
 
-use doctrine_bundle::repository::{ContainerRepositoryFactory, SERVICE_ENTITY_REPOSITORY_INTERFACE};
+use doctrine_bundle::repository::{
+    ContainerRepositoryFactory, SERVICE_ENTITY_REPOSITORY_INTERFACE,
+};
 use doctrine_bundle::services::classes::declare_class;
 use doctrine_bundle::services::orm::AttachEntityListeners;
 use doctrine_bundle::services::{ServiceObject, register_classes};
@@ -114,7 +116,11 @@ fn add_entity_listener_checks_its_arguments() {
         .unwrap()
         .call_method(
             "addEntityListener",
-            &[Value::from("Entity"), Value::from("Listener"), Value::Int(1)],
+            &[
+                Value::from("Entity"),
+                Value::from("Listener"),
+                Value::Int(1),
+            ],
         )
         .unwrap()
         .unwrap_err();
@@ -132,7 +138,9 @@ fn a_repository_class_of_the_container_is_created() {
     const SERVICE_REPOSITORY: &str = "App\\Repo\\PostServiceRepository";
 
     let mut registry = ClassRegistry::new();
-    registry.add_class(ClassReflection::class(REPOSITORY).with_parent("Doctrine\\ORM\\EntityRepository"));
+    registry.add_class(
+        ClassReflection::class(REPOSITORY).with_parent("Doctrine\\ORM\\EntityRepository"),
+    );
     registry.add_class(
         ClassReflection::class(SERVICE_REPOSITORY)
             .with_parent("Doctrine\\ORM\\EntityRepository")

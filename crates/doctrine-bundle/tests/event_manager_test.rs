@@ -101,7 +101,10 @@ fn listener_services_are_made_by_the_first_event() {
     let mut calls = taken(&log);
     // both are made before the first is called
     calls[..2].sort();
-    assert_eq!(calls, ["new A", "new B", "App\\B::onFlush", "App\\A::onFlush"]);
+    assert_eq!(
+        calls,
+        ["new A", "new B", "App\\B::onFlush", "App\\A::onFlush"]
+    );
 
     manager.dispatch_event("prePersist", None).unwrap();
     assert_eq!(taken(&log), ["App\\A::prePersist", "App\\B::prePersist"]);
