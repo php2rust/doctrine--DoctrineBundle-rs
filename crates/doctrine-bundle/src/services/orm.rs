@@ -29,7 +29,7 @@
 
 use std::any::Any;
 use std::ptr;
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Arc, Mutex, OnceLock, Weak};
 
 use php_value::{PhpArray, PhpObject, Thrown, Value};
 use php2rust_doctrine_event_manager::{
@@ -40,7 +40,7 @@ use php2rust_doctrine_orm::cache::{CacheConfiguration, CacheFactory, RegionsConf
 use php2rust_doctrine_orm::configuration::Configuration;
 use php2rust_doctrine_orm::entity_manager::EntityManager;
 use php2rust_doctrine_orm::entity_manager_interface::EntityManagerInterface;
-use php2rust_doctrine_orm::event::LoadClassMetadataEventArgs;
+use php2rust_doctrine_orm::event::{LoadClassMetadataEventArgs, OnClassMetadataNotFoundEventArgs};
 use php2rust_doctrine_orm::mapping::ClassMetadata as OrmClassMetadata;
 use php2rust_doctrine_orm::mapping::class_metadata::{GENERATOR_TYPE_CUSTOM, GENERATOR_TYPE_NONE};
 use php2rust_doctrine_orm::mapping::driver::attribute_driver::Paths;
@@ -51,12 +51,16 @@ use php2rust_doctrine_orm::mapping::quote_strategy::QuoteStrategy;
 use php2rust_doctrine_orm::mapping::typed_field_mapper::TypedFieldMapper;
 use php2rust_doctrine_orm::query::SqlFilter;
 use php2rust_doctrine_orm::repository::RepositoryFactory;
+use php2rust_doctrine_orm::tools::ResolveTargetEntityListener;
 use php2rust_doctrine_orm::tools::attach_entity_listeners_listener::AttachEntityListenersListener;
 use php2rust_doctrine_persistence::mapping::ClassMetadata;
 use php2rust_doctrine_persistence::mapping::driver::{
     ClassLocator, ClassNames, FileDriver, MappingDriver, MappingDriverChain,
 };
+use symfony_dependency_injection::class_metadata::GhostInitializer;
+use symfony_dependency_injection::exception::to_thrown;
 use symfony_dependency_injection::service_locator::ServiceLocator;
+use symfony_dependency_injection::service_object;
 use symfony_doctrine_bridge::container_aware_event_manager::ContainerAwareEventManager;
 use symfony_doctrine_bridge::form::values::ObjectManagerObject;
 
@@ -770,6 +774,93 @@ impl EventListener for AttachEntityListeners {
     }
 }
 
+/// `Doctrine\ORM\Tools\ResolveTargetEntityListener::class`.
+pub const RESOLVE_TARGET_ENTITY_LISTENER: &str =
+    "Doctrine\\ORM\\Tools\\ResolveTargetEntityListener";
+
+/// `Doctrine\ORM\Tools\ResolveTargetEntityListener` as a
+/// `loadClassMetadata` and `onClassMetadataNotFound` listener.
+pub struct ResolveTargetEntities(pub ResolveTargetEntityListener);
+
+impl ResolveTargetEntities {
+    /// `addResolveTargetEntity($originalEntity, $newEntity, $mapping)`.
+    pub fn add_resolve_target_entity(&self, arguments: &[Value]) -> Result<Value, Thrown> {
+        let string = |position: usize, name: &str| -> Result<String, Thrown> {
+            match arguments.get(position) {
+                Some(Value::String(value)) => Ok(value.to_string_lossy().into_owned()),
+                other => Err(Thrown::new(
+                    "TypeError",
+                    format!(
+                        "{RESOLVE_TARGET_ENTITY_LISTENER}::addResolveTargetEntity(): Argument #{} (${name}) must be of type string, {} given",
+                        position + 1,
+                        other.map_or_else(|| "null".into(), Value::debug_type)
+                    ),
+                    0,
+                )),
+            }
+        };
+        let original_entity = string(0, "originalEntity")?;
+        let new_entity = string(1, "newEntity")?;
+        let mapping = match arguments.get(2) {
+            Some(Value::Array(mapping)) => mapping.clone(),
+            other => {
+                return Err(Thrown::new(
+                    "TypeError",
+                    format!(
+                        "{RESOLVE_TARGET_ENTITY_LISTENER}::addResolveTargetEntity(): Argument #3 ($mapping) must be of type array, {} given",
+                        other.map_or_else(|| "null".into(), Value::debug_type)
+                    ),
+                    0,
+                ));
+            }
+        };
+        self.0
+            .add_resolve_target_entity(&original_entity, &new_entity, mapping);
+        Ok(Value::Null)
+    }
+}
+
+impl EventListener for ResolveTargetEntities {
+    fn call(&self, event_name: &str, event_args: &dyn EventArgs) -> Result<(), ListenerError> {
+        let event_args = event_args as &dyn Any;
+        match event_name {
+            "loadClassMetadata" => {
+                let Some(args) = event_args.downcast_ref::<LoadClassMetadataEventArgs>() else {
+                    return Ok(());
+                };
+                self.0
+                    .load_class_metadata(&mut args.get_class_metadata().write())
+                    .map_err(|e| Box::new(e) as ListenerError)
+            }
+            "onClassMetadataNotFound" => {
+                let Some(args) = event_args.downcast_ref::<OnClassMetadataNotFoundEventArgs>()
+                else {
+                    return Ok(());
+                };
+                let em = Arc::clone(args.get_object_manager());
+                let found = self
+                    .0
+                    .on_class_metadata_not_found(args.get_class_name(), |class| {
+                        em.get_class_metadata(class)
+                    })
+                    .map_err(|e| Box::new(e) as ListenerError)?;
+                if found.is_some() {
+                    args.set_found_metadata(found);
+                }
+                Ok(())
+            }
+            _ => Err(php2rust_doctrine_event_manager::undefined_method(
+                self.class(),
+                event_name,
+            )),
+        }
+    }
+
+    fn class(&self) -> &'static str {
+        RESOLVE_TARGET_ENTITY_LISTENER
+    }
+}
+
 /// A schema listener of a store kind that is not ported: it adds no
 /// table.
 pub struct SchemaListener(pub &'static str);
@@ -821,6 +912,47 @@ impl EventManagerService {
         manager.add_event_listener(&events, forward);
         manager
     }
+}
+
+/// `ReflectionClass::isUninitializedLazyObject($object)` of a service: a
+/// lazy proxy not initialized yet, or the ORM's lazy ghost of an entity
+/// manager (`EntityManager::is_uninitialized_lazy_object()`).
+pub fn is_uninitialized_lazy_object(object: &Value) -> bool {
+    service_object::is_uninitialized_lazy_object(object)
+        || ObjectManagerObject::entity_manager_of(object)
+            .is_some_and(|manager| manager.is_uninitialized_lazy_object())
+}
+
+/// `newLazyGhost()` of `new EntityManager($conn, $config, $eventManager)`.
+///
+/// It is the ORM's lazy ghost over `$conn` and `$config`
+/// (`EntityManager::new_lazy_ghost()`). Its initializer gives it `$eventManager`, as the constructor would, then
+/// runs the container's `initializer` on it.
+pub fn entity_manager_ghost(
+    connection: Arc<php2rust_doctrine_dbal::Connection>,
+    config: &Configuration,
+    event_manager: Option<Arc<EventManagerService>>,
+    initializer: GhostInitializer,
+) -> Result<Value, Thrown> {
+    let this: Arc<OnceLock<Weak<EntityManager>>> = Arc::default();
+    let ghost = Arc::clone(&this);
+    let em = EntityManager::new_lazy_ghost(
+        connection,
+        config.clone(),
+        Arc::new(move |em: &EntityManager| {
+            if let Some(event_manager) = &event_manager {
+                em.with_event_manager(|manager| *manager = event_manager.event_manager());
+            }
+            let Some(em) = ghost.get().and_then(Weak::upgrade) else {
+                return Ok(());
+            };
+            let manager: Arc<dyn php2rust_doctrine_persistence::ObjectManager> = em;
+            initializer(&ObjectManagerObject::value(&manager)).map_err(to_thrown)
+        }),
+    )?;
+    let _ = this.set(Arc::downgrade(&em));
+    let manager: Arc<dyn php2rust_doctrine_persistence::ObjectManager> = em;
+    Ok(ObjectManagerObject::value(&manager))
 }
 
 /// `new EntityManager($conn, $config, $eventManager)`.

@@ -14,9 +14,14 @@
 use std::rc::Rc;
 use std::sync::{Arc, OnceLock};
 
-use php_value::{Thrown, Value};
+use php_value::{PhpArray, Thrown, Value};
+use php2rust_doctrine_persistence::ManagerRegistry;
+use symfony_console_dependency_injection::services::ValueResolverObject as ConsoleValueResolverObject;
 use symfony_dependency_injection::class_metadata::ClassRegistry;
 use symfony_dependency_injection::service_object::initialize_lazy_object;
+use symfony_doctrine_bridge::argument_resolver::console::entity_value_resolver::{
+    CONSOLE_ENTITY_VALUE_RESOLVER, EntityValueResolver as ConsoleEntityValueResolver,
+};
 use symfony_doctrine_bridge::argument_resolver::entity_value_resolver::{
     ENTITY_VALUE_RESOLVER, EntityValueResolver,
 };
@@ -24,6 +29,7 @@ use symfony_doctrine_bridge::attribute::map_entity::{MAP_ENTITY, MapEntity};
 use symfony_doctrine_bridge::form::doctrine_orm_type_guesser::DoctrineOrmTypeGuesser;
 use symfony_doctrine_bridge::form::types::entity_type::{self, EntityType};
 use symfony_doctrine_bridge::form::values::ObjectManagerObject;
+use symfony_doctrine_bridge::validator::constraints::UniqueEntityValidator;
 use symfony_doctrine_bridge::validator::{DoctrineInitializer, DoctrineLoader};
 use symfony_form::dependency_injection::services::{
     Method as FormMethod, form_type_guesser_value, form_type_value_with_methods,
@@ -33,6 +39,7 @@ use symfony_http_kernel::services::ValueResolverObject;
 use symfony_property_info::dependency_injection::extractor_service::ExtractorService;
 use symfony_twig_bridge::service::ExtensionObject;
 use symfony_validator::Error;
+use symfony_validator::dependency_injection::ConstraintValidatorObject;
 use symfony_validator::dependency_injection::validator_services::LoaderObject;
 use symfony_validator::mapping::class_metadata::ClassMetadata;
 use symfony_validator::mapping::loader::LoaderInterface;
@@ -182,6 +189,7 @@ pub fn register_classes(registry: &mut ClassRegistry) {
         ));
         Ok(ExtractorService {
             class: property_info::CLASS.to_owned(),
+            parents: vec![BRIDGE_DOCTRINE_EXTRACTOR.to_owned()],
             list: Some(Arc::clone(&extractor) as _),
             types: Some(Arc::clone(&extractor) as _),
             access: Some(extractor as _),
@@ -195,35 +203,8 @@ pub fn register_classes(registry: &mut ClassRegistry) {
             .map_err(|e| super::error(&e))
     });
     add(registry, ENTITY_VALUE_RESOLVER, |arguments| {
-        let registry = required(
-            arguments,
-            ENTITY_VALUE_RESOLVER,
-            0,
-            "registry",
-            "Doctrine\\Persistence\\ManagerRegistry",
-            registry_of,
-        )?;
-        let expression_language = argument(arguments, 1, "expressionLanguage");
-        if !expression_language.is_null() {
-            return Err(super::not_ported(
-                ENTITY_VALUE_RESOLVER,
-                "an ExpressionLanguage service",
-            ));
-        }
-        let defaults = argument(arguments, 2, "defaults");
-        let defaults = if defaults.is_null() {
-            MapEntity::default()
-        } else {
-            MapEntity::of(&defaults).cloned().ok_or_else(|| {
-                super::type_error(ENTITY_VALUE_RESOLVER, 2, "defaults", MAP_ENTITY, &defaults)
-            })?
-        };
-        let type_aliases = super::string_map(&super::array(
-            arguments,
-            ENTITY_VALUE_RESOLVER,
-            3,
-            "typeAliases",
-        )?);
+        let (registry, defaults, type_aliases) =
+            entity_value_resolver_arguments(ENTITY_VALUE_RESOLVER, arguments)?;
         Ok(ValueResolverObject::value(EntityValueResolver::new(
             registry,
             None,
@@ -231,10 +212,31 @@ pub fn register_classes(registry: &mut ClassRegistry) {
             type_aliases,
         )))
     });
+    add(registry, CONSOLE_ENTITY_VALUE_RESOLVER, |arguments| {
+        let (registry, defaults, type_aliases) =
+            entity_value_resolver_arguments(CONSOLE_ENTITY_VALUE_RESOLVER, arguments)?;
+        Ok(ConsoleValueResolverObject::value(
+            ConsoleEntityValueResolver::new(registry, None, defaults, type_aliases),
+        ))
+    });
+    add(registry, UniqueEntityValidator::CLASS, |arguments| {
+        let registry = required(
+            arguments,
+            UniqueEntityValidator::CLASS,
+            0,
+            "registry",
+            "Doctrine\\Persistence\\ManagerRegistry",
+            registry_of,
+        )?;
+        Ok(ConstraintValidatorObject::value(
+            UniqueEntityValidator::CLASS,
+            Arc::new(UniqueEntityValidator::new(registry)),
+        ))
+    });
     add(registry, DoctrineLoader::CLASS, |arguments| {
-        // The entity manager service is lazy: its proxy gives the real
-        // manager when the loader first needs it (not while the container
-        // builds the loader).
+        // The entity manager service is lazy (the ORM's lazy ghost, or a
+        // proxy): it is initialized when the loader first needs it (not
+        // while the container builds the loader).
         let manager = argument(arguments, 0, "entityManager");
         if manager.as_object().is_none() {
             return Err(super::type_error(
@@ -290,4 +292,45 @@ impl LoaderInterface for LazyDoctrineLoader {
             .get()
             .map_or(Ok(false), |loader| loader.load_class_metadata(metadata))
     }
+}
+
+/// The bridge's `DoctrineExtractor`, which the bundle's extends.
+const BRIDGE_DOCTRINE_EXTRACTOR: &str =
+    "Symfony\\Bridge\\Doctrine\\PropertyInfo\\DoctrineExtractor";
+
+/// The registry, default `MapEntity` and type aliases of an
+/// `EntityValueResolver`.
+type EntityValueResolverArguments = (Arc<dyn ManagerRegistry>, MapEntity, Vec<(String, String)>);
+
+/// The arguments of `new EntityValueResolver($registry,
+/// $expressionLanguage, $defaults, $typeAliases)`, of the controller's or
+/// the console's resolver (`class`): the registry, the default
+/// `MapEntity` and the type aliases. An `ExpressionLanguage` service is
+/// not ported.
+fn entity_value_resolver_arguments(
+    class: &str,
+    arguments: &PhpArray,
+) -> super::Result<EntityValueResolverArguments> {
+    let registry = required(
+        arguments,
+        class,
+        0,
+        "registry",
+        "Doctrine\\Persistence\\ManagerRegistry",
+        registry_of,
+    )?;
+    let expression_language = argument(arguments, 1, "expressionLanguage");
+    if !expression_language.is_null() {
+        return Err(super::not_ported(class, "an ExpressionLanguage service"));
+    }
+    let defaults = argument(arguments, 2, "defaults");
+    let defaults = if defaults.is_null() {
+        MapEntity::default()
+    } else {
+        MapEntity::of(&defaults)
+            .cloned()
+            .ok_or_else(|| super::type_error(class, 2, "defaults", MAP_ENTITY, &defaults))?
+    };
+    let type_aliases = super::string_map(&super::array(arguments, class, 3, "typeAliases")?);
+    Ok((registry, defaults, type_aliases))
 }

@@ -34,6 +34,7 @@ namespace {
         'DependencyInjection/Fixtures/Bundles/RepositoryServiceBundle/Repository',
         'DependencyInjection/Fixtures/TestDefaultRepoEntityProxy.php',
         'Repository/Fixtures/Article.php',
+        'PropertyInfo/Fixtures/TestEmbeddable.php',
     ];
 
     // composer.json's autoload-dev

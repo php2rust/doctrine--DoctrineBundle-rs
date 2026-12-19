@@ -23,7 +23,11 @@ use std::sync::{Arc, LazyLock};
 use doctrine_bundle::services;
 use doctrine_bundle::services::object::ServiceObject;
 use php_value::vectors::phpunit_equals;
-use php_value::{Key, PhpArray, Thrown, Value};
+use php_value::{Key, PhpArray, PhpString, Thrown, Value};
+use php2rust_doctrine_dbal::Exception;
+use php2rust_doctrine_dbal::platforms::AbstractPlatform;
+use php2rust_doctrine_dbal::schema::TypeObject;
+use php2rust_doctrine_dbal::types::Type;
 use php2rust_doctrine_orm::mapping::ClassMetadataInfo;
 use php2rust_doctrine_orm::query::{FilterConstraint, SqlFilter, register_filter_class};
 use symfony_dependency_injection::class_metadata::{ClassMetadata, ClassRegistry, MethodMetadata};
@@ -93,10 +97,34 @@ impl FilterConstraint for TestFilter {
     }
 }
 
+/// `class TestType extends Type`: `getName()` is `test`, the SQL
+/// declaration is empty.
+#[derive(Debug)]
+struct TestType;
+
+impl Type for TestType {
+    fn class(&self) -> &str {
+        TEST_TYPE
+    }
+
+    fn get_sql_declaration(
+        &self,
+        _column: &PhpArray,
+        _platform: &dyn AbstractPlatform,
+    ) -> Result<PhpString, Exception> {
+        Ok(PhpString::default())
+    }
+}
+
+/// `TestType::class`.
+const TEST_TYPE: &str = "Doctrine\\Bundle\\DoctrineBundle\\Tests\\DependencyInjection\\TestType";
+
 /// The fixture classes the extension and the compiler passes reflect.
 fn add_fixtures(registry: &mut ClassRegistry) {
     registry.add_class(
-        ClassMetadata::class(&fixture("TestType")).with_parent("Doctrine\\DBAL\\Types\\Type"),
+        ClassMetadata::class(&fixture("TestType"))
+            .with_parent("Doctrine\\DBAL\\Types\\Type")
+            .with_constructor(|_| Ok(TypeObject::value(Arc::new(TestType)))),
     );
     for name in [
         "TestStringFunction",

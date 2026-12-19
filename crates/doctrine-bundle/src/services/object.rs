@@ -78,10 +78,14 @@ impl<T: ?Sized + Send + Sync + 'static> PhpObject for ServiceObject<T> {
         PhpArray::new()
     }
 
+    /// `instanceof`: its class, or one of its parents and interfaces.
     fn instance_of(&self, class: &str) -> bool {
-        self.interfaces
-            .iter()
-            .any(|i| i.eq_ignore_ascii_case(class))
+        let class = class.trim_start_matches('\\');
+        self.class.eq_ignore_ascii_case(class)
+            || self
+                .interfaces
+                .iter()
+                .any(|i| i.eq_ignore_ascii_case(class))
     }
 
     fn methods(&self) -> Vec<String> {

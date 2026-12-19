@@ -20,6 +20,7 @@
     reason = "the registry, its managers and the debug data holder are shared (Arc), as PHP shares the objects"
 )]
 
+use std::any::Any;
 use std::cmp::Ordering;
 use std::sync::Arc;
 use std::{fmt, mem};
@@ -37,11 +38,13 @@ use symfony_http_foundation::response::Response;
 use symfony_http_kernel::data_collector::DataCollectorInterface;
 use symfony_http_kernel::data_collector::late_data_collector_interface::LateDataCollectorInterface;
 use symfony_http_kernel::exception::Throwable;
+use symfony_http_kernel::profiler::ProfiledCollector;
 
 /// The classes to validate of a manager.
 type ClassesToValidate = (Arc<dyn EntityManagerInterface>, Vec<Arc<ClassMetadata>>);
 
 /// `DoctrineDataCollector`.
+#[derive(Clone)]
 pub struct DoctrineDataCollector {
     parent: BaseCollector,
     registry: Arc<dyn ManagerRegistry>,
@@ -461,5 +464,40 @@ impl LateDataCollectorInterface for DoctrineDataCollector {
 
         self.data.insert("errors", Value::Array(errors));
         self.invalid_entity_count = None;
+    }
+}
+
+impl ProfiledCollector for DoctrineDataCollector {
+    fn class(&self) -> &str {
+        Self::CLASS
+    }
+
+    /// `__serialize()`: `$this->data` holds the bridge's data and this
+    /// class's.
+    fn serialize(&self) -> PhpArray {
+        let mut serialized = ProfiledCollector::serialize(&self.parent);
+        let mut data = array(serialized.get(&Key::from("data")));
+        for (key, value) in self.data.iter() {
+            data.insert(key.clone(), value.clone());
+        }
+        serialized.insert("data", Value::Array(data));
+        serialized
+    }
+
+    fn clone_collector(&self) -> Box<dyn ProfiledCollector> {
+        Box::new(self.clone())
+    }
+
+    fn late_collect(&mut self) -> bool {
+        LateDataCollectorInterface::late_collect(self);
+        true
+    }
+
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        self
     }
 }

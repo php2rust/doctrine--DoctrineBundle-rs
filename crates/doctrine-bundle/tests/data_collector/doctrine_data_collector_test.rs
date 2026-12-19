@@ -43,10 +43,16 @@ use php2rust_doctrine_persistence::mapping::AbstractClassMetadataFactory as _;
 use php2rust_doctrine_persistence::{
     ConnectionRegistry, ManagerRegistry, ObjectManager, ObjectRepository,
 };
+use symfony_dependency_injection::InvalidBehavior;
+use symfony_dependency_injection::loader::{self, SharedContainer};
+use symfony_doctrine_bridge::form::values::ObjectManagerObject;
 use symfony_doctrine_bridge::middleware::debug::{DebugDataHolder, Query};
 use symfony_http_foundation::request::Request;
 use symfony_http_foundation::response::Response;
 use symfony_http_kernel::data_collector::{DataCollectorInterface, LateDataCollectorInterface};
+use symfony_http_kernel::profiler::services::collector_of;
+
+use crate::test_case::create_xml_bundle_test_container;
 
 const FIRST_ENTITY: &str = "TestBundle\\Test\\Entity\\Test1";
 const SECOND_ENTITY: &str = "TestBundle\\Test\\Entity\\Test2";
@@ -468,6 +474,57 @@ fn testCollectEntities() {
     };
     assert_eq!(default.len(), 2);
     assert_eq!(collector.get_managed_entity_count(), 3);
+}
+
+/// `$container->get($id)` of a container shared as a kernel holds it:
+/// the builder makes the lazy entity managers only once it is shared.
+fn get_shared(container: &SharedContainer, id: &str) -> Value {
+    loader::lock(container)
+        .get(id, InvalidBehavior::Exception)
+        .unwrap_or_else(|e| panic!("{id}: {}: {}", e.class(), e.message()))
+        .unwrap_or_else(|| panic!("{id} is not set"))
+}
+
+/// `self::isUninitializedLazyObject($em)`: the ORM's lazy ghost of an
+/// entity manager, not initialized yet.
+fn is_uninitialized_lazy_object(em: &Value) -> bool {
+    ObjectManagerObject::entity_manager_of(em).is_some_and(|em| em.is_uninitialized_lazy_object())
+}
+
+#[test]
+fn testCollectDoesNotInitializeUnusedLazyManagers() {
+    let Some(container) = create_xml_bundle_test_container(None) else {
+        return;
+    };
+    let container = loader::shared(container);
+    loader::lock(&container).set_shared(Arc::downgrade(&container));
+    let em = get_shared(&container, "doctrine.orm.default_entity_manager");
+    let collector =
+        collector_of(&get_shared(&container, "data_collector.doctrine")).expect("a data collector");
+    let mut guard = collector.lock().unwrap();
+    let collector = guard
+        .as_any_mut()
+        .downcast_mut::<DoctrineDataCollector>()
+        .expect("DoctrineDataCollector");
+    assert!(is_uninitialized_lazy_object(&em));
+
+    collector.collect(&Request::default(), &Response::default(), None);
+    assert!(is_uninitialized_lazy_object(&em));
+
+    LateDataCollectorInterface::late_collect(collector);
+    assert!(is_uninitialized_lazy_object(&em));
+
+    assert_eq!(
+        php_array!["default" => PhpArray::new()],
+        collector.get_entities()
+    );
+    assert_eq!(PhpArray::new(), collector.get_mapping_errors());
+    assert_eq!(
+        php_array!["default" => PhpArray::new()],
+        collector.get_managed_entity_count_by_class()
+    );
+    assert!(!collector.get_cache_enabled());
+    drop(guard);
 }
 
 #[test]
