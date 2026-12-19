@@ -92,7 +92,12 @@ fn the_container_adds_entity_listeners_of_its_classes() {
         .unwrap();
     let metadata = loaded(&listener, ENTITY);
     for (event, method) in [("preUpdate", "onUpdate"), ("prePersist", "prePersist")] {
-        let listeners = metadata.read().entity_listeners.get(event).cloned().unwrap();
+        let listeners = metadata
+            .read()
+            .entity_listeners
+            .get(event)
+            .cloned()
+            .unwrap();
         assert_eq!(listeners.len(), 1);
         assert_eq!(listeners[0].class, LISTENER);
         assert_eq!(listeners[0].method, method);
