@@ -28,7 +28,6 @@ use std::result::Result as StdResult;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use php_value::{PhpArray, Thrown, Value};
-use php2rust_doctrine_dbal::cache::pool::{ArrayAdapter, CacheItemPool};
 use php2rust_doctrine_dbal::logging::Middleware as LoggingMiddleware;
 use php2rust_doctrine_dbal::schema::SchemaManagerFactory;
 use php2rust_doctrine_dbal::tools::DsnParser;
@@ -49,6 +48,7 @@ use php2rust_doctrine_orm::tools::ResolveTargetEntityListener;
 use php2rust_doctrine_orm::tools::attach_entity_listeners_listener::AttachEntityListenersListener;
 use php2rust_doctrine_orm::tools::console::{EntityManagerProvider, command as orm_commands};
 use php2rust_doctrine_persistence::mapping::driver::{PHPDriver, StaticPHPDriver};
+use symfony_cache::dependency_injection as cache_services;
 use symfony_console::application::SharedCommand;
 use symfony_console::command::command::Command;
 use symfony_dependency_injection::class_metadata::{
@@ -96,7 +96,6 @@ const DEBUG_DATA_HOLDER: &str =
     "Doctrine\\Bundle\\DoctrineBundle\\Middleware\\BacktraceDebugDataHolder";
 const ARRAY_OBJECT: &str = "ArrayObject";
 const ORM_CONFIGURATION: &str = "Doctrine\\ORM\\Configuration";
-const ARRAY_ADAPTER: &str = "Symfony\\Component\\Cache\\Adapter\\ArrayAdapter";
 const PHP_ARRAY_ADAPTER: &str = "Symfony\\Component\\Cache\\Adapter\\PhpArrayAdapter";
 const CACHE_CONFIGURATION: &str = "Doctrine\\ORM\\Cache\\CacheConfiguration";
 const REGIONS_CONFIGURATION: &str = "Doctrine\\ORM\\Cache\\RegionsConfiguration";
@@ -781,23 +780,10 @@ fn register_second_level_cache(registry: &mut ClassRegistry) {
     });
 }
 
-/// `ArrayAdapter` and `PhpArrayAdapter`.
+/// `ArrayAdapter`, which symfony/cache makes (`FrameworkBundle`
+/// registers the same constructor), and `PhpArrayAdapter`.
 fn register_cache_adapters(registry: &mut ClassRegistry) {
-    add(registry, ARRAY_ADAPTER, |arguments| {
-        let lifetime = match argument(arguments, 0, "defaultLifetime") {
-            Value::Int(lifetime) => lifetime,
-            _ => 0,
-        };
-        let pool: Arc<dyn CacheItemPool> = Arc::new(ArrayAdapter::with_default_lifetime(lifetime));
-        Ok(ServiceObject::value(
-            ARRAY_ADAPTER,
-            &[
-                "Psr\\Cache\\CacheItemPoolInterface",
-                "Symfony\\Contracts\\Cache\\CacheInterface",
-            ],
-            pool,
-        ))
-    });
+    cache_services::register_classes(registry);
     add(registry, PHP_ARRAY_ADAPTER, |arguments| {
         // The values the ORM caches are Rust objects, which the PHP file
         // cannot hold: the adapter is its fallback pool.
@@ -807,7 +793,7 @@ fn register_cache_adapters(registry: &mut ClassRegistry) {
             1,
             "fallbackPool",
             "Symfony\\Component\\Cache\\Adapter\\AdapterInterface",
-            ServiceObject::<dyn CacheItemPool>::of,
+            orm::cache_pool,
         )?;
         Ok(ServiceObject::value(
             PHP_ARRAY_ADAPTER,

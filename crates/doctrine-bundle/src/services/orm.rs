@@ -53,6 +53,7 @@ use php2rust_doctrine_persistence::mapping::driver::{
     ClassLocator, FileDriver, FileDriverLocator, FileLocator, MappingDriver, PHPDriver,
     StaticPHPDriver, StaticPHPDriverPaths, SymfonyFileLocator,
 };
+use symfony_cache::array_adapter::ArrayAdapterObject;
 use symfony_dependency_injection::class_metadata::{ClassRegistry, GhostInitializer};
 use symfony_dependency_injection::exception::to_thrown;
 use symfony_dependency_injection::service_locator::ServiceLocator;
@@ -765,7 +766,9 @@ fn symfony_array_pool(value: &Value) -> Option<Arc<dyn CacheItemPool>> {
     {
         return Some(Arc::clone(pool));
     }
-    let pool: Arc<dyn CacheItemPool> = Arc::new(ArrayAdapter::new());
+    let lifetime =
+        ArrayAdapterObject::adapter(value).map_or(0, |adapter| adapter.default_lifetime());
+    let pool: Arc<dyn CacheItemPool> = Arc::new(ArrayAdapter::with_default_lifetime(lifetime));
     pools.push((Arc::downgrade(object), Arc::clone(&pool)));
     Some(pool)
 }

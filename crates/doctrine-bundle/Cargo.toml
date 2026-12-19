@@ -27,8 +27,9 @@ php2rust-doctrine-persistence = { workspace = true }
 php2rust-regex = { workspace = true }
 psr-container = { workspace = true }
 psr-log = { workspace = true }
-# PhpArrayAdapter, for the metadata cache warmer.
-symfony-cache = { workspace = true }
+# PhpArrayAdapter, for the metadata cache warmer; `dependency-injection`:
+# `ArrayAdapter`'s constructor, the one FrameworkBundle registers.
+symfony-cache = { workspace = true, features = ["dependency-injection"] }
 symfony-config = { workspace = true }
 # The commands (src/Command).
 symfony-console = { workspace = true }
