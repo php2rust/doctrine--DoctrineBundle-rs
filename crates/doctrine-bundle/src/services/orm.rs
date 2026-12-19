@@ -50,8 +50,8 @@ use php2rust_doctrine_orm::tools::ResolveTargetEntityListener;
 use php2rust_doctrine_orm::tools::attach_entity_listeners_listener::AttachEntityListenersListener;
 use php2rust_doctrine_persistence::mapping::ClassMetadata;
 use php2rust_doctrine_persistence::mapping::driver::{
-    ClassLocator, ClassNames, FileDriver, FileDriverLocator, FileLocator, MappingDriver,
-    MappingDriverChain, PHPDriver, StaticPHPDriver, StaticPHPDriverPaths, SymfonyFileLocator,
+    ClassLocator, FileDriver, FileDriverLocator, FileLocator, MappingDriver, PHPDriver,
+    StaticPHPDriver, StaticPHPDriverPaths, SymfonyFileLocator,
 };
 use symfony_dependency_injection::class_metadata::{ClassRegistry, GhostInitializer};
 use symfony_dependency_injection::exception::to_thrown;
@@ -136,38 +136,18 @@ fn string_map(array: &PhpArray) -> Vec<(String, String)> {
         .collect()
 }
 
-/// A mapping driver service.
-pub type DriverObject = ServiceObject<dyn MappingDriver>;
-
-/// The interfaces of a mapping driver.
-pub const DRIVER_INTERFACES: &[&str] = &["Doctrine\\Persistence\\Mapping\\Driver\\MappingDriver"];
+pub use symfony_doctrine_bridge::services::{
+    CLASS_NAMES, ClassLocatorObject, DRIVER_INTERFACES, DriverObject, ListenerObject,
+    MAPPING_DRIVER_CHAIN, ServiceListener, ServiceListenerObject, class_names,
+    mapping_driver_chain,
+};
 
 /// `Doctrine\ORM\Mapping\Driver\AttributeDriver`.
 pub const ATTRIBUTE_DRIVER: &str = "Doctrine\\ORM\\Mapping\\Driver\\AttributeDriver";
 /// `Doctrine\ORM\Mapping\Driver\SimplifiedXmlDriver`.
 pub const SIMPLIFIED_XML_DRIVER: &str = "Doctrine\\ORM\\Mapping\\Driver\\SimplifiedXmlDriver";
-/// `Doctrine\Persistence\Mapping\Driver\MappingDriverChain`.
-pub const MAPPING_DRIVER_CHAIN: &str = "Doctrine\\Persistence\\Mapping\\Driver\\MappingDriverChain";
 /// `Doctrine\Bundle\DoctrineBundle\Mapping\MappingDriver`.
 pub const BUNDLE_MAPPING_DRIVER: &str = "Doctrine\\Bundle\\DoctrineBundle\\Mapping\\MappingDriver";
-
-/// `Doctrine\Persistence\Mapping\Driver\ClassNames`.
-pub const CLASS_NAMES: &str = "Doctrine\\Persistence\\Mapping\\Driver\\ClassNames";
-
-/// A class locator object.
-pub type ClassLocatorObject = ServiceObject<dyn ClassLocator>;
-
-/// `new ClassNames($classNames)`.
-#[must_use]
-pub fn class_names(class_names: &PhpArray) -> Value {
-    let locator: Arc<dyn ClassLocator> =
-        Arc::new(ClassNames::new(class_names.values().map(string)));
-    ClassLocatorObject::value(
-        CLASS_NAMES,
-        &["Doctrine\\Persistence\\Mapping\\Driver\\ClassLocator"],
-        locator,
-    )
-}
 
 /// `new AttributeDriver($classLocator)`.
 pub fn attribute_driver_of_locator(locator: Arc<dyn ClassLocator>) -> Result<Value, Thrown> {
@@ -322,54 +302,6 @@ const XML_DRIVER_METHODS: &[Method<dyn MappingDriver>] =
         }
         Ok(Value::Null)
     })];
-
-/// `new MappingDriverChain()`.
-#[must_use]
-pub fn mapping_driver_chain() -> Value {
-    let chain: Arc<dyn MappingDriver> = Arc::new(MappingDriverChain::new());
-    DriverObject::with_methods(
-        MAPPING_DRIVER_CHAIN,
-        DRIVER_INTERFACES,
-        chain,
-        CHAIN_METHODS,
-    )
-}
-
-const CHAIN_METHODS: &[Method<dyn MappingDriver>] = &[
-    ("addDriver", |chain, args| {
-        const METHOD: &str =
-            "Doctrine\\Persistence\\Mapping\\Driver\\MappingDriverChain::addDriver";
-        let driver = object(
-            args,
-            METHOD,
-            0,
-            "nestedDriver",
-            "Doctrine\\Persistence\\Mapping\\Driver\\MappingDriver",
-            DriverObject::of,
-        )?;
-        let namespace = string_arg(args, METHOD, 1, "namespace")?;
-        if let Some(chain) = chain.downcast_ref::<MappingDriverChain>() {
-            chain.add_driver(driver, &namespace);
-        }
-        Ok(Value::Null)
-    }),
-    ("setDefaultDriver", |chain, args| {
-        const METHOD: &str =
-            "Doctrine\\Persistence\\Mapping\\Driver\\MappingDriverChain::setDefaultDriver";
-        let driver = object(
-            args,
-            METHOD,
-            0,
-            "driver",
-            "Doctrine\\Persistence\\Mapping\\Driver\\MappingDriver",
-            DriverObject::of,
-        )?;
-        if let Some(chain) = chain.downcast_ref::<MappingDriverChain>() {
-            chain.set_default_driver(driver);
-        }
-        Ok(Value::Null)
-    }),
-];
 
 /// `Doctrine\Bundle\DoctrineBundle\Mapping\MappingDriver`: the driver,
 /// which gives a custom id generator class the service of that id.
@@ -838,8 +770,15 @@ fn symfony_array_pool(value: &Value) -> Option<Arc<dyn CacheItemPool>> {
     Some(pool)
 }
 
-/// An event listener service of the event manager.
-pub type ListenerObject = ServiceObject<dyn EventListener>;
+/// `Doctrine\ORM\Tools\AttachEntityListenersListener::class`.
+pub const ATTACH_ENTITY_LISTENERS: &str = "Doctrine\\ORM\\Tools\\AttachEntityListenersListener";
+
+const ATTACH_ENTITY_LISTENERS_METHODS: &[Method<dyn ServiceListener>] =
+    &[("addEntityListener", |listener, arguments| {
+        (listener as &dyn Any)
+            .downcast_ref::<AttachEntityListeners>()
+            .map_or(Ok(Value::Null), |l| l.add_entity_listener(arguments))
+    })];
 
 /// `Doctrine\ORM\Tools\AttachEntityListenersListener` as a
 /// `loadClassMetadata` listener.
@@ -852,6 +791,25 @@ pub struct AttachEntityListeners {
 }
 
 impl AttachEntityListeners {
+    /// The listener as the service the event manager gets.
+    #[must_use]
+    pub fn into_value(self) -> Value {
+        let listener: Arc<dyn ServiceListener> = Arc::new(self);
+        ServiceListenerObject::with_methods(
+            ATTACH_ENTITY_LISTENERS,
+            &[],
+            listener,
+            ATTACH_ENTITY_LISTENERS_METHODS,
+        )
+    }
+
+    /// The listener a service is.
+    #[must_use]
+    pub fn of(service: &Value) -> Option<Arc<Self>> {
+        let listener: Arc<dyn Any + Send + Sync> = ServiceListenerObject::of(service)?;
+        listener.downcast().ok()
+    }
+
     /// `addEntityListener($entityClass, $listenerClass, $eventName = null,
     /// $listenerCallback = null)`: the method calls `DoctrineExtension`
     /// adds for the `entity_listeners` configuration.
@@ -903,7 +861,7 @@ impl EventListener for AttachEntityListeners {
     }
 
     fn class(&self) -> &'static str {
-        "Doctrine\\ORM\\Tools\\AttachEntityListenersListener"
+        ATTACH_ENTITY_LISTENERS
     }
 }
 
@@ -911,11 +869,30 @@ impl EventListener for AttachEntityListeners {
 pub const RESOLVE_TARGET_ENTITY_LISTENER: &str =
     "Doctrine\\ORM\\Tools\\ResolveTargetEntityListener";
 
+const RESOLVE_TARGET_ENTITY_METHODS: &[Method<dyn ServiceListener>] =
+    &[("addResolveTargetEntity", |listener, arguments| {
+        (listener as &dyn Any)
+            .downcast_ref::<ResolveTargetEntities>()
+            .map_or(Ok(Value::Null), |l| l.add_resolve_target_entity(arguments))
+    })];
+
 /// `Doctrine\ORM\Tools\ResolveTargetEntityListener` as a
 /// `loadClassMetadata` and `onClassMetadataNotFound` listener.
 pub struct ResolveTargetEntities(pub ResolveTargetEntityListener);
 
 impl ResolveTargetEntities {
+    /// The listener as the service the event manager gets.
+    #[must_use]
+    pub fn into_value(self) -> Value {
+        let listener: Arc<dyn ServiceListener> = Arc::new(self);
+        ServiceListenerObject::with_methods(
+            RESOLVE_TARGET_ENTITY_LISTENER,
+            &["Doctrine\\Common\\EventSubscriber"],
+            listener,
+            RESOLVE_TARGET_ENTITY_METHODS,
+        )
+    }
+
     /// `addResolveTargetEntity($originalEntity, $newEntity, $mapping)`.
     pub fn add_resolve_target_entity(&self, arguments: &[Value]) -> Result<Value, Thrown> {
         let string = |position: usize, name: &str| -> Result<String, Thrown> {

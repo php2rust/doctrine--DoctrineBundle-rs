@@ -19,7 +19,7 @@ use doctrine_bundle::repository::{
 };
 use doctrine_bundle::services::classes::declare_class;
 use doctrine_bundle::services::orm::AttachEntityListeners;
-use doctrine_bundle::services::{ServiceObject, register_classes};
+use doctrine_bundle::services::register_classes;
 use php_value::{PhpArray, Value};
 use php2rust_doctrine_orm::entity_manager_interface::EntityManagerInterface;
 use php2rust_doctrine_orm::mapping::ClassMetadata;
@@ -38,7 +38,7 @@ const ATTACH_ENTITY_LISTENERS: &str = "Doctrine\\ORM\\Tools\\AttachEntityListene
 /// `new ClassMetadata($entity)` after the `loadClassMetadata` event of
 /// the service `listener`.
 fn loaded(listener: &Value, entity: &str) -> Arc<ClassMetadata> {
-    let listener = ServiceObject::<AttachEntityListeners>::of(listener).unwrap();
+    let listener = AttachEntityListeners::of(listener).unwrap();
     let metadata = Arc::new(ClassMetadata::new(entity, None, None));
     listener.listener.hook()(&metadata).unwrap();
     metadata
