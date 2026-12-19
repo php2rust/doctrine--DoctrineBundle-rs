@@ -12,6 +12,7 @@
     reason = "the event manager and its listeners are shared (Arc)"
 )]
 
+use std::mem;
 use std::sync::{Arc, Mutex};
 
 use doctrine_bundle::services::orm::EventManagerService;
@@ -62,6 +63,7 @@ fn container(log: &Log) -> ListenerLocator {
             log: Arc::clone(&log),
         });
         made.push(Arc::clone(&listener));
+        drop(made);
         Ok(listener)
     })
 }
@@ -87,7 +89,7 @@ fn event_manager(log: &Log) -> EventManager {
 }
 
 fn taken(log: &Log) -> Vec<String> {
-    std::mem::take(&mut log.lock().unwrap())
+    mem::take(&mut log.lock().unwrap())
 }
 
 #[test]
@@ -95,7 +97,7 @@ fn listener_services_are_made_by_the_first_event() {
     let log = Log::default();
     let manager = event_manager(&log);
     assert!(manager.has_listeners("onFlush"));
-    assert!(taken(&log).is_empty());
+    assert_eq!(taken(&log), [] as [&str; 0]);
 
     manager.dispatch_event("onFlush", None).unwrap();
     let mut calls = taken(&log);
