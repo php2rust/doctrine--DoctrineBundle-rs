@@ -43,7 +43,7 @@ symfony-deprecation-contracts = { package = "php2rust-symfony-deprecation-contra
 # The Doctrine libraries, at the revisions symfony--symfony-rs uses (DBAL:
 # a newer one, see the [patch] below).
 php2rust-doctrine-collections = { git = "https://github.com/php2rust/doctrine--collections-rs", rev = "c801f9a3a2b7376a025fd31d67c61fd8170a19d3" }
-php2rust-doctrine-orm = { git = "https://github.com/php2rust/doctrine--orm-rs", rev = "9ee1b020b80e29cba6723021902eb2f992474c81" }
+php2rust-doctrine-orm = { git = "https://github.com/php2rust/doctrine--orm-rs", rev = "245bb67c4a24d7031909c7e29679bdb12f61b28c" }
 php2rust-doctrine-dbal = { git = "https://github.com/php2rust/doctrine--dbal-rs", rev = "c86bbab3a5d5b0c9825f64f3cabc86f0746b44eb" }
 php2rust-doctrine-persistence = { git = "https://github.com/php2rust/doctrine--persistence-rs", rev = "edad394f28fac9a430f09593546eccc6056b221c" }
 php2rust-doctrine-event-manager = { git = "https://github.com/php2rust/doctrine--event-manager-rs", rev = "24bcc34775482581fe9477f42e8a8ee6363b51a4" }
