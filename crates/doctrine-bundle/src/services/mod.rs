@@ -33,7 +33,7 @@ use php2rust_doctrine_dbal::cache::pool::{ArrayAdapter, CacheItemPool};
 use php2rust_doctrine_dbal::logging::Middleware as LoggingMiddleware;
 use php2rust_doctrine_dbal::schema::SchemaManagerFactory;
 use php2rust_doctrine_dbal::tools::DsnParser;
-use php2rust_doctrine_event_manager::{EventListener, ListenerError};
+use php2rust_doctrine_event_manager::{EventListener, EventManagerInterface, ListenerError};
 use php2rust_doctrine_orm::cache::{
     CacheConfiguration, CacheFactory, DefaultCacheFactory, RegionsConfiguration,
 };
@@ -75,7 +75,7 @@ use self::dbal::{
 };
 pub use self::object::ServiceObject;
 use self::orm::{
-    AttachEntityListeners, DriverObject, EventManagerService, ListenerObject, ManagerConfigurator,
+    AttachEntityListeners, DriverObject, ListenerObject, ManagerConfigurator,
     SchemaListener,
 };
 use self::registry::{Registry, RegistryService};
@@ -928,7 +928,7 @@ fn register_orm(registry: &mut ClassRegistry) {
     register_drivers(registry);
     add(registry, ENTITY_MANAGER, |arguments| {
         let (connection, config, event_manager) = entity_manager_arguments(arguments)?;
-        orm::entity_manager(connection, &config, event_manager.as_deref()).map_err(|e| error(&e))
+        orm::entity_manager(connection, &config, event_manager).map_err(|e| error(&e))
     });
     // `newLazyGhost()`: the `doctrine.orm.*_entity_manager` services are lazy.
     let metadata = registry
@@ -946,7 +946,7 @@ fn register_orm(registry: &mut ClassRegistry) {
 type EntityManagerArguments = (
     Arc<dbal::ConnectionService>,
     Arc<OrmConfiguration>,
-    Option<Arc<EventManagerService>>,
+    Option<Arc<dyn EventManagerInterface>>,
 );
 
 /// The arguments of `new EntityManager($conn, $config, $eventManager)`.
@@ -972,7 +972,7 @@ fn entity_manager_arguments(arguments: &PhpArray) -> Result<EntityManagerArgumen
         None
     } else {
         Some(
-            ServiceObject::<EventManagerService>::of(&event_manager).ok_or_else(|| {
+            ServiceObject::<ContainerAwareEventManager>::of(&event_manager).ok_or_else(|| {
                 type_error(
                     ENTITY_MANAGER,
                     2,
@@ -980,7 +980,7 @@ fn entity_manager_arguments(arguments: &PhpArray) -> Result<EntityManagerArgumen
                     "?Doctrine\\Common\\EventManager",
                     &event_manager,
                 )
-            })?,
+            })? as Arc<dyn EventManagerInterface>,
         )
     };
     Ok((connection, config, event_manager))
@@ -1132,7 +1132,7 @@ fn register_listeners(registry: &mut ClassRegistry) {
         Ok(ServiceObject::value(
             class,
             &["Doctrine\\Common\\EventManager"],
-            Arc::new(EventManagerService::new(&locate, listeners)),
+            Arc::new(ContainerAwareEventManager::new(locate, listeners)),
         ))
     });
     add(registry, ATTACH_ENTITY_LISTENERS, |_| {

@@ -131,7 +131,7 @@ fn entity_manager() -> Arc<EntityManager> {
     ));
     let params = php_array! { "driver" => "pdo_sqlite", "memory" => true };
     let connection = Arc::new(DriverManager::get_connection(params, None).unwrap());
-    EntityManager::create(connection, config, Some(EventManager::new())).unwrap()
+    EntityManager::create(connection, config, Some(Arc::new(EventManager::new()))).unwrap()
 }
 
 /// `createCollector($managers, $shouldValidateSchema, $debugDataHolder)`.

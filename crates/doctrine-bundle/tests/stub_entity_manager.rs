@@ -20,7 +20,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use php_value::{Object, PhpArray, Thrown, Value};
 use php2rust_doctrine_dbal::platforms::AbstractPlatform;
 use php2rust_doctrine_dbal::{Connection, LockMode};
-use php2rust_doctrine_event_manager::EventManager;
+use php2rust_doctrine_event_manager::EventManagerInterface;
 use php2rust_doctrine_orm::cache::Cache;
 use php2rust_doctrine_orm::configuration::Configuration;
 use php2rust_doctrine_orm::entity_manager_interface::{
@@ -193,7 +193,7 @@ impl EntityManagerInterface for StubEntityManager {
         Box::pin(async { Ok(()) })
     }
 
-    fn get_event_manager(&self) -> EventManager {
+    fn get_event_manager(&self) -> Arc<dyn EventManagerInterface> {
         not_configured("getEventManager")
     }
 
@@ -284,7 +284,6 @@ impl EntityManagerInterface for StubEntityManager {
         not_configured("getProxy")
     }
 
-    fn with_event_manager_dyn(&self, _: &mut dyn FnMut(&mut EventManager)) {}
 }
 
 /// `createStub(ManagerRegistry::class)`, with `getManagerForClass()`

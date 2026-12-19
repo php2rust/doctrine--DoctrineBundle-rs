@@ -26,6 +26,7 @@ use symfony_doctrine_bridge::argument_resolver::entity_value_resolver::{
     ENTITY_VALUE_RESOLVER, EntityValueResolver,
 };
 use symfony_doctrine_bridge::attribute::map_entity::{MAP_ENTITY, MapEntity};
+use symfony_doctrine_bridge::container_aware_event_manager::ContainerAwareEventManager;
 use symfony_doctrine_bridge::form::doctrine_orm_type_guesser::DoctrineOrmTypeGuesser;
 use symfony_doctrine_bridge::form::types::entity_type::{self, EntityType};
 use symfony_doctrine_bridge::form::values::ObjectManagerObject;
@@ -47,7 +48,7 @@ use symfony_validator::object_initializer_interface::ObjectInitializerInterface;
 use twig::extension::Extension;
 
 use super::object::{Method, ServiceObject};
-use super::orm::{DriverObject, EventManagerService};
+use super::orm::DriverObject;
 use super::registry::registry_of;
 use super::{add, argument, property_info, required, string};
 use crate::twig::DoctrineExtension;
@@ -166,7 +167,7 @@ pub fn register_classes(registry: &mut ClassRegistry) {
             1,
             "eventManager",
             "Doctrine\\Common\\EventManager",
-            ServiceObject::<EventManagerService>::of,
+            ServiceObject::<ContainerAwareEventManager>::of,
         )?;
         let driver = argument(arguments, 2, "metadataDriver");
         let driver = if driver.is_null() {
@@ -184,7 +185,7 @@ pub fn register_classes(registry: &mut ClassRegistry) {
         };
         let extractor = Arc::new(property_info::DoctrineExtractor::new(
             manager,
-            Arc::clone(&event_manager.manager),
+            event_manager,
             driver,
         ));
         Ok(ExtractorService {
