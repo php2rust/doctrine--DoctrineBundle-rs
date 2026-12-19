@@ -32,12 +32,37 @@ const SYMFONY_FILE_LOCATOR: &str = "Doctrine\\Persistence\\Mapping\\Driver\\Symf
 #[derive(Debug, Clone)]
 pub struct DoctrineOrmMappingsPass(RegisterMappingsPass);
 
+/// An entry of `$namespaces`, an array of directory path => namespace.
+///
+/// Both are strings, and PHP runs with them the wrong way round: then no
+/// mapping loads. So the fields have names, and a pair of strings does not
+/// convert to it:
+///
+/// ```compile_fail
+/// use doctrine_bundle::dependency_injection::compiler::MappedNamespace;
+///
+/// let namespace: MappedNamespace = ("/path".to_owned(), "App".to_owned()).into();
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MappedNamespace {
+    /// The directory with the mapping files (the array's key: of two
+    /// entries with the same one, the last counts).
+    pub directory: String,
+    /// The namespace of the classes they map.
+    pub namespace: String,
+}
+
 /// `$namespaces` (directory path => namespace) as an array, and the
 /// namespaces the pass registers the driver for: the array's values.
-fn namespace_map(namespaces: &[(String, String)]) -> (PhpArray, Vec<String>) {
+fn namespace_map(namespaces: &[MappedNamespace]) -> (PhpArray, Vec<String>) {
     let map: PhpArray = namespaces
         .iter()
-        .map(|(directory, namespace)| (directory.as_str(), Value::from(namespace.as_str())))
+        .map(|mapped| {
+            (
+                mapped.directory.as_str(),
+                Value::from(mapped.namespace.as_str()),
+            )
+        })
         .collect();
     let values = map
         .values()
@@ -85,7 +110,7 @@ impl DoctrineOrmMappingsPass {
     /// (its test has them the other way round, with which no mapping
     /// loads).
     pub fn create_xml_mapping_driver(
-        namespaces: &[(String, String)],
+        namespaces: &[MappedNamespace],
         manager_parameters: Vec<String>,
         enabled_parameter: Option<&str>,
         enable_xsd_validation: bool,
@@ -116,7 +141,7 @@ impl DoctrineOrmMappingsPass {
     /// $enabledParameter)`: `namespaces` maps mapping directories to
     /// namespaces, as [`Self::create_xml_mapping_driver`]'s.
     pub fn create_php_mapping_driver(
-        namespaces: &[(String, String)],
+        namespaces: &[MappedNamespace],
         manager_parameters: Vec<String>,
         enabled_parameter: Option<&str>,
     ) -> Self {

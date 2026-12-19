@@ -12,7 +12,7 @@
 
 use std::sync::Arc;
 
-use doctrine_bundle::dependency_injection::compiler::DoctrineOrmMappingsPass;
+use doctrine_bundle::dependency_injection::compiler::{DoctrineOrmMappingsPass, MappedNamespace};
 use doctrine_bundle::services::orm::DriverObject;
 use doctrine_bundle::services::run_time_classes;
 use php_value::{Key, PhpArray, Thrown, Value, php_array};
@@ -59,6 +59,14 @@ fn process(mut pass: DoctrineOrmMappingsPass) -> Definition {
     Definition::from_value(driver_def).expect("a Definition")
 }
 
+/// `[$directory => $namespace]`.
+fn mapped(directory: &str, namespace: &str) -> MappedNamespace {
+    MappedNamespace {
+        directory: directory.to_owned(),
+        namespace: namespace.to_owned(),
+    }
+}
+
 /// `$args[$index]`.
 fn arg(args: &PhpArray, index: i64) -> &Value {
     args.get(&Key::Int(index)).unwrap()
@@ -66,7 +74,8 @@ fn arg(args: &PhpArray, index: i64) -> &Value {
 
 #[test]
 fn testCreateXmlMappingDriver() {
-    let namespaces = [("App\\Entity".to_owned(), "/path/to/mapping".to_owned())];
+    // As upstream's test has them: the wrong way round.
+    let namespaces = [mapped("App\\Entity", "/path/to/mapping")];
     let pass =
         DoctrineOrmMappingsPass::create_xml_mapping_driver(&namespaces, Vec::new(), None, false);
 
@@ -92,7 +101,8 @@ fn testCreateXmlMappingDriver() {
 
 #[test]
 fn testCreatePhpMappingDriver() {
-    let namespaces = [("App\\Entity".to_owned(), "/path/to/mapping".to_owned())];
+    // As upstream's test has them: the wrong way round.
+    let namespaces = [mapped("App\\Entity", "/path/to/mapping")];
     let pass = DoctrineOrmMappingsPass::create_php_mapping_driver(&namespaces, Vec::new(), None);
 
     let driver_def = process(pass);
@@ -319,8 +329,8 @@ fn a_real_mapping_loads_as_in_php() {
     assert_eq!(cases.len(), 4);
     for case in cases {
         let map = match case[1].as_str().unwrap() {
-            "directory => namespace" => [(DIR.to_owned(), namespace.to_owned())],
-            _ => [(namespace.to_owned(), DIR.to_owned())],
+            "directory => namespace" => [mapped(DIR, namespace)],
+            _ => [mapped(namespace, DIR)],
         };
         let pass = match case[0].as_str().unwrap() {
             "xml" => DoctrineOrmMappingsPass::create_xml_mapping_driver(&map, vec![], None, false),
