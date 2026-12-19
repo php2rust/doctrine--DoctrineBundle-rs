@@ -2859,6 +2859,9 @@ source = "git+https://github.com/php2rust/compatibility-tools-rs?rev=ab1f1529b25
 dependencies = [
  "icu_collator",
  "icu_locale_core",
+ "icu_normalizer",
+ "icu_properties",
+ "idna",
  "php2rust-value",
 ]
 
@@ -2941,6 +2944,7 @@ name = "php2rust-value"
 version = "0.1.0"
 source = "git+https://github.com/php2rust/compatibility-tools-rs?rev=ab1f1529b2546e589bebfc8a54e84cd8e1bd4934#ab1f1529b2546e589bebfc8a54e84cd8e1bd4934"
 dependencies = [
+ "getrandom 0.4.4",
  "jiff 1.1.1",
  "serde_json",
 ]

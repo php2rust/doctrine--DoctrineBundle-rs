@@ -538,6 +538,7 @@ fn testCollectReportsSecondLevelCacheOfUnusedLazyManagers() {
     let manager: Arc<dyn ObjectManager> = EntityManager::new_lazy_ghost(
         connection,
         config,
+        None,
         Arc::new(|_| panic!("The entity manager should not be initialized.")),
     )
     .unwrap();

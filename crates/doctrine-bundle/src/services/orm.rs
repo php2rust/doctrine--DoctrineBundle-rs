@@ -1039,7 +1039,7 @@ pub fn entity_manager_ghost(
         connection,
         config.clone(),
         event_manager,
-        Arc::new(move |em: &EntityManager| {
+        Arc::new(move |_: &EntityManager| {
             let Some(em) = ghost.get().and_then(Weak::upgrade) else {
                 return Ok(());
             };
@@ -1058,11 +1058,7 @@ pub fn entity_manager(
     config: &Configuration,
     event_manager: Option<Arc<dyn EventManagerInterface>>,
 ) -> Result<Value, Thrown> {
-    let em = EntityManager::create(
-        connection,
-        config.clone(),
-        event_manager,
-    )?;
+    let em = EntityManager::create(connection, config.clone(), event_manager)?;
     let manager: Arc<dyn php2rust_doctrine_persistence::ObjectManager> = em;
     Ok(ObjectManagerObject::value(&manager))
 }
