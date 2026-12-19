@@ -1,5 +1,5 @@
-//! Port of doctrine/doctrine-bundle 3.4.2: the parts the
-//! symfony/ux-live-component test kernel uses (see README.md).
+//! Port of `doctrine/doctrine-bundle`: the whole package, in steps. What is
+//! ported so far is listed in README.md.
 //!
 //! Upstream: none
 

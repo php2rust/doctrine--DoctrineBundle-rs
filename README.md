@@ -20,8 +20,7 @@ package substitutes. Supported behavior is limited to each project's
 documented scope.
 
 An unofficial Rust port of [doctrine/doctrine-bundle](https://github.com/doctrine/DoctrineBundle),
-in progress: the parts that symfony--ux-rs's test kernel (symfony/ux-live-component's
-tests) uses come first. The upstream revision is recorded in `parity/packages.tsv`;
+in progress: the whole package is being ported, in steps. The upstream revision is recorded in `parity/packages.tsv`;
 the current scope is in the [crate README](crates/doctrine-bundle/README.md).
 
 ## Checks
