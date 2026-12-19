@@ -38,6 +38,7 @@ use php2rust_doctrine_orm::cache::{
     CacheConfiguration, CacheFactory, DefaultCacheFactory, RegionsConfiguration,
 };
 use php2rust_doctrine_orm::configuration::Configuration as OrmConfiguration;
+use php2rust_doctrine_orm::mapping::driver::xml_driver::DEFAULT_FILE_EXTENSION;
 use php2rust_doctrine_orm::mapping::entity_listener_resolver::EntityListenerResolver;
 use php2rust_doctrine_orm::mapping::naming_strategy::{DefaultNamingStrategy, NamingStrategy};
 use php2rust_doctrine_orm::mapping::quote_strategy::{DefaultQuoteStrategy, QuoteStrategy};
@@ -48,6 +49,7 @@ use php2rust_doctrine_orm::repository::RepositoryFactory;
 use php2rust_doctrine_orm::tools::ResolveTargetEntityListener;
 use php2rust_doctrine_orm::tools::attach_entity_listeners_listener::AttachEntityListenersListener;
 use php2rust_doctrine_orm::tools::console::{EntityManagerProvider, command as orm_commands};
+use php2rust_doctrine_persistence::mapping::driver::{PHPDriver, StaticPHPDriver};
 use symfony_console::application::SharedCommand;
 use symfony_console::command::command::Command;
 use symfony_dependency_injection::InvalidBehavior;
@@ -986,6 +988,49 @@ fn entity_manager_arguments(arguments: &PhpArray) -> Result<EntityManagerArgumen
     Ok((connection, config, event_manager))
 }
 
+/// The drivers of `DoctrineOrmMappingsPass`'s factories.
+fn register_file_drivers(registry: &mut ClassRegistry) {
+    const LOCATOR: &str = "Doctrine\\Persistence\\Mapping\\Driver\\FileLocator|array|string";
+    const PATHS: &str = "Doctrine\\Persistence\\Mapping\\Driver\\ClassLocator|array|string";
+
+    add(registry, orm::SYMFONY_FILE_LOCATOR, |arguments| {
+        let prefixes = array(arguments, orm::SYMFONY_FILE_LOCATOR, 0, "prefixes")?;
+        let extension = argument(arguments, 1, "fileExtension");
+        let separator = match argument(arguments, 2, "nsSeparator") {
+            Value::Null => ".".to_owned(),
+            separator => string(&separator),
+        };
+        orm::symfony_file_locator(&prefixes, Some(&string(&extension)), &separator)
+            .map_err(|e| error(&e))
+    });
+    add(registry, orm::XML_DRIVER, |arguments| {
+        let locator = argument(arguments, 0, "locator");
+        let locator = orm::file_driver_locator(&locator)
+            .ok_or_else(|| type_error(orm::XML_DRIVER, 0, "locator", LOCATOR, &locator))?;
+        let extension = match argument(arguments, 1, "fileExtension") {
+            Value::Null => DEFAULT_FILE_EXTENSION.to_owned(),
+            extension => string(&extension),
+        };
+        let validate = match argument(arguments, 2, "isXsdValidationEnabled") {
+            Value::Null => true,
+            validate => validate.is_truthy(),
+        };
+        Ok(orm::xml_driver(locator, &extension, validate))
+    });
+    add(registry, PHPDriver::CLASS, |arguments| {
+        let locator = argument(arguments, 0, "locator");
+        orm::file_driver_locator(&locator)
+            .map(orm::php_driver)
+            .ok_or_else(|| type_error(PHPDriver::CLASS, 0, "locator", LOCATOR, &locator))
+    });
+    add(registry, StaticPHPDriver::CLASS, |arguments| {
+        let paths = argument(arguments, 0, "paths");
+        orm::static_php_driver_paths(&paths)
+            .map(orm::static_php_driver)
+            .ok_or_else(|| type_error(StaticPHPDriver::CLASS, 0, "paths", PATHS, &paths))
+    });
+}
+
 fn register_drivers(registry: &mut ClassRegistry) {
     add(registry, orm::ATTRIBUTE_DRIVER, |arguments| {
         // `array|ClassLocator $paths`
@@ -1011,6 +1056,7 @@ fn register_drivers(registry: &mut ClassRegistry) {
         };
         orm::simplified_xml_driver(&prefixes, &extension, validate).map_err(|e| error(&e))
     });
+    register_file_drivers(registry);
     add(registry, orm::MAPPING_DRIVER_CHAIN, |_| {
         Ok(orm::mapping_driver_chain())
     });
