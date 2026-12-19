@@ -81,7 +81,7 @@ fn class_info(class: &ClassMetadata) -> Option<ClassInfo> {
     Some(info)
 }
 
-fn visibility(visibility: Visibility) -> InfoVisibility {
+const fn visibility(visibility: Visibility) -> InfoVisibility {
     match visibility {
         Visibility::Public => InfoVisibility::Public,
         Visibility::Protected => InfoVisibility::Protected,
@@ -106,19 +106,22 @@ fn method_info(method: &MethodMetadata) -> MethodInfo {
 }
 
 fn property_info(property: &PropertyMetadata) -> PropertyInfo {
-    let mut info = match &property.type_ {
-        // `?Type`, or a union or `mixed` that allows null.
-        Some(type_) => {
-            let name = type_.strip_prefix('?');
-            let allows_null = name.is_some()
-                || type_
-                    .split('|')
-                    .any(|t| t.eq_ignore_ascii_case("null") || t.eq_ignore_ascii_case("mixed"));
-            PropertyInfo::typed(&property.name, name.unwrap_or(type_), allows_null)
-        }
-        None => PropertyInfo::new(&property.name),
-    }
-    .visibility(visibility(property.visibility));
+    let mut info = property
+        .type_
+        .as_ref()
+        .map_or_else(
+            || PropertyInfo::new(&property.name),
+            |type_| {
+                // `?Type`, or a union or `mixed` that allows null.
+                let name = type_.strip_prefix('?');
+                let allows_null = name.is_some()
+                    || type_
+                        .split('|')
+                        .any(|t| t.eq_ignore_ascii_case("null") || t.eq_ignore_ascii_case("mixed"));
+                PropertyInfo::typed(&property.name, name.unwrap_or(type_), allows_null)
+            },
+        )
+        .visibility(visibility(property.visibility));
     if let Some(default) = &property.default {
         info = info.default_value(default.clone());
     }
