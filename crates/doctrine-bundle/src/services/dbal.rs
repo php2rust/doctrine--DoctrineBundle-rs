@@ -97,14 +97,6 @@ fn get<'a>(array: &'a PhpArray, key: &str) -> Option<&'a Value> {
     array.get(&Key::from(key)).filter(|v| !v.is_null())
 }
 
-/// The bridge's date point types: symfony-rs does not port them, so
-/// [`ConnectionFactory`] leaves them out of the type registry.
-const UNPORTED_TYPES: [&str; 3] = [
-    "Symfony\\Bridge\\Doctrine\\Types\\DatePointType",
-    "Symfony\\Bridge\\Doctrine\\Types\\DayPointType",
-    "Symfony\\Bridge\\Doctrine\\Types\\TimePointType",
-];
-
 /// `$types->get($typeName)`, as a DBAL type.
 fn locator_type(locator: &ServiceLocator, type_name: &str) -> Result<Arc<dyn Type>, Thrown> {
     let service = locator
@@ -290,9 +282,6 @@ impl ConnectionFactory {
 
         for (type_name, definition) in locator.get_provided_services() {
             let class = definition.trim_start_matches('?');
-            if UNPORTED_TYPES.contains(&class) {
-                continue;
-            }
             let dbal_type = registered_type(&locator, &type_name, class)?;
 
             let registered = if registry.has(&type_name) {
