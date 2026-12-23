@@ -21,6 +21,10 @@ const VIEWS: [&str; 3] = [
 ];
 
 #[cfg(feature = "web-profiler")]
+#[path = "src/twig/doctrine_extension/definition.rs"]
+mod definition;
+
+#[cfg(feature = "web-profiler")]
 mod panel {
     #![expect(
         clippy::disallowed_types,
@@ -38,8 +42,7 @@ mod panel {
     use twig::TwigCallable;
     use twig::extension::Extension;
 
-    #[path = "../src/twig/doctrine_extension/definition.rs"]
-    mod definition;
+    use super::definition;
 
     pub const VIEW: &str = "Collector/db.html.twig";
 
