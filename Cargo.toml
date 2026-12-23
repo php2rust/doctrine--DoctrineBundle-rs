@@ -20,32 +20,32 @@ php2rust-regex = { git = "https://github.com/php2rust/compatibility-tools", rev 
 # The Symfony components and bundles from php2rust/symfony--symfony-rs
 # (by its old name: see the [patch] below), pinned to a commit of its main
 # branch.
-symfony-cache = { git = "https://github.com/php2rust/symfony-rs", rev = "d8453b6ed294aa7765b185c9366bd131bbb38464" }
-symfony-config = { git = "https://github.com/php2rust/symfony-rs", rev = "d8453b6ed294aa7765b185c9366bd131bbb38464" }
-symfony-dependency-injection = { git = "https://github.com/php2rust/symfony-rs", rev = "d8453b6ed294aa7765b185c9366bd131bbb38464" }
-symfony-http-foundation = { git = "https://github.com/php2rust/symfony-rs", rev = "d8453b6ed294aa7765b185c9366bd131bbb38464" }
-symfony-routing = { git = "https://github.com/php2rust/symfony-rs", rev = "d8453b6ed294aa7765b185c9366bd131bbb38464" }
-symfony-http-kernel = { git = "https://github.com/php2rust/symfony-rs", rev = "d8453b6ed294aa7765b185c9366bd131bbb38464" }
-symfony-expression-language = { git = "https://github.com/php2rust/symfony-rs", rev = "d8453b6ed294aa7765b185c9366bd131bbb38464" }
-symfony-event-dispatcher = { git = "https://github.com/php2rust/symfony-rs", rev = "d8453b6ed294aa7765b185c9366bd131bbb38464" }
-symfony-validator = { git = "https://github.com/php2rust/symfony-rs", rev = "d8453b6ed294aa7765b185c9366bd131bbb38464" }
-symfony-property-info = { git = "https://github.com/php2rust/symfony-rs", rev = "d8453b6ed294aa7765b185c9366bd131bbb38464" }
-symfony-var-dumper = { git = "https://github.com/php2rust/symfony-rs", rev = "d8453b6ed294aa7765b185c9366bd131bbb38464" }
-symfony-type-info = { git = "https://github.com/php2rust/symfony-rs", rev = "d8453b6ed294aa7765b185c9366bd131bbb38464" }
-symfony-twig-bridge = { git = "https://github.com/php2rust/symfony-rs", rev = "d8453b6ed294aa7765b185c9366bd131bbb38464" }
+symfony-cache = { git = "https://github.com/php2rust/symfony-rs", rev = "08de598adbeb1d9e7fa1e36468bd7e28ea8624ef" }
+symfony-config = { git = "https://github.com/php2rust/symfony-rs", rev = "08de598adbeb1d9e7fa1e36468bd7e28ea8624ef" }
+symfony-dependency-injection = { git = "https://github.com/php2rust/symfony-rs", rev = "08de598adbeb1d9e7fa1e36468bd7e28ea8624ef" }
+symfony-http-foundation = { git = "https://github.com/php2rust/symfony-rs", rev = "08de598adbeb1d9e7fa1e36468bd7e28ea8624ef" }
+symfony-routing = { git = "https://github.com/php2rust/symfony-rs", rev = "08de598adbeb1d9e7fa1e36468bd7e28ea8624ef" }
+symfony-http-kernel = { git = "https://github.com/php2rust/symfony-rs", rev = "08de598adbeb1d9e7fa1e36468bd7e28ea8624ef" }
+symfony-expression-language = { git = "https://github.com/php2rust/symfony-rs", rev = "08de598adbeb1d9e7fa1e36468bd7e28ea8624ef" }
+symfony-event-dispatcher = { git = "https://github.com/php2rust/symfony-rs", rev = "08de598adbeb1d9e7fa1e36468bd7e28ea8624ef" }
+symfony-validator = { git = "https://github.com/php2rust/symfony-rs", rev = "08de598adbeb1d9e7fa1e36468bd7e28ea8624ef" }
+symfony-property-info = { git = "https://github.com/php2rust/symfony-rs", rev = "08de598adbeb1d9e7fa1e36468bd7e28ea8624ef" }
+symfony-var-dumper = { git = "https://github.com/php2rust/symfony-rs", rev = "08de598adbeb1d9e7fa1e36468bd7e28ea8624ef" }
+symfony-type-info = { git = "https://github.com/php2rust/symfony-rs", rev = "08de598adbeb1d9e7fa1e36468bd7e28ea8624ef" }
+symfony-twig-bridge = { git = "https://github.com/php2rust/symfony-rs", rev = "08de598adbeb1d9e7fa1e36468bd7e28ea8624ef" }
 twig = { package = "php2rust-twig", git = "https://github.com/php2rust/twigphp--Twig-rs", rev = "82bc0cb30e7fff46427b4a945ce4e0981f7b15f6" }
-symfony-console = { package = "php2rust-symfony-console", git = "https://github.com/php2rust/symfony-rs", rev = "d8453b6ed294aa7765b185c9366bd131bbb38464" }
-symfony-stopwatch = { git = "https://github.com/php2rust/symfony-rs", rev = "d8453b6ed294aa7765b185c9366bd131bbb38464" }
-symfony-yaml = { git = "https://github.com/php2rust/symfony-rs", rev = "d8453b6ed294aa7765b185c9366bd131bbb38464" }
-symfony-finder = { git = "https://github.com/php2rust/symfony-rs", rev = "d8453b6ed294aa7765b185c9366bd131bbb38464" }
-symfony-form = { git = "https://github.com/php2rust/symfony-rs", rev = "d8453b6ed294aa7765b185c9366bd131bbb38464" }
-symfony-doctrine-bridge = { git = "https://github.com/php2rust/symfony-rs", rev = "d8453b6ed294aa7765b185c9366bd131bbb38464" }
+symfony-console = { package = "php2rust-symfony-console", git = "https://github.com/php2rust/symfony-rs", rev = "08de598adbeb1d9e7fa1e36468bd7e28ea8624ef" }
+symfony-stopwatch = { git = "https://github.com/php2rust/symfony-rs", rev = "08de598adbeb1d9e7fa1e36468bd7e28ea8624ef" }
+symfony-yaml = { git = "https://github.com/php2rust/symfony-rs", rev = "08de598adbeb1d9e7fa1e36468bd7e28ea8624ef" }
+symfony-finder = { git = "https://github.com/php2rust/symfony-rs", rev = "08de598adbeb1d9e7fa1e36468bd7e28ea8624ef" }
+symfony-form = { git = "https://github.com/php2rust/symfony-rs", rev = "08de598adbeb1d9e7fa1e36468bd7e28ea8624ef" }
+symfony-doctrine-bridge = { git = "https://github.com/php2rust/symfony-rs", rev = "08de598adbeb1d9e7fa1e36468bd7e28ea8624ef" }
 # The profiler's panel (feature `web-profiler`).
-symfony-web-profiler-bundle = { git = "https://github.com/php2rust/symfony-rs", rev = "d8453b6ed294aa7765b185c9366bd131bbb38464" }
+symfony-web-profiler-bundle = { git = "https://github.com/php2rust/symfony-rs", rev = "08de598adbeb1d9e7fa1e36468bd7e28ea8624ef" }
 # The test kernels (FrameworkBundle and DoctrineBundle booted).
-symfony-framework-bundle = { git = "https://github.com/php2rust/symfony-rs", rev = "d8453b6ed294aa7765b185c9366bd131bbb38464" }
-symfony-console-dependency-injection = { git = "https://github.com/php2rust/symfony-rs", rev = "d8453b6ed294aa7765b185c9366bd131bbb38464" }
-symfony-deprecation-contracts = { package = "php2rust-symfony-deprecation-contracts", git = "https://github.com/php2rust/symfony-rs", rev = "d8453b6ed294aa7765b185c9366bd131bbb38464" }
+symfony-framework-bundle = { git = "https://github.com/php2rust/symfony-rs", rev = "08de598adbeb1d9e7fa1e36468bd7e28ea8624ef" }
+symfony-console-dependency-injection = { git = "https://github.com/php2rust/symfony-rs", rev = "08de598adbeb1d9e7fa1e36468bd7e28ea8624ef" }
+symfony-deprecation-contracts = { package = "php2rust-symfony-deprecation-contracts", git = "https://github.com/php2rust/symfony-rs", rev = "08de598adbeb1d9e7fa1e36468bd7e28ea8624ef" }
 
 # The Doctrine libraries. symfony--symfony-rs pins older revisions; see the
 # [patch] tables below.
@@ -108,17 +108,17 @@ php2rust-doctrine-event-manager = { git = "https://www.github.com/php2rust/doctr
 # refuses a patch to the same URL, hence the two names. Move this rev
 # together with the revs above.
 [patch."https://github.com/php2rust/symfony--symfony-rs"]
-icu-transliterator = { git = "https://github.com/php2rust/symfony-rs", rev = "d8453b6ed294aa7765b185c9366bd131bbb38464" }
-php2rust-symfony-console = { git = "https://github.com/php2rust/symfony-rs", rev = "d8453b6ed294aa7765b185c9366bd131bbb38464" }
-php2rust-symfony-deprecation-contracts = { git = "https://github.com/php2rust/symfony-rs", rev = "d8453b6ed294aa7765b185c9366bd131bbb38464" }
-symfony-clock = { git = "https://github.com/php2rust/symfony-rs", rev = "d8453b6ed294aa7765b185c9366bd131bbb38464" }
-symfony-event-dispatcher-contracts = { git = "https://github.com/php2rust/symfony-rs", rev = "d8453b6ed294aa7765b185c9366bd131bbb38464" }
-symfony-filesystem = { git = "https://github.com/php2rust/symfony-rs", rev = "d8453b6ed294aa7765b185c9366bd131bbb38464" }
-symfony-finder = { git = "https://github.com/php2rust/symfony-rs", rev = "d8453b6ed294aa7765b185c9366bd131bbb38464" }
-symfony-process = { git = "https://github.com/php2rust/symfony-rs", rev = "d8453b6ed294aa7765b185c9366bd131bbb38464" }
-symfony-stopwatch = { git = "https://github.com/php2rust/symfony-rs", rev = "d8453b6ed294aa7765b185c9366bd131bbb38464" }
-symfony-string = { git = "https://github.com/php2rust/symfony-rs", rev = "d8453b6ed294aa7765b185c9366bd131bbb38464" }
-symfony-translation-contracts = { git = "https://github.com/php2rust/symfony-rs", rev = "d8453b6ed294aa7765b185c9366bd131bbb38464" }
+icu-transliterator = { git = "https://github.com/php2rust/symfony-rs", rev = "08de598adbeb1d9e7fa1e36468bd7e28ea8624ef" }
+php2rust-symfony-console = { git = "https://github.com/php2rust/symfony-rs", rev = "08de598adbeb1d9e7fa1e36468bd7e28ea8624ef" }
+php2rust-symfony-deprecation-contracts = { git = "https://github.com/php2rust/symfony-rs", rev = "08de598adbeb1d9e7fa1e36468bd7e28ea8624ef" }
+symfony-clock = { git = "https://github.com/php2rust/symfony-rs", rev = "08de598adbeb1d9e7fa1e36468bd7e28ea8624ef" }
+symfony-event-dispatcher-contracts = { git = "https://github.com/php2rust/symfony-rs", rev = "08de598adbeb1d9e7fa1e36468bd7e28ea8624ef" }
+symfony-filesystem = { git = "https://github.com/php2rust/symfony-rs", rev = "08de598adbeb1d9e7fa1e36468bd7e28ea8624ef" }
+symfony-finder = { git = "https://github.com/php2rust/symfony-rs", rev = "08de598adbeb1d9e7fa1e36468bd7e28ea8624ef" }
+symfony-process = { git = "https://github.com/php2rust/symfony-rs", rev = "08de598adbeb1d9e7fa1e36468bd7e28ea8624ef" }
+symfony-stopwatch = { git = "https://github.com/php2rust/symfony-rs", rev = "08de598adbeb1d9e7fa1e36468bd7e28ea8624ef" }
+symfony-string = { git = "https://github.com/php2rust/symfony-rs", rev = "08de598adbeb1d9e7fa1e36468bd7e28ea8624ef" }
+symfony-translation-contracts = { git = "https://github.com/php2rust/symfony-rs", rev = "08de598adbeb1d9e7fa1e36468bd7e28ea8624ef" }
 
 # Lints for every member (`[lints] workspace = true`), the same rule set as
 # symfony-rs and php2rust-compatibility-tools, plus the Google Rust style
