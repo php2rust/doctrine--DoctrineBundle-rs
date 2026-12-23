@@ -53,8 +53,10 @@ pub struct MappedNamespace {
 }
 
 /// `$namespaces` and `$directories` of the factories whose drivers read
-/// the classes themselves: two lists of strings, which do not pair up. The
-/// fields have names so that they cannot be given the wrong way round.
+/// the classes themselves.
+///
+/// They are two lists of strings, which do not pair up. The fields have
+/// names so that they cannot be given the wrong way round.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct MappedClasses {
     /// The namespaces of the mapped classes.
