@@ -111,9 +111,9 @@ def full_commands(bash: str, fmt_toolchain: str | None = None) -> list[tuple[str
     return [
         (sys.executable, "-m", "unittest", "discover", "-s", "scripts", "-p", "test_*.py"),
         *fmt_commands(metadata, fmt_toolchain),
-        # The workspace has no optional features, so one clippy run covers
-        # `--all-features` too; the tests still pass it, for any added later.
+        # Without the optional feature `web-profiler`, then with it.
         ("cargo", "clippy", "--locked", "--workspace", "--all-targets", "--", "-D", "warnings"),
+        ("cargo", "clippy", "--locked", "--workspace", "--all-targets", "--all-features", "--", "-D", "warnings"),
         ("cargo", "test", "--locked", "--workspace", "--all-features", "--no-fail-fast"),
         *parity_commands(bash),
     ]

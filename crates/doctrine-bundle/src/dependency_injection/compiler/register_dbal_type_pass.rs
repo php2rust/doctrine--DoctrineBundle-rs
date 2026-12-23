@@ -12,11 +12,11 @@
 use php_value::{Key, PhpArray, Value, php_array};
 use php2rust_doctrine_dbal::types;
 use symfony_dependency_injection::class_metadata::{AttributeMetadata, Reflector};
-use symfony_dependency_injection::compiler::{
-    CompilerPassInterface, ServiceLocatorTagPass, attribute_argument,
-};
+use symfony_dependency_injection::compiler::{CompilerPassInterface, ServiceLocatorTagPass};
 use symfony_dependency_injection::parameter_bag::ParameterBag;
 use symfony_dependency_injection::{ContainerBuilder, Definition, Error, Reference, Result};
+
+use crate::attribute::{AsDbalType, nullable};
 
 const TAG: &str = "doctrine.dbal.type";
 const DBAL_CONFIGURATION: &str = "Doctrine\\DBAL\\Configuration";
@@ -42,27 +42,23 @@ fn string(value: &Value) -> String {
 ///
 /// # Errors
 ///
-/// None: the signature is that of an attribute configurator.
-#[expect(
-    clippy::unnecessary_wraps,
-    reason = "the signature of an attribute configurator, which may fail"
-)]
+/// PHP's `Error` or `TypeError` for arguments that `#[AsDbalType]` does not
+/// take.
 pub fn autoconfigure_from_attribute(
     definition: &Definition,
     attribute: &AttributeMetadata,
     reflector: &Reflector,
 ) -> Result<()> {
-    let name = attribute_argument(attribute, 0, "name").filter(|n| !n.is_null());
-    let type_name = match (name, reflector) {
-        (Some(name), _) => name,
-        (None, Reflector::Class(class)) => Value::from(class.name.as_str()),
-        (None, _) => Value::Null,
-    };
+    let AsDbalType { name, connection } = AsDbalType::from_attribute(attribute)?;
+    let type_name = name.or_else(|| match reflector {
+        Reflector::Class(class) => Some(class.name.clone()),
+        _ => None,
+    });
     definition.add_tag(
         TAG,
         php_array![
-            "type_name" => type_name,
-            "connection" => attribute_argument(attribute, 1, "connection").unwrap_or(Value::Null),
+            "type_name" => nullable(type_name),
+            "connection" => nullable(connection),
         ],
     );
     Ok(())

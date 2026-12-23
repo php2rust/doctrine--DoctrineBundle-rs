@@ -15,6 +15,7 @@ use std::rc::Rc;
 use std::sync::{Arc, OnceLock};
 
 use php_value::{PhpArray, Thrown, Value};
+use php2rust_doctrine_dbal::schema::TypeObject;
 use php2rust_doctrine_persistence::ManagerRegistry;
 use symfony_console_dependency_injection::services::ValueResolverObject as ConsoleValueResolverObject;
 use symfony_dependency_injection::class_metadata::ClassRegistry;
@@ -23,13 +24,14 @@ use symfony_doctrine_bridge::argument_resolver::console::entity_value_resolver::
     CONSOLE_ENTITY_VALUE_RESOLVER, EntityValueResolver as ConsoleEntityValueResolver,
 };
 use symfony_doctrine_bridge::argument_resolver::entity_value_resolver::{
-    ENTITY_VALUE_RESOLVER, EntityValueResolver,
+    ENTITY_VALUE_RESOLVER, EntityValueResolver, ExpressionEvaluator,
 };
 use symfony_doctrine_bridge::attribute::map_entity::{MAP_ENTITY, MapEntity};
 use symfony_doctrine_bridge::container_aware_event_manager::ContainerAwareEventManager;
 use symfony_doctrine_bridge::form::doctrine_orm_type_guesser::DoctrineOrmTypeGuesser;
 use symfony_doctrine_bridge::form::types::entity_type::{self, EntityType};
 use symfony_doctrine_bridge::form::values::ObjectManagerObject;
+use symfony_doctrine_bridge::types::date_point_type::{self, DatePointDbalType};
 use symfony_doctrine_bridge::validator::constraints::UniqueEntityValidator;
 use symfony_doctrine_bridge::validator::{DoctrineInitializer, DoctrineLoader};
 use symfony_form::dependency_injection::services::{
@@ -47,6 +49,7 @@ use symfony_validator::mapping::loader::LoaderInterface;
 use symfony_validator::object_initializer_interface::ObjectInitializerInterface;
 use twig::extension::Extension;
 
+use super::expression_language::{EXPRESSION_LANGUAGE, ExpressionLanguageService};
 use super::object::{Method, ServiceObject};
 use super::orm::DriverObject;
 use super::registry::registry_of;
@@ -122,9 +125,33 @@ const ENTITY_TYPE_METHODS: &[FormMethod<dyn FormTypeInterface>] = &[("reset", |t
 /// `DoctrineOrmTypeGuesser::class`.
 const DOCTRINE_ORM_TYPE_GUESSER: &str = "Symfony\\Bridge\\Doctrine\\Form\\DoctrineOrmTypeGuesser";
 
+/// `new DatePointType()`, `new DayPointType()` and `new TimePointType()`,
+/// whose services the bridge's `RegisterDatePointTypePass` defines.
+fn register_date_point_types(registry: &mut ClassRegistry) {
+    for (class, construct) in [
+        (
+            date_point_type::DATE_POINT_TYPE_CLASS,
+            date_point_type::date_point_type as fn() -> DatePointDbalType,
+        ),
+        (
+            date_point_type::DAY_POINT_TYPE_CLASS,
+            date_point_type::day_point_type,
+        ),
+        (
+            date_point_type::TIME_POINT_TYPE_CLASS,
+            date_point_type::time_point_type,
+        ),
+    ] {
+        add(registry, class, move |_| {
+            Ok(TypeObject::value(Arc::new(construct())))
+        });
+    }
+}
+
 /// Adds the constructors of the bridge's services to `registry`.
 #[expect(clippy::too_many_lines, reason = "one constructor per service class")]
 pub fn register_classes(registry: &mut ClassRegistry) {
+    register_date_point_types(registry);
     add(registry, DoctrineExtension::CLASS, |_| {
         Ok(ExtensionObject::value(DoctrineExtension::CLASS, || {
             let extension: Rc<dyn Extension> = Rc::new(DoctrineExtension);
@@ -204,20 +231,20 @@ pub fn register_classes(registry: &mut ClassRegistry) {
             .map_err(|e| super::error(&e))
     });
     add(registry, ENTITY_VALUE_RESOLVER, |arguments| {
-        let (registry, defaults, type_aliases) =
+        let (registry, evaluator, defaults, type_aliases) =
             entity_value_resolver_arguments(ENTITY_VALUE_RESOLVER, arguments)?;
         Ok(ValueResolverObject::value(EntityValueResolver::new(
             registry,
-            None,
+            evaluator,
             defaults,
             type_aliases,
         )))
     });
     add(registry, CONSOLE_ENTITY_VALUE_RESOLVER, |arguments| {
-        let (registry, defaults, type_aliases) =
+        let (registry, evaluator, defaults, type_aliases) =
             entity_value_resolver_arguments(CONSOLE_ENTITY_VALUE_RESOLVER, arguments)?;
         Ok(ConsoleValueResolverObject::value(
-            ConsoleEntityValueResolver::new(registry, None, defaults, type_aliases),
+            ConsoleEntityValueResolver::new(registry, evaluator, defaults, type_aliases),
         ))
     });
     add(registry, UniqueEntityValidator::CLASS, |arguments| {
@@ -299,15 +326,20 @@ impl LoaderInterface for LazyDoctrineLoader {
 const BRIDGE_DOCTRINE_EXTRACTOR: &str =
     "Symfony\\Bridge\\Doctrine\\PropertyInfo\\DoctrineExtractor";
 
-/// The registry, default `MapEntity` and type aliases of an
-/// `EntityValueResolver`.
-type EntityValueResolverArguments = (Arc<dyn ManagerRegistry>, MapEntity, Vec<(String, String)>);
+/// The registry, `ExpressionLanguage::evaluate()`, default `MapEntity` and
+/// type aliases of an `EntityValueResolver`.
+type EntityValueResolverArguments = (
+    Arc<dyn ManagerRegistry>,
+    Option<ExpressionEvaluator>,
+    MapEntity,
+    Vec<(String, String)>,
+);
 
 /// The arguments of `new EntityValueResolver($registry,
 /// $expressionLanguage, $defaults, $typeAliases)`, of the controller's or
-/// the console's resolver (`class`): the registry, the default
-/// `MapEntity` and the type aliases. An `ExpressionLanguage` service is
-/// not ported.
+/// the console's resolver (`class`): the registry, the
+/// `ExpressionLanguage`'s `evaluate()`, the default `MapEntity` and the
+/// type aliases.
 fn entity_value_resolver_arguments(
     class: &str,
     arguments: &PhpArray,
@@ -321,9 +353,20 @@ fn entity_value_resolver_arguments(
         registry_of,
     )?;
     let expression_language = argument(arguments, 1, "expressionLanguage");
-    if !expression_language.is_null() {
-        return Err(super::not_ported(class, "an ExpressionLanguage service"));
-    }
+    let evaluator = if expression_language.is_null() {
+        None
+    } else {
+        let language = ExpressionLanguageService::of(&expression_language).ok_or_else(|| {
+            super::type_error(
+                class,
+                1,
+                "expressionLanguage",
+                &format!("?{EXPRESSION_LANGUAGE}"),
+                &expression_language,
+            )
+        })?;
+        Some(language.evaluator())
+    };
     let defaults = argument(arguments, 2, "defaults");
     let defaults = if defaults.is_null() {
         MapEntity::default()
@@ -333,5 +376,5 @@ fn entity_value_resolver_arguments(
             .ok_or_else(|| super::type_error(class, 2, "defaults", MAP_ENTITY, &defaults))?
     };
     let type_aliases = super::string_map(&super::array(arguments, class, 3, "typeAliases")?);
-    Ok((registry, defaults, type_aliases))
+    Ok((registry, evaluator, defaults, type_aliases))
 }

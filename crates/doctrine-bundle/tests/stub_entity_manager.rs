@@ -289,12 +289,25 @@ impl EntityManagerInterface for StubEntityManager {
 /// configured to give `manager` (`null` when it is `None`).
 pub struct StubManagerRegistry {
     manager: Option<Arc<dyn ObjectManager>>,
+    /// The one connection of `getConnection()`, with its name.
+    connection: Option<(String, Arc<Connection>)>,
 }
 
 impl StubManagerRegistry {
     /// The stub whose `getManagerForClass()` gives `manager`, or `null`.
     pub fn registry(manager: Option<Arc<dyn ObjectManager>>) -> Arc<dyn ManagerRegistry> {
-        Arc::new(Self { manager })
+        Arc::new(Self {
+            manager,
+            connection: None,
+        })
+    }
+
+    /// The stub whose default and only connection is `connection`.
+    pub fn with_connection(name: &str, connection: Arc<Connection>) -> Arc<dyn ManagerRegistry> {
+        Arc::new(Self {
+            manager: None,
+            connection: Some((name.to_owned(), connection)),
+        })
     }
 }
 
@@ -303,8 +316,21 @@ impl ConnectionRegistry for StubManagerRegistry {
         String::new()
     }
 
-    fn get_connection(&self, _: Option<&str>) -> Result<PersistenceConnection, Thrown> {
-        panic!("ManagerRegistry::getConnection() is not configured on the stub")
+    fn get_connection(&self, name: Option<&str>) -> Result<PersistenceConnection, Thrown> {
+        let Some((only, connection)) = &self.connection else {
+            panic!("ManagerRegistry::getConnection() is not configured on the stub")
+        };
+        match name {
+            Some(name) if name != only => Err(Thrown::new(
+                "InvalidArgumentException",
+                format!("Doctrine ORM Connection named \"{name}\" does not exist."),
+                0,
+            )),
+            _ => {
+                let connection: PersistenceConnection = connection.clone();
+                Ok(connection)
+            }
+        }
     }
 
     fn get_connections(&self) -> Result<Vec<(String, PersistenceConnection)>, Thrown> {

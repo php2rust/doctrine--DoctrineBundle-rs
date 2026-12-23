@@ -15,18 +15,30 @@ name = "doctrine_bundle"
 name = "integration"
 path = "tests/main.rs"
 
+[features]
+# The profiler's panel, `Collector/db.html.twig`: its views extend
+# symfony/web-profiler-bundle's, which upstream's composer.json does not
+# require either.
+web-profiler = [
+    "dep:symfony-routing",
+    "dep:symfony-twig-bridge",
+    "dep:symfony-web-profiler-bundle",
+]
+
 [dependencies]
 backtrace = { workspace = true }
 php-value = { workspace = true }
 php2rust-doctrine-collections = { workspace = true }
-php2rust-doctrine-dbal = { workspace = true }
+# `console`: `dbal:run-sql`.
+php2rust-doctrine-dbal = { workspace = true, features = ["console"] }
+php2rust-doctrine-deprecations = { workspace = true }
 php2rust-doctrine-event-manager = { workspace = true }
 # The ORM console commands, `config/orm.php`'s `console.command` services.
 php2rust-doctrine-orm = { workspace = true, features = ["console"] }
 php2rust-doctrine-persistence = { workspace = true }
+php2rust-doctrine-sql-formatter = { workspace = true }
 php2rust-regex = { workspace = true }
 psr-container = { workspace = true }
-psr-log = { workspace = true }
 # PhpArrayAdapter, for the metadata cache warmer.
 symfony-cache = { workspace = true }
 symfony-config = { workspace = true }
@@ -40,6 +52,7 @@ symfony-dependency-injection = { workspace = true }
 # (`RememberMeTokenProviderDoctrineSchemaListener`).
 symfony-doctrine-bridge = { workspace = true, features = ["console", "security"] }
 symfony-event-dispatcher = { workspace = true }
+symfony-expression-language = { workspace = true }
 symfony-finder = { workspace = true }
 symfony-form = { workspace = true, features = ["dependency-injection"] }
 symfony-http-foundation = { workspace = true }
@@ -49,12 +62,25 @@ symfony-stopwatch = { workspace = true }
 symfony-type-info = { workspace = true }
 symfony-twig-bridge = { workspace = true }
 symfony-validator = { workspace = true, features = ["dependency-injection", "property-info"] }
+# The query parameters (`Data`) of a profile.
+symfony-var-dumper = { workspace = true }
+symfony-web-profiler-bundle = { workspace = true, optional = true }
 twig = { workspace = true }
+
+[build-dependencies]
+# Compiles the views.
+twig = { workspace = true }
+# The extensions of the profiler's panel.
+symfony-routing = { workspace = true, optional = true }
+symfony-twig-bridge = { workspace = true, optional = true }
+symfony-web-profiler-bundle = { workspace = true, optional = true }
 
 [dev-dependencies]
 php-value = { workspace = true, features = ["vectors"] }
 # ConnectionFactoryTest creates pdo_mysql connections (no query is run).
 php2rust-doctrine-dbal = { workspace = true, features = ["pdo_mysql"] }
+# XMLSchemaTest's DOMDocument.
+php2rust-dom = { workspace = true }
 rstest = { workspace = true }
 serde_json = { workspace = true }
 # YamlReferenceDumper, for the recorded reference dumps.
@@ -66,6 +92,8 @@ symfony-yaml = { workspace = true }
 symfony-dependency-injection = { workspace = true, features = ["vectors"] }
 # The test kernel (tests/test_kernel.rs): FrameworkBundle and DoctrineBundle.
 symfony-framework-bundle = { workspace = true }
+# The routes of EntityValueResolverFunctionalKernel.
+symfony-routing = { workspace = true }
 
 [lints]
 workspace = true

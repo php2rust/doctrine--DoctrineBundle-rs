@@ -3,10 +3,9 @@
 
 Standard library only; Windows and Linux; runs from any directory and
 needs nothing outside this repository. It reuses `dev_check.py full`
-(tool tests, clippy, the tests with `--all-features`,
-sources/parity/classes checks) and formats with `cargo +nightly fmt
---check`, as rustfmt.toml has nightly-only options. The workspace has no
-optional features, so one clippy run also covers `--all-features`. Every
+(tool tests, clippy without and with `--all-features`, the tests with
+`--all-features`, sources/parity/classes checks) and formats with `cargo
++nightly fmt --check`, as rustfmt.toml has nightly-only options. Every
 check runs even after a failure; the failures are listed at the end and
 the exit status is non-zero if any failed.
 """

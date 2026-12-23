@@ -23,7 +23,6 @@ use symfony_dependency_injection::argument::ServiceLocatorArgument;
 use symfony_dependency_injection::class_metadata::{
     AttributeMetadata, ClassKind, ClassRegistry, Reflector,
 };
-use symfony_dependency_injection::compiler::attribute_argument;
 use symfony_dependency_injection::container_builder::{
     AttributeConfiguratorReflector, TrackContents,
 };
@@ -42,16 +41,12 @@ use super::compiler::{
     service_repository_compiler_pass,
 };
 use super::configuration::Configuration;
+use crate::attribute::{AsDbalType, AsDoctrineListener, AsEntityListener, AsMiddleware, nullable};
 use crate::config::{CONFIG_DIR, php_files};
 
 /// `DoctrineExtension::class`.
 pub const CLASS: &str = "Doctrine\\Bundle\\DoctrineBundle\\DependencyInjection\\DoctrineExtension";
 
-const AS_DBAL_TYPE: &str = "Doctrine\\Bundle\\DoctrineBundle\\Attribute\\AsDbalType";
-const AS_DOCTRINE_LISTENER: &str =
-    "Doctrine\\Bundle\\DoctrineBundle\\Attribute\\AsDoctrineListener";
-const AS_ENTITY_LISTENER: &str = "Doctrine\\Bundle\\DoctrineBundle\\Attribute\\AsEntityListener";
-const AS_MIDDLEWARE: &str = "Doctrine\\Bundle\\DoctrineBundle\\Attribute\\AsMiddleware";
 const DOCTRINE_METADATA_CACHE_WARMER: &str =
     "Doctrine\\Bundle\\DoctrineBundle\\CacheWarmer\\DoctrineMetadataCacheWarmer";
 const REGEX_SCHEMA_ASSET_FILTER: &str =
@@ -293,16 +288,6 @@ fn missing_entity_auto_discovery_requirement(registry: &ClassRegistry) -> Option
     Some("doctrine/orm 3.6 (AttributeDriver accepting a ClassLocator)")
 }
 
-/// `$x !== null ? ... : ...` for an attribute argument with a default.
-fn attribute_value(
-    attribute: &AttributeMetadata,
-    position: i64,
-    name: &str,
-    default: Value,
-) -> Value {
-    attribute_argument(attribute, position, name).unwrap_or(default)
-}
-
 impl DoctrineExtension {
     /// `new DoctrineExtension()`.
     pub fn new() -> Self {
@@ -497,7 +482,7 @@ impl DoctrineExtension {
             }
 
             c.register_attribute_for_autoconfiguration_with_reflector(
-                AS_DBAL_TYPE,
+                AsDbalType::CLASS,
                 Arc::new(register_dbal_type_pass::autoconfigure_from_attribute),
                 AttributeConfiguratorReflector::Typed(vec!["ReflectionClass".to_owned()]),
             );
@@ -506,26 +491,22 @@ impl DoctrineExtension {
                 .add_tag("doctrine.middleware", PhpArray::new());
 
             c.register_attribute_for_autoconfiguration(
-                AS_MIDDLEWARE,
+                AsMiddleware::CLASS,
                 Arc::new(
                     |definition: &Definition, attribute: &AttributeMetadata, _: &Reflector| {
-                        let priority = match attribute_argument(attribute, 1, "priority") {
-                            Some(priority) if !priority.is_null() => {
-                                php_array!["priority" => priority]
-                            }
-                            _ => PhpArray::new(),
-                        };
-                        let connections = attribute_argument(attribute, 0, "connections")
-                            .and_then(|c| c.as_array().cloned())
-                            .unwrap_or_default();
+                        let attribute = AsMiddleware::from_attribute(attribute)?;
+                        let priority = attribute.priority.map_or_else(
+                            PhpArray::new,
+                            |priority| php_array!["priority" => priority],
+                        );
 
-                        if connections.is_empty() {
+                        if attribute.connections.is_empty() {
                             definition.add_tag("doctrine.middleware", priority);
 
                             return Ok(());
                         }
 
-                        for conn_name in connections.values() {
+                        for conn_name in attribute.connections.values() {
                             let mut tag = priority.clone();
                             tag.insert("connection", conn_name.clone());
                             definition.add_tag("doctrine.middleware", tag);
@@ -898,31 +879,39 @@ impl DoctrineExtension {
             .add_tag(id_generator_pass::ID_GENERATOR_TAG, PhpArray::new());
 
         c.register_attribute_for_autoconfiguration(
-            AS_ENTITY_LISTENER,
-            Arc::new(|definition: &Definition, attribute: &AttributeMetadata, _: &Reflector| {
-                definition.add_tag(
-                    "doctrine.orm.entity_listener",
-                    php_array![
-                        "event" => attribute_value(attribute, 0, "event", Value::Null),
-                        "method" => attribute_value(attribute, 1, "method", Value::Null),
-                        "lazy" => attribute_value(attribute, 2, "lazy", Value::Null),
-                        "entity_manager" => attribute_value(attribute, 3, "entityManager", Value::Null),
-                        "entity" => attribute_value(attribute, 4, "entity", Value::Null),
-                        "priority" => attribute_value(attribute, 5, "priority", Value::Null),
-                    ],
-                );
-                Ok(())
-            }),
+            AsEntityListener::CLASS,
+            Arc::new(
+                |definition: &Definition, attribute: &AttributeMetadata, _: &Reflector| {
+                    let attribute = AsEntityListener::from_attribute(attribute)?;
+                    definition.add_tag(
+                        "doctrine.orm.entity_listener",
+                        php_array![
+                            "event" => nullable(attribute.event),
+                            "method" => nullable(attribute.method),
+                            "lazy" => nullable(attribute.lazy),
+                            "entity_manager" => nullable(attribute.entity_manager),
+                            "entity" => nullable(attribute.entity),
+                            "priority" => nullable(attribute.priority),
+                        ],
+                    );
+                    Ok(())
+                },
+            ),
         );
         // symfony/doctrine-bridge 8.2 added the "before" and "after" options of the tag, and Query::ranOnPrimary() in the same version
         let bridge_orders_listeners = method_exists(&classes, DEBUG_QUERY, "ranOnPrimary");
 
         c.register_attribute_for_autoconfiguration_with_reflector(
-            AS_DOCTRINE_LISTENER,
+            AsDoctrineListener::CLASS,
             Arc::new(
                 move |definition: &Definition, attribute: &AttributeMetadata, reflector: &Reflector| {
-                    let before = attribute_value(attribute, 3, "before", Value::Null);
-                    let after = attribute_value(attribute, 4, "after", Value::Null);
+                    let AsDoctrineListener {
+                        event,
+                        priority,
+                        connection,
+                        before,
+                        after,
+                    } = AsDoctrineListener::from_attribute(attribute)?;
                     if !bridge_orders_listeners && (!before.is_null() || !after.is_null()) {
                         let name = match reflector {
                             Reflector::Class(class) => class.name.clone(),
@@ -936,9 +925,9 @@ impl DoctrineExtension {
                     definition.add_tag(
                         "doctrine.event_listener",
                         php_array![
-                            "event" => attribute_value(attribute, 0, "event", Value::Null),
-                            "priority" => attribute_value(attribute, 1, "priority", Value::Null),
-                            "connection" => attribute_value(attribute, 2, "connection", Value::Null),
+                            "event" => event,
+                            "priority" => nullable(priority),
+                            "connection" => nullable(connection),
                             "before" => before,
                             "after" => after,
                         ],

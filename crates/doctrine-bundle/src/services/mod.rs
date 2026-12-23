@@ -20,10 +20,12 @@
 pub mod bridge;
 pub mod classes;
 pub mod dbal;
+pub mod expression_language;
 pub mod object;
 pub mod orm;
 pub mod property_info;
 pub mod registry;
+mod repository;
 
 use std::result::Result as StdResult;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -33,6 +35,8 @@ use php2rust_doctrine_dbal::cache::pool::{ArrayAdapter, CacheItemPool};
 use php2rust_doctrine_dbal::logging::Middleware as LoggingMiddleware;
 use php2rust_doctrine_dbal::schema::SchemaManagerFactory;
 use php2rust_doctrine_dbal::tools::DsnParser;
+use php2rust_doctrine_dbal::tools::console::ConnectionProvider;
+use php2rust_doctrine_dbal::tools::console::command::{RunSqlCommand, run_sql_command};
 use php2rust_doctrine_event_manager::{EventListener, EventManagerInterface, ListenerError};
 use php2rust_doctrine_orm::cache::{
     CacheConfiguration, CacheFactory, DefaultCacheFactory, RegionsConfiguration,
@@ -68,8 +72,9 @@ use symfony_event_dispatcher::EventSubscriber;
 use symfony_event_dispatcher::dependency_injection::CallableObject;
 use symfony_http_kernel::debug::services::StopwatchObject;
 use symfony_http_kernel::profiler::collector::collector;
-use symfony_http_kernel::profiler::services::collector_value;
+use symfony_http_kernel::profiler::services::{ProfilerObject, collector_value};
 use symfony_http_kernel::services::{arc_of, argument};
+use symfony_twig_bridge::service::EnvironmentObject;
 
 use self::dbal::{
     ConfigurationService, ConnectionExpiries, ConnectionFactory, IdleConnectionListener,
@@ -81,14 +86,18 @@ use self::orm::{
 };
 use self::registry::{Registry, RegistryService};
 use crate::container::psr_container_of;
+use crate::controller::ProfilerController;
 use crate::data_collector::DoctrineDataCollector;
-use crate::dbal::{RegexSchemaAssetFilter, SchemaAssetsFilterManager};
+use crate::dbal::{
+    ManagerRegistryAwareConnectionProvider, RegexSchemaAssetFilter, SchemaAssetsFilterManager,
+};
 use crate::mapping::{ContainerEntityListenerResolver, EntityListenerServiceResolver};
 use crate::middleware::{BacktraceDebugDataHolder, DebugMiddleware};
 use crate::orm::ManagerRegistryAwareEntityManagerProvider;
 use crate::repository::ContainerRepositoryFactory;
 
 const CONNECTION_FACTORY: &str = "Doctrine\\Bundle\\DoctrineBundle\\ConnectionFactory";
+const CONNECTION_PROVIDER: &str = "Doctrine\\DBAL\\Tools\\Console\\ConnectionProvider";
 const DSN_PARSER: &str = "Doctrine\\DBAL\\Tools\\DsnParser";
 const DBAL_CONFIGURATION: &str = "Doctrine\\DBAL\\Configuration";
 const SCHEMA_MANAGER_FACTORY: &str = "Doctrine\\DBAL\\Schema\\DefaultSchemaManagerFactory";
@@ -322,6 +331,81 @@ fn register_orm_commands(registry: &mut ClassRegistry) {
     }
 }
 
+/// The connection provider of `dbal:run-sql`, and the command.
+fn register_run_sql_command(registry: &mut ClassRegistry) {
+    add(
+        registry,
+        ManagerRegistryAwareConnectionProvider::CLASS,
+        |arguments| {
+            let manager_registry = required(
+                arguments,
+                ManagerRegistryAwareConnectionProvider::CLASS,
+                0,
+                "managerRegistry",
+                "Doctrine\\Persistence\\AbstractManagerRegistry",
+                registry::registry_of,
+            )?;
+            let provider: Arc<dyn ConnectionProvider> = Arc::new(
+                ManagerRegistryAwareConnectionProvider::new(manager_registry),
+            );
+            Ok(ServiceObject::value(
+                ManagerRegistryAwareConnectionProvider::CLASS,
+                &[CONNECTION_PROVIDER],
+                provider,
+            ))
+        },
+    );
+    add(registry, run_sql_command::CLASS, |arguments| {
+        let provider = required(
+            arguments,
+            run_sql_command::CLASS,
+            0,
+            "connectionProvider",
+            CONNECTION_PROVIDER,
+            ServiceObject::<dyn ConnectionProvider>::of,
+        )?;
+        let command = RunSqlCommand::command(provider)
+            .map_err(|e| Error::new(ErrorKind::Other(e.class().to_owned()), e.message()))?;
+        Ok(SharedCommand::new(command).to_value())
+    });
+}
+
+/// `doctrine.profiler_controller`.
+fn register_profiler_controller(registry: &mut ClassRegistry) {
+    add(registry, ProfilerController::CLASS, |arguments| {
+        let class = ProfilerController::CLASS;
+        let twig = required(
+            arguments,
+            class,
+            0,
+            "twig",
+            "Twig\\Environment",
+            EnvironmentObject::of,
+        )?;
+        let manager_registry = required(
+            arguments,
+            class,
+            1,
+            "registry",
+            "Doctrine\\Persistence\\ConnectionRegistry",
+            registry::registry_of,
+        )?;
+        let profiler = required(
+            arguments,
+            class,
+            2,
+            "profiler",
+            "Symfony\\Component\\HttpKernel\\Profiler\\Profiler",
+            ProfilerObject::of,
+        )?;
+        Ok(ServiceObject::value(
+            class,
+            &[],
+            Arc::new(ProfilerController::new(twig, manager_registry, profiler)),
+        ))
+    });
+}
+
 /// The methods of `ContainerEntityListenerResolver` the container calls.
 const ENTITY_LISTENER_RESOLVER_METHODS: &[object::Method<ContainerEntityListenerResolver>] = &[
     ("register", |resolver, args| {
@@ -349,9 +433,12 @@ const ENTITY_LISTENER_RESOLVER_METHODS: &[object::Method<ContainerEntityListener
 /// Adds the constructors of the services to `registry`.
 pub fn register_classes(registry: &mut ClassRegistry) {
     register_dbal(registry);
+    register_run_sql_command(registry);
+    register_profiler_controller(registry);
     register_orm(registry);
     register_listeners(registry);
     bridge::register_classes(registry);
+    expression_language::register(registry);
     bridge_types::register_classes(registry);
     id_generator::register_classes(registry);
     // `new $class()` of the ORM, for a generator that is no service.

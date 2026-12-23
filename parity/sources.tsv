@@ -1,4 +1,8 @@
 # rust file	package	upstream path	reference
+crates/doctrine-bundle/src/attribute/as_dbal_type.rs	doctrine/doctrine-bundle	src/Attribute/AsDbalType.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
+crates/doctrine-bundle/src/attribute/as_doctrine_listener.rs	doctrine/doctrine-bundle	src/Attribute/AsDoctrineListener.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
+crates/doctrine-bundle/src/attribute/as_entity_listener.rs	doctrine/doctrine-bundle	src/Attribute/AsEntityListener.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
+crates/doctrine-bundle/src/attribute/as_middleware.rs	doctrine/doctrine-bundle	src/Attribute/AsMiddleware.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
 crates/doctrine-bundle/src/cache_warmer/base_cache_warmer.rs	doctrine/doctrine-bundle	src/CacheWarmer/BaseCacheWarmer.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
 crates/doctrine-bundle/src/cache_warmer/doctrine_metadata_cache_warmer.rs	doctrine/doctrine-bundle	src/CacheWarmer/DoctrineMetadataCacheWarmer.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
 crates/doctrine-bundle/src/command/create_database_doctrine_command.rs	doctrine/doctrine-bundle	src/Command/CreateDatabaseDoctrineCommand.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
@@ -8,7 +12,9 @@ crates/doctrine-bundle/src/config/dbal.rs	doctrine/doctrine-bundle	config/dbal.p
 crates/doctrine-bundle/src/config/messenger.rs	doctrine/doctrine-bundle	config/messenger.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
 crates/doctrine-bundle/src/config/middlewares.rs	doctrine/doctrine-bundle	config/middlewares.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
 crates/doctrine-bundle/src/config/orm.rs	doctrine/doctrine-bundle	config/orm.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
+crates/doctrine-bundle/src/controller/profiler_controller.rs	doctrine/doctrine-bundle	src/Controller/ProfilerController.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
 crates/doctrine-bundle/src/data_collector/doctrine_data_collector.rs	doctrine/doctrine-bundle	src/DataCollector/DoctrineDataCollector.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
+crates/doctrine-bundle/src/dbal/manager_registry_aware_connection_provider.rs	doctrine/doctrine-bundle	src/Dbal/ManagerRegistryAwareConnectionProvider.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
 crates/doctrine-bundle/src/dbal/regex_schema_asset_filter.rs	doctrine/doctrine-bundle	src/Dbal/RegexSchemaAssetFilter.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
 crates/doctrine-bundle/src/dbal/schema_assets_filter_manager.rs	doctrine/doctrine-bundle	src/Dbal/SchemaAssetsFilterManager.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
 crates/doctrine-bundle/src/dependency_injection/compiler/cache_schema_subscriber_pass.rs	doctrine/doctrine-bundle	src/DependencyInjection/Compiler/CacheSchemaSubscriberPass.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
@@ -44,7 +50,10 @@ crates/doctrine-bundle/src/services/orm.rs	doctrine/doctrine-bundle	src/ManagerC
 crates/doctrine-bundle/src/services/property_info.rs	doctrine/doctrine-bundle	src/PropertyInfo/DoctrineExtractor.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
 crates/doctrine-bundle/src/services/registry.rs	doctrine/doctrine-bundle	src/Registry.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
 crates/doctrine-bundle/src/twig/doctrine_extension.rs	doctrine/doctrine-bundle	src/Twig/DoctrineExtension.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
+crates/doctrine-bundle/src/twig/doctrine_extension/definition.rs	doctrine/doctrine-bundle	src/Twig/DoctrineExtension.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
 crates/doctrine-bundle/tests/abstract_doctrine_extension_test_case.rs	doctrine/doctrine-bundle	tests/DependencyInjection/AbstractDoctrineExtensionTestCase.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
+crates/doctrine-bundle/tests/argument_resolver/entity_value_resolver_functional_kernel.rs	doctrine/doctrine-bundle	tests/ArgumentResolver/Fixtures/EntityValueResolverFunctionalKernel.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
+crates/doctrine-bundle/tests/argument_resolver/entity_value_resolver_functional_test.rs	doctrine/doctrine-bundle	tests/ArgumentResolver/EntityValueResolverFunctionalTest.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
 crates/doctrine-bundle/tests/bundle_configuration_builder.rs	doctrine/doctrine-bundle	tests/Builder/BundleConfigurationBuilder.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
 crates/doctrine-bundle/tests/bundle_test.rs	doctrine/doctrine-bundle	tests/BundleTest.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
 crates/doctrine-bundle/tests/cache_schema_subscriber_test.rs	doctrine/doctrine-bundle	tests/CacheSchemaSubscriberTest.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
@@ -72,6 +81,7 @@ crates/doctrine-bundle/tests/mapping/container_entity_listener_resolver_test.rs	
 crates/doctrine-bundle/tests/middleware/backtrace_debug_data_holder_test.rs	doctrine/doctrine-bundle	tests/Middleware/BacktraceDebugDataHolderTest.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
 crates/doctrine-bundle/tests/middleware/debug_middleware_test.rs	doctrine/doctrine-bundle	tests/Middleware/DebugMiddlewareTest.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
 crates/doctrine-bundle/tests/middleware/idle_connection_middleware_test.rs	doctrine/doctrine-bundle	tests/Middleware/IdleConnectionMiddlewareTest.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
+crates/doctrine-bundle/tests/profiler_test.rs	doctrine/doctrine-bundle	tests/ProfilerTest.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
 crates/doctrine-bundle/tests/property_info/doctrine_extractor_test.rs	doctrine/doctrine-bundle	tests/PropertyInfo/DoctrineExtractorTest.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
 crates/doctrine-bundle/tests/registry_test.rs	doctrine/doctrine-bundle	tests/RegistryTest.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
 crates/doctrine-bundle/tests/repository/container_repository_factory_test.rs	doctrine/doctrine-bundle	tests/Repository/ContainerRepositoryFactoryTest.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
@@ -84,4 +94,5 @@ crates/doctrine-bundle/tests/test_case.rs	doctrine/doctrine-bundle	tests/TestCas
 crates/doctrine-bundle/tests/test_case_all_public_compiler_pass.rs	doctrine/doctrine-bundle	tests/TestCaseAllPublicCompilerPass.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
 crates/doctrine-bundle/tests/test_kernel.rs	doctrine/doctrine-bundle	tests/DependencyInjection/Fixtures/TestKernel.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
 crates/doctrine-bundle/tests/twig/doctrine_extension_test.rs	doctrine/doctrine-bundle	tests/Twig/DoctrineExtensionTest.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
+crates/doctrine-bundle/tests/xml_schema_test.rs	doctrine/doctrine-bundle	tests/DependencyInjection/XMLSchemaTest.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f
 crates/doctrine-bundle/tests/yaml_doctrine_extension_test.rs	doctrine/doctrine-bundle	tests/DependencyInjection/YamlDoctrineExtensionTest.php	467740778a47d0bb9833dd94ee5d4e5151f7c70f

@@ -36,7 +36,6 @@ use symfony_doctrine_bridge::dependency_injection::compiler_pass::{
 };
 use symfony_doctrine_bridge::entity_property_writer;
 use symfony_doctrine_bridge::form::values::ObjectManagerObject;
-use symfony_finder::embedded;
 use symfony_http_kernel::bundle::{Bundle, BundleSubclass};
 
 use crate::dependency_injection::DoctrineExtension;
@@ -46,21 +45,13 @@ use crate::dependency_injection::compiler::{
     IdGeneratorPass, MiddlewaresPass, RegisterDbalTypePass, RemoveLoggingMiddlewarePass,
     RemoveProfilerControllerPass, ServiceRepositoryCompilerPass,
 };
-use crate::services;
 use crate::services::dbal::ConnectionService;
 use crate::services::object::ServiceObject;
+use crate::{services, views};
 
 /// `Symfony\Bridge\Doctrine\DependencyInjection\CompilerPass\RegisterDatePointTypePass::class`.
 const REGISTER_DATE_POINT_TYPE_PASS: &str =
     "Symfony\\Bridge\\Doctrine\\DependencyInjection\\CompilerPass\\RegisterDatePointTypePass";
-
-/// The files of the bundle's `templates` directory.
-const TEMPLATES: [&str; 4] = [
-    "doctrine/doctrine-bundle/templates/Collector/database.svg",
-    "doctrine/doctrine-bundle/templates/Collector/db.html.twig",
-    "doctrine/doctrine-bundle/templates/Collector/explain.html.twig",
-    "doctrine/doctrine-bundle/templates/Collector/icon.svg",
-];
 
 /// `class DoctrineBundle extends Bundle`.
 #[derive(Debug, Default, Clone, Copy)]
@@ -73,12 +64,9 @@ impl DoctrineBundle {
     /// `new DoctrineBundle()`; `getPath()` is the package's directory
     /// under `vendor://`. The bundle's `templates` directory exists there,
     /// as in PHP's install: `TwigBundle` adds it to the Twig loader as the
-    /// `Doctrine` namespace. Its profiler templates are not ported: only
-    /// their presence is embedded.
+    /// `Doctrine` namespace ([`views`]).
     pub fn new() -> Bundle<Self> {
-        for template in TEMPLATES {
-            embedded::embed(template, b"");
-        }
+        views::install();
         Bundle::new(Self::CLASS, Self).with_path("vendor://doctrine/doctrine-bundle")
     }
 }

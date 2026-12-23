@@ -23,6 +23,7 @@ class PortCheckTest(unittest.TestCase):
             (sys.executable, "-m", "unittest", "discover", "-s", "scripts", "-p", "test_*.py"),
             ("cargo", "+nightly", "fmt", "--check", "-p", "a"),
             ("cargo", "clippy", "--locked", "--workspace", "--all-targets", "--", "-D", "warnings"),
+            ("cargo", "clippy", "--locked", "--workspace", "--all-targets", "--all-features", "--", "-D", "warnings"),
             ("cargo", "test", "--locked", "--workspace", "--all-features", "--no-fail-fast"),
             ("/chosen/bash", "scripts/sources.sh", "--check"),
             ("/chosen/bash", "scripts/parity-check.sh"),
@@ -35,7 +36,7 @@ class PortCheckTest(unittest.TestCase):
                 patch.object(dev_check, "capture", return_value=json.dumps(METADATA).encode()), \
                 patch.object(dev_check, "run", side_effect=error) as run:
             self.assertEqual(port_check.main(), 1)
-        self.assertEqual(run.call_count, 7)
+        self.assertEqual(run.call_count, 8)
 
 
 if __name__ == "__main__":

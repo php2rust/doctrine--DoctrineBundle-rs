@@ -1,9 +1,9 @@
 # doctrine/doctrine-bundle at 467740778a47d0bb9833dd94ee5d4e5151f7c70f: upstream test	method	status	rust test
-tests/ArgumentResolver/EntityValueResolverFunctionalTest.php	EntityValueResolverFunctionalTest::testEntityArgumentResolvedFromRoutePlaceholder	pending	
-tests/ArgumentResolver/EntityValueResolverFunctionalTest.php	EntityValueResolverFunctionalTest::testEntityArgumentResolvedFromTaggedExpressionLanguageProvider	pending	
-tests/ArgumentResolver/EntityValueResolverFunctionalTest.php	EntityValueResolverFunctionalTest::testServiceArgumentDoesNotInitializeTheEntityManager	pending	
+tests/ArgumentResolver/EntityValueResolverFunctionalTest.php	EntityValueResolverFunctionalTest::testEntityArgumentResolvedFromRoutePlaceholder	ported	crates/doctrine-bundle/tests/argument_resolver/entity_value_resolver_functional_test.rs::testEntityArgumentResolvedFromRoutePlaceholder
+tests/ArgumentResolver/EntityValueResolverFunctionalTest.php	EntityValueResolverFunctionalTest::testEntityArgumentResolvedFromTaggedExpressionLanguageProvider	ported	crates/doctrine-bundle/tests/argument_resolver/entity_value_resolver_functional_test.rs::testEntityArgumentResolvedFromTaggedExpressionLanguageProvider
+tests/ArgumentResolver/EntityValueResolverFunctionalTest.php	EntityValueResolverFunctionalTest::testServiceArgumentDoesNotInitializeTheEntityManager	ported	crates/doctrine-bundle/tests/argument_resolver/entity_value_resolver_functional_test.rs::testServiceArgumentDoesNotInitializeTheEntityManager
 tests/BundleTest.php	BundleTest::testBuildCompilerPasses	ported	crates/doctrine-bundle/tests/bundle_test.rs::testBuildCompilerPasses
-tests/BundleTest.php	BundleTest::testBundleShutdownDefersClosingConnectionsToTheContainer	pending	
+tests/BundleTest.php	BundleTest::testBundleShutdownDefersClosingConnectionsToTheContainer	n/a: upstream skips it below Symfony 8.2 (markTestSkipped: This test requires Symfony 8.2.); symfony-rs ports 8.1	
 tests/BundleTest.php	BundleTest::testConnectionsAreClosedAfterEntityManagersAreCleared	ported	crates/doctrine-bundle/tests/bundle_test.rs::testConnectionsAreClosedAfterEntityManagersAreCleared
 tests/BundleTest.php	BundleTest::testResetKeepsConnectionsUsable	ported	crates/doctrine-bundle/tests/bundle_test.rs::testResetKeepsConnectionsUsable
 tests/BundleTest.php	BundleTest::testShutdownClosesConnectionsWithoutInitializingUnusedConnections	ported	crates/doctrine-bundle/tests/bundle_test.rs::testShutdownClosesConnectionsWithoutInitializingUnusedConnections
@@ -25,7 +25,7 @@ tests/ConnectionFactoryTest.php	ConnectionFactoryTest::testDefaultCollationMySql
 tests/ConnectionFactoryTest.php	ConnectionFactoryTest::testServiceTypesAreRegisteredAsInstances	n/a: requiresTypeProvider() skips it below DBAL 4.6; the DBAL port has no type provider	
 tests/ConnectionFactoryTest.php	ConnectionFactoryTest::testServiceTypesAreRegisteredWithoutDeprecation	n/a: requiresTypeProvider() skips it below DBAL 4.6; the DBAL port has no type provider	
 tests/ContainerTest.php	ContainerTest::testContainer	ported	crates/doctrine-bundle/tests/container_test.rs::testContainer
-tests/ContainerTest.php	ContainerTest::testEntityValueResolverExpressionLanguageUsesTheSystemCache	pending	
+tests/ContainerTest.php	ContainerTest::testEntityValueResolverExpressionLanguageUsesTheSystemCache	ported	crates/doctrine-bundle/tests/container_test.rs::testEntityValueResolverExpressionLanguageUsesTheSystemCache
 tests/DataCollector/DoctrineDataCollectorTest.php	DoctrineDataCollectorTest::testCollectDoesNotInitializeUnusedLazyManagers	ported	crates/doctrine-bundle/tests/data_collector/doctrine_data_collector_test.rs::testCollectDoesNotInitializeUnusedLazyManagers
 tests/DataCollector/DoctrineDataCollectorTest.php	DoctrineDataCollectorTest::testCollectEntities	ported	crates/doctrine-bundle/tests/data_collector/doctrine_data_collector_test.rs::testCollectEntities
 tests/DataCollector/DoctrineDataCollectorTest.php	DoctrineDataCollectorTest::testCollectReportsSecondLevelCacheOfUnusedLazyManagers	ported	crates/doctrine-bundle/tests/data_collector/doctrine_data_collector_test.rs::testCollectReportsSecondLevelCacheOfUnusedLazyManagers
@@ -73,38 +73,38 @@ tests/DependencyInjection/Compiler/MiddlewarePassTest.php	MiddlewarePassTest::te
 tests/DependencyInjection/Compiler/MiddlewarePassTest.php	MiddlewarePassTest::testAddMiddlewareWithExplicitTagsOnSpecificConnections	ported	crates/doctrine-bundle/tests/compiler/middleware_pass_test.rs::testAddMiddlewareWithExplicitTagsOnSpecificConnections
 tests/DependencyInjection/Compiler/MiddlewarePassTest.php	MiddlewarePassTest::testDontAddMiddlewareWhenDbalIsNotUsed	ported	crates/doctrine-bundle/tests/compiler/middleware_pass_test.rs::testDontAddMiddlewareWhenDbalIsNotUsed
 tests/DependencyInjection/Compiler/MiddlewarePassTest.php	MiddlewarePassTest::testInjectedMiddlewaresPreserveParentDefinition	ported	crates/doctrine-bundle/tests/compiler/middleware_pass_test.rs::testInjectedMiddlewaresPreserveParentDefinition
-tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testAbstractTaggedServiceIsSkipped	pending	
-tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testAutoconfiguredTypeRestrictedToConnectionViaAttribute	pending	
+tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testAbstractTaggedServiceIsSkipped	n/a: requiresTypeProvider() skips it below DBAL 4.6; the DBAL port has no type provider	
+tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testAutoconfiguredTypeRestrictedToConnectionViaAttribute	n/a: requiresTypeProvider() skips it below DBAL 4.6; the DBAL port has no type provider	
 tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testBuiltinTypeClassesArePreloaded	ported	crates/doctrine-bundle/tests/compiler/register_dbal_type_pass_test.rs::testBuiltinTypeClassesArePreloaded
-tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testConfigTypeClassCanBeAParameter	pending	
-tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testConfigTypeIsRegisteredInTheGlobalRegistry	pending	
-tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testConfigTypesAreIncludedInRegistry	pending	
-tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testConfigTypesAreRegisteredGlobally	pending	
-tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testConnectionTypeTakesPrecedenceOverGlobalOverrideOfBuiltinType	pending	
-tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testCustomTypeIsAvailableForOrmEntityMapping	pending	
-tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testCustomTypeIsUsableForOrmPersistence	pending	
-tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testDatePointTypeIsAvailableOnTheConnection	pending	
-tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testGlobalOverridesOfBuiltinTypesStayAvailable	pending	
-tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testGlobalTypeIsRegisteredOnAllConnections	pending	
-tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testGloballyRegisteredTypesStayAvailable	pending	
-tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testHasDoesNotTriggerDeprecationForUnknownType	pending	
-tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testNoTaggedTypesSkipsTypeProviderSetup	pending	
-tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testOneServiceCannotProvideTwoTypeNamesForOrmBefore38	pending	
+tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testConfigTypeClassCanBeAParameter	n/a: requiresTypeProvider() skips it below DBAL 4.6; the DBAL port has no type provider	
+tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testConfigTypeIsRegisteredInTheGlobalRegistry	n/a: requiresTypeProvider() skips it below DBAL 4.6; the DBAL port has no type provider	
+tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testConfigTypesAreIncludedInRegistry	n/a: requiresTypeProvider() skips it below DBAL 4.6; the DBAL port has no type provider	
+tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testConfigTypesAreRegisteredGlobally	n/a: requiresTypeProvider() skips it below DBAL 4.6; the DBAL port has no type provider	
+tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testConnectionTypeTakesPrecedenceOverGlobalOverrideOfBuiltinType	n/a: requiresTypeProvider() skips it below DBAL 4.6; the DBAL port has no type provider	
+tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testCustomTypeIsAvailableForOrmEntityMapping	ported	crates/doctrine-bundle/tests/compiler/register_dbal_type_pass_test.rs::testCustomTypeIsAvailableForOrmEntityMapping
+tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testCustomTypeIsUsableForOrmPersistence	ported	crates/doctrine-bundle/tests/compiler/register_dbal_type_pass_test.rs::testCustomTypeIsUsableForOrmPersistence
+tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testDatePointTypeIsAvailableOnTheConnection	n/a: requiresTypeProvider() skips it below DBAL 4.6; the DBAL port has no type provider	
+tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testGlobalOverridesOfBuiltinTypesStayAvailable	n/a: requiresTypeProvider() skips it below DBAL 4.6; the DBAL port has no type provider	
+tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testGlobalTypeIsRegisteredOnAllConnections	n/a: requiresTypeProvider() skips it below DBAL 4.6; the DBAL port has no type provider	
+tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testGloballyRegisteredTypesStayAvailable	n/a: requiresTypeProvider() skips it below DBAL 4.6; the DBAL port has no type provider	
+tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testHasDoesNotTriggerDeprecationForUnknownType	n/a: requiresTypeProvider() skips it below DBAL 4.6; the DBAL port has no type provider	
+tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testNoTaggedTypesSkipsTypeProviderSetup	n/a: requiresTypeProvider() skips it below DBAL 4.6; the DBAL port has no type provider	
+tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testOneServiceCannotProvideTwoTypeNamesForOrmBefore38	n/a: requiresTypeProvider() skips it below DBAL 4.6; the DBAL port has no type provider	
 tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testOneServiceCannotProvideTwoTypeNamesWithoutTypeProvider	ported	crates/doctrine-bundle/tests/compiler/register_dbal_type_pass_test.rs::testOneServiceCannotProvideTwoTypeNamesWithoutTypeProvider
-tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testTaggedServiceClassCanBeAParameter	pending	
-tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testTaggedServiceMustExtendType	pending	
+tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testTaggedServiceClassCanBeAParameter	n/a: requiresTypeProvider() skips it below DBAL 4.6; the DBAL port has no type provider	
+tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testTaggedServiceMustExtendType	n/a: requiresTypeProvider() skips it below DBAL 4.6; the DBAL port has no type provider	
 tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testTaggedTypeIsReferencedByTheConnectionFactory	ported	crates/doctrine-bundle/tests/compiler/register_dbal_type_pass_test.rs::testTaggedTypeIsReferencedByTheConnectionFactory
-tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testTaggedTypeIsRegisteredInTheGlobalRegistryForOrmBefore38	pending	
-tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testTaggedTypeWithNoTypeAttributeDefaultsToServiceId	pending	
-tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testTaggedTypesAreNotRegisteredGloballyForOrm38	pending	
-tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testTaggedTypesAreRegisteredGloballyForOrmBefore38	pending	
-tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testTwoServicesWithTheSameTypeNameFailForOrmBefore38	pending	
+tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testTaggedTypeIsRegisteredInTheGlobalRegistryForOrmBefore38	n/a: requiresTypeProvider() skips it below DBAL 4.6; the DBAL port has no type provider	
+tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testTaggedTypeWithNoTypeAttributeDefaultsToServiceId	n/a: requiresTypeProvider() skips it below DBAL 4.6; the DBAL port has no type provider	
+tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testTaggedTypesAreNotRegisteredGloballyForOrm38	n/a: requiresTypeProvider() skips it below DBAL 4.6; the DBAL port has no type provider	
+tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testTaggedTypesAreRegisteredGloballyForOrmBefore38	n/a: requiresTypeProvider() skips it below DBAL 4.6; the DBAL port has no type provider	
+tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testTwoServicesWithTheSameTypeNameFailForOrmBefore38	n/a: requiresTypeProvider() skips it below DBAL 4.6; the DBAL port has no type provider	
 tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testTypeMustBeASubclassOfTheDbalBaseType	ported	crates/doctrine-bundle/tests/compiler/register_dbal_type_pass_test.rs::testTypeMustBeASubclassOfTheDbalBaseType
-tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testTypeProviderIsSetOnConfiguration	pending	
-tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testTypeRegisteredOnMultipleConnectionsViaRepeatedAttribute	pending	
-tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testTypeRestrictedToOneConnection	pending	
-tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testTypeServiceReceivesInjectedDependencies	pending	
-tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testTypeWithNoNameDefaultsToServiceId	pending	
+tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testTypeProviderIsSetOnConfiguration	n/a: requiresTypeProvider() skips it below DBAL 4.6; the DBAL port has no type provider	
+tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testTypeRegisteredOnMultipleConnectionsViaRepeatedAttribute	n/a: requiresTypeProvider() skips it below DBAL 4.6; the DBAL port has no type provider	
+tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testTypeRestrictedToOneConnection	n/a: requiresTypeProvider() skips it below DBAL 4.6; the DBAL port has no type provider	
+tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testTypeServiceReceivesInjectedDependencies	n/a: requiresTypeProvider() skips it below DBAL 4.6; the DBAL port has no type provider	
+tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testTypeWithNoNameDefaultsToServiceId	n/a: requiresTypeProvider() skips it below DBAL 4.6; the DBAL port has no type provider	
 tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php	RegisterDbalTypePassTest::testTypesAddedByOtherPassesAreCollected	ported	crates/doctrine-bundle/tests/compiler/register_dbal_type_pass_test.rs::testTypesAddedByOtherPassesAreCollected
 tests/DependencyInjection/Compiler/RemoveLoggingMiddlewarePassTest.php	RemoveLoggingMiddlewarePassTest::testLoggingMiddlewareNotRemovedWhenLoggerPresent	ported	crates/doctrine-bundle/tests/compiler/remove_logging_middleware_pass_test.rs::testLoggingMiddlewareNotRemovedWhenLoggerPresent
 tests/DependencyInjection/Compiler/RemoveLoggingMiddlewarePassTest.php	RemoveLoggingMiddlewarePassTest::testLoggingMiddlewareRemovedWhenLoggerMissing	ported	crates/doctrine-bundle/tests/compiler/remove_logging_middleware_pass_test.rs::testLoggingMiddlewareRemovedWhenLoggerMissing
@@ -152,7 +152,7 @@ tests/DependencyInjection/DoctrineExtensionTest.php	DoctrineExtensionTest::testS
 tests/DependencyInjection/DoctrineExtensionTest.php	DoctrineExtensionTest::testSingleEntityManagerWithEmptyConfiguration	ported	crates/doctrine-bundle/tests/doctrine_extension_test.rs::testSingleEntityManagerWithEmptyConfiguration
 tests/DependencyInjection/DoctrineExtensionTest.php	DoctrineExtensionTest::testUseSchemaEditorApiIsNotSetByDefault	ported	crates/doctrine-bundle/tests/doctrine_extension_test.rs::testUseSchemaEditorApiIsNotSetByDefault
 tests/DependencyInjection/DoctrineExtensionTest.php	DoctrineExtensionTest::testXmlBundleMappingDetection	ported	crates/doctrine-bundle/tests/doctrine_extension_test.rs::testXmlBundleMappingDetection
-tests/DependencyInjection/XMLSchemaTest.php	XMLSchemaTest::testValidateSchema	pending	
+tests/DependencyInjection/XMLSchemaTest.php	XMLSchemaTest::testValidateSchema	pending	php2rust-dom has no xsd:all and no complexContent extension with content	crates/doctrine-bundle/tests/xml_schema_test.rs::testValidateSchema
 tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testAbstractEntityListener	n/a: upstream skips (owner sign-off 2026-12-18): Symfony 8 removed the DI XmlFileLoader; PHP skips the whole class on symfony/dependency-injection 8.1	
 tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testAddCustomHydrationMode	n/a: upstream skips (owner sign-off 2026-12-18): Symfony 8 removed the DI XmlFileLoader; PHP skips the whole class on symfony/dependency-injection 8.1	
 tests/DependencyInjection/XmlDoctrineExtensionTest.php	XmlDoctrineExtensionTest::testAddFilter	n/a: upstream skips (owner sign-off 2026-12-18): Symfony 8 removed the DI XmlFileLoader; PHP skips the whole class on symfony/dependency-injection 8.1	
@@ -249,8 +249,8 @@ tests/DependencyInjection/YamlDoctrineExtensionTest.php	YamlDoctrineExtensionTes
 tests/DependencyInjection/YamlDoctrineExtensionTest.php	YamlDoctrineExtensionTest::testSingleEMSetCustomFunctions	ported	crates/doctrine-bundle/tests/yaml_doctrine_extension_test.rs::testSingleEMSetCustomFunctions
 tests/DependencyInjection/YamlDoctrineExtensionTest.php	YamlDoctrineExtensionTest::testSingleEntityManagerDefaultTableOptions	ported	crates/doctrine-bundle/tests/yaml_doctrine_extension_test.rs::testSingleEntityManagerDefaultTableOptions
 tests/DependencyInjection/YamlDoctrineExtensionTest.php	YamlDoctrineExtensionTest::testSingleEntityManagerMultipleMappingBundleDefinitions	ported	crates/doctrine-bundle/tests/yaml_doctrine_extension_test.rs::testSingleEntityManagerMultipleMappingBundleDefinitions
-tests/DependencyInjection/YamlDoctrineExtensionTest.php	YamlDoctrineExtensionTest::testUseSchemaEditorApi	pending	
-tests/DependencyInjection/YamlDoctrineExtensionTest.php	YamlDoctrineExtensionTest::testUseSchemaEditorApiRequiresDbal45	pending	
+tests/DependencyInjection/YamlDoctrineExtensionTest.php	YamlDoctrineExtensionTest::testUseSchemaEditorApi	n/a: #[RequiresMethod(OrmConfiguration::class, 'setUseSchemaEditorApi')] skips it: ORM 3.7.5 has no such method	
+tests/DependencyInjection/YamlDoctrineExtensionTest.php	YamlDoctrineExtensionTest::testUseSchemaEditorApiRequiresDbal45	n/a: upstream skips it on DBAL 4.5 (markTestSkipped: This test requires doctrine/dbal < 4.5)	
 tests/LockStoreSchemaListenerTest.php	LockStoreSchemaListenerTest::testLockStoreSchemaSubscriberWiring	ported	crates/doctrine-bundle/tests/lock_store_schema_listener_test.rs::testLockStoreSchemaSubscriberWiring
 tests/Mapping/ContainerEntityListenerResolverTest.php	ContainerEntityListenerResolverTest::testClearAll	ported	crates/doctrine-bundle/tests/mapping/container_entity_listener_resolver_test.rs::testClearAll
 tests/Mapping/ContainerEntityListenerResolverTest.php	ContainerEntityListenerResolverTest::testClearOne	ported	crates/doctrine-bundle/tests/mapping/container_entity_listener_resolver_test.rs::testClearOne
@@ -264,7 +264,7 @@ tests/Middleware/BacktraceDebugDataHolderTest.php	BacktraceDebugDataHolderTest::
 tests/Middleware/BacktraceDebugDataHolderTest.php	BacktraceDebugDataHolderTest::testReset	ported	crates/doctrine-bundle/tests/middleware/backtrace_debug_data_holder_test.rs::testReset
 tests/Middleware/DebugMiddlewareTest.php	DebugMiddlewareTest::testData	ported	crates/doctrine-bundle/tests/middleware/debug_middleware_test.rs::testData
 tests/Middleware/IdleConnectionMiddlewareTest.php	IdleConnectionMiddlewareTest::testWrap	ported	crates/doctrine-bundle/tests/middleware/idle_connection_middleware_test.rs::testWrap
-tests/ProfilerTest.php	ProfilerTest::testRender	pending	
+tests/ProfilerTest.php	ProfilerTest::testRender	ported	crates/doctrine-bundle/tests/profiler_test.rs::testRender
 tests/PropertyInfo/DoctrineExtractorTest.php	DoctrineExtractorTest::testClassesTheEntityManagerResolves	ported	crates/doctrine-bundle/tests/property_info/doctrine_extractor_test.rs::testClassesTheEntityManagerResolves
 tests/PropertyInfo/DoctrineExtractorTest.php	DoctrineExtractorTest::testGetTypeOfUnmappedClassesDoesNotInitializeTheEntityManager	ported	crates/doctrine-bundle/tests/property_info/doctrine_extractor_test.rs::testGetTypeOfUnmappedClassesDoesNotInitializeTheEntityManager
 tests/PropertyInfo/DoctrineExtractorTest.php	DoctrineExtractorTest::testUnmappedClassesDoNotInitializeTheEntityManager	ported	crates/doctrine-bundle/tests/property_info/doctrine_extractor_test.rs::testUnmappedClassesDoNotInitializeTheEntityManager

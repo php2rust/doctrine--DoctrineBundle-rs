@@ -8,8 +8,8 @@
 //!
 //! Rust differences:
 //! - The schema listeners of the cache, lock and remember-me stores do
-//!   nothing: they only add tables for stores of those kinds, which are
-//!   not ported.
+//!   nothing: they add the tables of Doctrine DBAL stores, and the
+//!   container's services do not give those stores to them.
 //!
 //! `DoctrineBundle` source copyright (c) Fabien Potencier, Doctrine Project;
 //! distributed under MIT.
@@ -994,8 +994,7 @@ impl EventListener for ResolveTargetEntities {
     }
 }
 
-/// A schema listener of a store kind that is not ported: it adds no
-/// table.
+/// A schema listener of the bridge without its stores: it adds no table.
 pub struct SchemaListener(pub &'static str);
 
 impl EventListener for SchemaListener {

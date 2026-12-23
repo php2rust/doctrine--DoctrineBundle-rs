@@ -29,9 +29,11 @@ namespace {
 
     /** The fixture files and directories, relative to upstream's tests/. */
     const FIXTURES = [
+        'ArgumentResolver/Fixtures/Post.php',
         'DependencyInjection/Fixtures/Bundles/AttributesBundle/Entity',
         'DependencyInjection/Fixtures/Bundles/RepositoryServiceBundle/Entity',
         'DependencyInjection/Fixtures/Bundles/RepositoryServiceBundle/Repository',
+        'DependencyInjection/Fixtures/MoneyEntity.php',
         'DependencyInjection/Fixtures/TestDefaultRepoEntityProxy.php',
         'Repository/Fixtures/Article.php',
         'PropertyInfo/Fixtures/TestEmbeddable.php',

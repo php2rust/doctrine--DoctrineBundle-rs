@@ -144,6 +144,7 @@ class RunnerTests(unittest.TestCase):
             (sys.executable, "-m", "unittest", "discover", "-s", "scripts", "-p", "test_*.py"),
             ("cargo", "fmt", "--check", "-p", "a", "-p", "b"),
             ("cargo", "clippy", "--locked", "--workspace", "--all-targets", "--", "-D", "warnings"),
+            ("cargo", "clippy", "--locked", "--workspace", "--all-targets", "--all-features", "--", "-D", "warnings"),
             ("cargo", "test", "--locked", "--workspace", "--all-features", "--no-fail-fast"),
             ("/chosen/bash", "scripts/sources.sh", "--check"),
             ("/chosen/bash", "scripts/parity-check.sh"),

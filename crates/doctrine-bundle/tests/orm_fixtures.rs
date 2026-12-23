@@ -15,6 +15,9 @@ use symfony_doctrine_bridge::test::recorded_classes;
 /// `Article::class` (tests/Repository/Fixtures/Article.php).
 pub const ARTICLE: &str = "Doctrine\\Bundle\\DoctrineBundle\\Tests\\Repository\\Fixtures\\Article";
 
+/// `Post::class` (tests/ArgumentResolver/Fixtures/Post.php).
+pub const POST: &str = "Doctrine\\Bundle\\DoctrineBundle\\Tests\\ArgumentResolver\\Fixtures\\Post";
+
 /// Upstream's directory (`UPSTREAM` in the recording), with `/`.
 pub fn upstream() -> String {
     concat!(
@@ -45,6 +48,16 @@ pub fn declare() {
                 let article = this.downcast_ref::<EntityObject>().unwrap();
                 article.assign("id", call.argument(0))?;
                 article.assign("title", call.argument(1))?;
+                Ok(())
+            }),
+        );
+        // public function __construct(public string $title)
+        register_method(
+            POST,
+            "__construct",
+            void_method(|this, call| {
+                let post = this.downcast_ref::<EntityObject>().unwrap();
+                post.assign("title", call.argument(0))?;
                 Ok(())
             }),
         );

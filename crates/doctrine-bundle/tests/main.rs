@@ -12,6 +12,11 @@
 
 mod abstract_doctrine_extension_test_case;
 mod application_classes_test;
+mod argument_resolver {
+    mod entity_value_resolver_functional_kernel;
+    mod entity_value_resolver_functional_test;
+}
+mod attribute_recorded;
 mod bundle_configuration_builder;
 mod bundle_test;
 mod cache_schema_subscriber_test;
@@ -41,10 +46,14 @@ mod compiler {
 mod configuration_recorded;
 mod connection_factory_test;
 mod container_test;
+mod controller {
+    mod profiler_controller_recorded;
+}
 mod data_collector {
     mod doctrine_data_collector_test;
 }
 mod dbal {
+    mod manager_registry_aware_connection_provider_recorded;
     mod regex_schema_asset_filter_test;
     mod schema_assets_filter_manager_test;
 }
@@ -63,6 +72,8 @@ mod middleware {
     mod idle_connection_middleware_test;
 }
 mod orm_fixtures;
+#[cfg(feature = "web-profiler")]
+mod profiler_test;
 mod property_info {
     mod doctrine_extractor_test;
 }
@@ -72,6 +83,9 @@ mod repository {
     mod container_repository_factory_test;
     mod service_entity_repository_test;
 }
+mod services {
+    mod expression_language_recorded;
+}
 mod stub_entity_manager;
 mod test_case;
 mod test_case_all_public_compiler_pass;
@@ -79,4 +93,5 @@ mod test_kernel;
 mod twig {
     mod doctrine_extension_test;
 }
+mod xml_schema_test;
 mod yaml_doctrine_extension_test;

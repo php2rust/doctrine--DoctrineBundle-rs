@@ -32,8 +32,7 @@ python scripts/port_check.py
 ```
 
 It runs `cargo +nightly fmt --check` (rustfmt.toml has nightly-only options),
-clippy with `-D warnings` (the workspace has no optional features, so
-this covers `--all-features`), `cargo test --workspace --all-features`,
+clippy with `-D warnings`, `cargo test --workspace --all-features`,
 the script tests and the sources, parity and classes checks.
 It reuses `dev_check.py full`, which runs the same with
 the pinned toolchain's `cargo fmt`. Every check runs even after a
