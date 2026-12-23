@@ -50,8 +50,8 @@ symfony-deprecation-contracts = { package = "php2rust-symfony-deprecation-contra
 # The Doctrine libraries. symfony--symfony-rs pins older revisions; see the
 # [patch] tables below.
 php2rust-doctrine-collections = { git = "https://github.com/php2rust/doctrine--collections-rs", rev = "bea8a1df7129c6f1821fda3c05712f046f416d47" }
-php2rust-doctrine-orm = { git = "https://github.com/php2rust/doctrine--orm-rs", rev = "8b6ff693c28ae0f5ff33a8e7606268ea9b9af161" }
-php2rust-doctrine-dbal = { git = "https://github.com/php2rust/doctrine--dbal-rs", rev = "e032d10c4ac2f7e36720e4740559bc111c063616" }
+php2rust-doctrine-orm = { git = "https://github.com/php2rust/doctrine--orm-rs", rev = "d41782ce9f6edb3b50e39eee83b822513a1ae0e6" }
+php2rust-doctrine-dbal = { git = "https://github.com/php2rust/doctrine--dbal-rs", rev = "d88932096f4b08076ef15e70a12a270e7a77241b" }
 php2rust-doctrine-sql-formatter = { git = "https://github.com/php2rust/doctrine--sql-formatter-rs", rev = "712ce2c14d6d99e8cafcc1d9fb4353f7347125bd" }
 php2rust-doctrine-persistence = { git = "https://github.com/php2rust/doctrine--persistence-rs", rev = "c74589842d023b89cb5765c7e4d77d6d22b33ed3" }
 php2rust-doctrine-event-manager = { git = "https://github.com/php2rust/doctrine--event-manager-rs", rev = "9e9c3d51a3ded3ec573ad39039cb7ea94f27f89e" }
@@ -84,10 +84,10 @@ php2rust-test-support = { git = "https://github.com/php2rust/compatibility-tools
 # www.github.com for the repositories that have no old name. Move these revs together with the
 # [workspace.dependencies] revs.
 [patch."https://github.com/php2rust/doctrine--dbal-rs"]
-php2rust-doctrine-dbal = { git = "https://github.com/php2rust/doctrine-dbal-rs", rev = "e032d10c4ac2f7e36720e4740559bc111c063616" }
+php2rust-doctrine-dbal = { git = "https://github.com/php2rust/doctrine-dbal-rs", rev = "d88932096f4b08076ef15e70a12a270e7a77241b" }
 
 [patch."https://github.com/php2rust/doctrine--orm-rs"]
-php2rust-doctrine-orm = { git = "https://github.com/php2rust/doctrine-orm-rs", rev = "8b6ff693c28ae0f5ff33a8e7606268ea9b9af161" }
+php2rust-doctrine-orm = { git = "https://github.com/php2rust/doctrine-orm-rs", rev = "d41782ce9f6edb3b50e39eee83b822513a1ae0e6" }
 
 [patch."https://github.com/php2rust/doctrine--persistence-rs"]
 php2rust-doctrine-persistence = { git = "https://www.github.com/php2rust/doctrine--persistence-rs", rev = "c74589842d023b89cb5765c7e4d77d6d22b33ed3" }

@@ -2761,7 +2761,7 @@ dependencies = [
 [[package]]
 name = "php2rust-doctrine-dbal"
 version = "0.1.0"
-source = "git+https://github.com/php2rust/doctrine-dbal-rs?rev=e032d10c4ac2f7e36720e4740559bc111c063616#e032d10c4ac2f7e36720e4740559bc111c063616"
+source = "git+https://github.com/php2rust/doctrine-dbal-rs?rev=d88932096f4b08076ef15e70a12a270e7a77241b#d88932096f4b08076ef15e70a12a270e7a77241b"
 dependencies = [
  "mysql",
  "php2rust-doctrine-deprecations",
@@ -2821,7 +2821,7 @@ dependencies = [
 [[package]]
 name = "php2rust-doctrine-orm"
 version = "0.1.0"
-source = "git+https://github.com/php2rust/doctrine-orm-rs?rev=8b6ff693c28ae0f5ff33a8e7606268ea9b9af161#8b6ff693c28ae0f5ff33a8e7606268ea9b9af161"
+source = "git+https://github.com/php2rust/doctrine-orm-rs?rev=d41782ce9f6edb3b50e39eee83b822513a1ae0e6#d41782ce9f6edb3b50e39eee83b822513a1ae0e6"
 dependencies = [
  "md-5 0.11.0",
  "php2rust-doctrine-collections",
