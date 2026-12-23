@@ -3,11 +3,6 @@
 //! `doctrine_replace_query_parameters` filters of the profiler's
 //! templates.
 //!
-//! doctrine/sql-formatter is not ported: `doctrine_prettify_sql` and
-//! `doctrine_format_sql` throw a `LogicException` that says so. A
-//! var-dumper `Data` object as the parameters is not ported either (only
-//! arrays).
-//!
 //! `DoctrineBundle` source copyright (c) Fabien Potencier, Doctrine Project;
 //! distributed under MIT.
 //!
@@ -17,12 +12,15 @@ use std::any::Any;
 use std::fmt::Write as _;
 use std::str;
 
-use php_value::{Key, PhpArray, PhpString, Value};
+use php_value::{Key, PhpArray, PhpString, Thrown, Value};
+use php2rust_doctrine_sql_formatter::{Highlight, HtmlHighlighter, NullHighlighter, SqlFormatter};
+use symfony_var_dumper::cloner::data::Data;
 use twig::TwigCallable;
 use twig::error::Error;
 use twig::extension::Extension;
 use twig::runtime::{Call, R};
-use twig::util::callable_arguments::Parameter;
+
+mod definition;
 
 /// `class DoctrineExtension extends AbstractExtension`.
 #[derive(Debug, Default, Clone, Copy)]
@@ -30,7 +28,7 @@ pub struct DoctrineExtension;
 
 impl DoctrineExtension {
     /// `DoctrineExtension::class`.
-    pub const CLASS: &'static str = "Doctrine\\Bundle\\DoctrineBundle\\Twig\\DoctrineExtension";
+    pub const CLASS: &'static str = definition::CLASS;
 
     /// `escapeFunction($parameter)`: escape parameters of a SQL query.
     #[must_use]
@@ -128,6 +126,43 @@ impl DoctrineExtension {
         }
         result
     }
+
+    /// `prettifySql($sql)`: the SQL with syntax highlighting.
+    #[must_use]
+    pub fn prettify_sql(sql: &[u8]) -> PhpString {
+        sql_formatter(true).highlight(sql)
+    }
+
+    /// `formatSql($sql, $highlight)`.
+    ///
+    /// # Errors
+    ///
+    /// The `ValueError` of `SqlFormatter::format()`.
+    pub fn format_sql(sql: &[u8], highlight: bool) -> Result<PhpString, Thrown> {
+        sql_formatter(highlight).format(sql)
+    }
+}
+
+/// `setUpSqlFormatter($highlight)`.
+fn sql_formatter(highlight: bool) -> SqlFormatter {
+    if !highlight {
+        return SqlFormatter::new(NullHighlighter);
+    }
+
+    let attributes = [
+        (Highlight::Pre, "highlight highlight-sql"),
+        (Highlight::Quote, "string"),
+        (Highlight::BacktickQuote, "string"),
+        (Highlight::Reserved, "keyword"),
+        (Highlight::Boundary, "symbol"),
+        (Highlight::Number, "number"),
+        (Highlight::Word, "word"),
+        (Highlight::Error, "error"),
+        (Highlight::Comment, "comment"),
+        (Highlight::Variable, "variable"),
+    ]
+    .map(|(highlight, class)| (highlight, format!("class=\"{class}\"")));
+    SqlFormatter::new(HtmlHighlighter::new(attributes, true))
 }
 
 /// `addslashes()`: a backslash before `'`, `"`, `\` and NUL (as `\0`).
@@ -159,32 +194,7 @@ impl Extension for DoctrineExtension {
     }
 
     fn filters(&self) -> Vec<TwigCallable> {
-        let path = "::doctrine_bundle::twig::doctrine_extension::";
-        vec![
-            TwigCallable::filter(
-                "doctrine_prettify_sql",
-                Some("Doctrine\\Bundle\\DoctrineBundle\\Twig\\DoctrineExtension::prettifySql"),
-            )
-            .safe(&["html"])
-            .rust(&format!("{path}prettify_sql"), vec![Parameter::required("sql")]),
-            TwigCallable::filter(
-                "doctrine_format_sql",
-                Some("Doctrine\\Bundle\\DoctrineBundle\\Twig\\DoctrineExtension::formatSql"),
-            )
-            .safe(&["html"])
-            .rust(
-                &format!("{path}format_sql"),
-                vec![Parameter::required("sql"), Parameter::required("highlight")],
-            ),
-            TwigCallable::filter(
-                "doctrine_replace_query_parameters",
-                Some("Doctrine\\Bundle\\DoctrineBundle\\Twig\\DoctrineExtension::replaceQueryParameters"),
-            )
-            .rust(
-                &format!("{path}replace_query_parameters"),
-                vec![Parameter::required("query"), Parameter::required("parameters")],
-            ),
-        ]
+        definition::filters()
     }
 
     fn as_any(&self) -> Option<&dyn Any> {
@@ -192,32 +202,41 @@ impl Extension for DoctrineExtension {
     }
 }
 
-/// The `LogicException` of the filters that need doctrine/sql-formatter.
-fn sql_formatter_not_ported() -> Error {
-    Error::exception(
-        "LogicException",
-        format!(
-            "{}: doctrine/sql-formatter is not ported.",
-            DoctrineExtension::CLASS
-        ),
-    )
+/// `string $sql`, the first argument of a filter.
+fn sql(arguments: &[Value]) -> Vec<u8> {
+    arguments.first().map_or_default(string_of)
 }
 
 /// The `doctrine_prettify_sql` filter.
-pub fn prettify_sql(_: &Call<'_>, _: Vec<Value>) -> R {
-    Err(sql_formatter_not_ported())
+#[expect(
+    clippy::needless_pass_by_value,
+    clippy::unnecessary_wraps,
+    reason = "the twig filter signature"
+)]
+pub fn prettify_sql(_: &Call<'_>, arguments: Vec<Value>) -> R {
+    Ok(Value::String(DoctrineExtension::prettify_sql(&sql(
+        &arguments,
+    ))))
 }
 
 /// The `doctrine_format_sql` filter.
-pub fn format_sql(_: &Call<'_>, _: Vec<Value>) -> R {
-    Err(sql_formatter_not_ported())
+#[expect(clippy::needless_pass_by_value, reason = "the twig filter signature")]
+pub fn format_sql(_: &Call<'_>, arguments: Vec<Value>) -> R {
+    let highlight = arguments.get(1).is_some_and(Value::is_truthy);
+    DoctrineExtension::format_sql(&sql(&arguments), highlight)
+        .map(Value::String)
+        .map_err(|thrown| Error::exception(&thrown.class, thrown.message.as_bytes()))
 }
 
 /// The `doctrine_replace_query_parameters` filter.
 #[expect(clippy::needless_pass_by_value, reason = "the twig filter signature")]
 pub fn replace_query_parameters(_: &Call<'_>, arguments: Vec<Value>) -> R {
     let query = arguments.first().map_or_default(string_of);
-    let Some(Value::Array(parameters)) = arguments.get(1) else {
+    let data = arguments
+        .get(1)
+        .and_then(Data::from_value)
+        .map(|data| data.get_value(true));
+    let Some(Value::Array(parameters)) = data.as_ref().or_else(|| arguments.get(1)) else {
         return Err(Error::exception(
             "TypeError",
             format!(
