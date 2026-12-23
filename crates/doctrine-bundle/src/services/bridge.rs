@@ -15,6 +15,7 @@ use std::rc::Rc;
 use std::sync::{Arc, OnceLock};
 
 use php_value::{PhpArray, Thrown, Value};
+use php2rust_doctrine_dbal::schema::TypeObject;
 use php2rust_doctrine_persistence::ManagerRegistry;
 use symfony_console_dependency_injection::services::ValueResolverObject as ConsoleValueResolverObject;
 use symfony_dependency_injection::class_metadata::ClassRegistry;
@@ -30,6 +31,7 @@ use symfony_doctrine_bridge::container_aware_event_manager::ContainerAwareEventM
 use symfony_doctrine_bridge::form::doctrine_orm_type_guesser::DoctrineOrmTypeGuesser;
 use symfony_doctrine_bridge::form::types::entity_type::{self, EntityType};
 use symfony_doctrine_bridge::form::values::ObjectManagerObject;
+use symfony_doctrine_bridge::types::date_point_type::{self, DatePointDbalType};
 use symfony_doctrine_bridge::validator::constraints::UniqueEntityValidator;
 use symfony_doctrine_bridge::validator::{DoctrineInitializer, DoctrineLoader};
 use symfony_form::dependency_injection::services::{
@@ -123,9 +125,33 @@ const ENTITY_TYPE_METHODS: &[FormMethod<dyn FormTypeInterface>] = &[("reset", |t
 /// `DoctrineOrmTypeGuesser::class`.
 const DOCTRINE_ORM_TYPE_GUESSER: &str = "Symfony\\Bridge\\Doctrine\\Form\\DoctrineOrmTypeGuesser";
 
+/// `new DatePointType()`, `new DayPointType()` and `new TimePointType()`,
+/// whose services the bridge's `RegisterDatePointTypePass` defines.
+fn register_date_point_types(registry: &mut ClassRegistry) {
+    for (class, construct) in [
+        (
+            date_point_type::DATE_POINT_TYPE_CLASS,
+            date_point_type::date_point_type as fn() -> DatePointDbalType,
+        ),
+        (
+            date_point_type::DAY_POINT_TYPE_CLASS,
+            date_point_type::day_point_type,
+        ),
+        (
+            date_point_type::TIME_POINT_TYPE_CLASS,
+            date_point_type::time_point_type,
+        ),
+    ] {
+        add(registry, class, move |_| {
+            Ok(TypeObject::value(Arc::new(construct())))
+        });
+    }
+}
+
 /// Adds the constructors of the bridge's services to `registry`.
 #[expect(clippy::too_many_lines, reason = "one constructor per service class")]
 pub fn register_classes(registry: &mut ClassRegistry) {
+    register_date_point_types(registry);
     add(registry, DoctrineExtension::CLASS, |_| {
         Ok(ExtensionObject::value(DoctrineExtension::CLASS, || {
             let extension: Rc<dyn Extension> = Rc::new(DoctrineExtension);

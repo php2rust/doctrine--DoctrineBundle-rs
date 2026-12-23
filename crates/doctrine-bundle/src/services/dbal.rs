@@ -97,13 +97,34 @@ fn get<'a>(array: &'a PhpArray, key: &str) -> Option<&'a Value> {
     array.get(&Key::from(key)).filter(|v| !v.is_null())
 }
 
-/// The bridge's date point types: symfony-rs does not port them, so
-/// [`ConnectionFactory`] leaves them out of the type registry.
-const UNPORTED_TYPES: [&str; 3] = [
-    "Symfony\\Bridge\\Doctrine\\Types\\DatePointType",
-    "Symfony\\Bridge\\Doctrine\\Types\\DayPointType",
-    "Symfony\\Bridge\\Doctrine\\Types\\TimePointType",
-];
+/// `getDatabasePlatform($connection)`: tries to get the database platform.
+///
+/// This could fail if types should be registered to a predefined or unused
+/// connection and the platform version is unknown.
+///
+/// @link <https://github.com/doctrine/DoctrineBundle/issues/673>
+fn database_platform(
+    connection: &Connection,
+) -> Result<&(dyn AbstractPlatform + Send + Sync + 'static), Thrown> {
+    run_now(async {
+        connection.get_database_platform().await.map_err(|e| {
+            let is_driver_exception = e.is_instance_of(Exception::DRIVER_EXCEPTION);
+            let e = dbal_error(&e);
+            if !is_driver_exception {
+                return e;
+            }
+            Thrown::new(
+                "Doctrine\\DBAL\\ConnectionException",
+                "An exception occurred while establishing a connection to figure out your platform version.\n\
+                 You can circumvent this by setting a 'server_version' configuration value\n\n\
+                 For further information have a look at:\n\
+                 https://github.com/doctrine/DoctrineBundle/issues/673",
+                0,
+            )
+            .append_previous(e)
+        })
+    })
+}
 
 /// `$types->get($typeName)`, as a DBAL type.
 fn locator_type(locator: &ServiceLocator, type_name: &str) -> Result<Arc<dyn Type>, Thrown> {
@@ -290,9 +311,6 @@ impl ConnectionFactory {
 
         for (type_name, definition) in locator.get_provided_services() {
             let class = definition.trim_start_matches('?');
-            if UNPORTED_TYPES.contains(&class) {
-                continue;
-            }
             let dbal_type = registered_type(&locator, &type_name, class)?;
 
             let registered = if registry.has(&type_name) {
@@ -401,11 +419,14 @@ impl ConnectionFactory {
         };
 
         if !mapping_types.is_empty() {
-            return Err(Thrown::new(
-                "LogicException",
-                "ConnectionFactory::createConnection(): the mapping types are not ported",
-                0,
-            ));
+            let platform = database_platform(&connection)?;
+            for (db_type, doctrine_type) in mapping_types.iter() {
+                let db_type = String::from_utf8_lossy(&db_type.bytes()).into_owned();
+                let doctrine_type = doctrine_type.to_php_string().unwrap_or_default();
+                platform
+                    .register_doctrine_type_mapping_dyn(&db_type, &doctrine_type.to_string_lossy())
+                    .map_err(|e| dbal_error(&e))?;
+            }
         }
 
         Ok(connection)
