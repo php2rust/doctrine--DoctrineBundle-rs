@@ -56,7 +56,6 @@ php2rust-doctrine-sql-formatter = { git = "https://github.com/php2rust/doctrine-
 php2rust-doctrine-persistence = { git = "https://github.com/php2rust/doctrine--persistence-rs", rev = "2641a8dfb20fb20cf02dcd7c0a0ddb44b48c87ea" }
 php2rust-doctrine-event-manager = { git = "https://github.com/php2rust/doctrine--event-manager-rs", rev = "9e9c3d51a3ded3ec573ad39039cb7ea94f27f89e" }
 psr-container = { git = "https://github.com/php2rust/php-fig--container-rs", rev = "2500d62562f51db2ab017a89f4e5fd404abbce73" }
-psr-log = { git = "https://github.com/php2rust/php-fig--log-rs", rev = "c57d971657cf942ac05d0a09cc379371640c5c9c" }
 
 # debug_backtrace(), for BacktraceDebugDataHolder: the frames of the
 # running thread with their symbols (the crate std's backtraces use).
