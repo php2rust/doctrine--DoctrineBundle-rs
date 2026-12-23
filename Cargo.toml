@@ -49,11 +49,11 @@ symfony-deprecation-contracts = { package = "php2rust-symfony-deprecation-contra
 
 # The Doctrine libraries. symfony--symfony-rs pins older revisions; see the
 # [patch] tables below.
-php2rust-doctrine-collections = { git = "https://github.com/php2rust/doctrine--collections-rs", rev = "37f6b78db3e4989ba62ef6ab81688aee7fc1b275" }
-php2rust-doctrine-orm = { git = "https://github.com/php2rust/doctrine--orm-rs", rev = "245bb67c4a24d7031909c7e29679bdb12f61b28c" }
-php2rust-doctrine-dbal = { git = "https://github.com/php2rust/doctrine--dbal-rs", rev = "c86bbab3a5d5b0c9825f64f3cabc86f0746b44eb" }
+php2rust-doctrine-collections = { git = "https://github.com/php2rust/doctrine--collections-rs", rev = "bea8a1df7129c6f1821fda3c05712f046f416d47" }
+php2rust-doctrine-orm = { git = "https://github.com/php2rust/doctrine--orm-rs", rev = "8b6ff693c28ae0f5ff33a8e7606268ea9b9af161" }
+php2rust-doctrine-dbal = { git = "https://github.com/php2rust/doctrine--dbal-rs", rev = "e032d10c4ac2f7e36720e4740559bc111c063616" }
 php2rust-doctrine-sql-formatter = { git = "https://github.com/php2rust/doctrine--sql-formatter-rs", rev = "712ce2c14d6d99e8cafcc1d9fb4353f7347125bd" }
-php2rust-doctrine-persistence = { git = "https://github.com/php2rust/doctrine--persistence-rs", rev = "2641a8dfb20fb20cf02dcd7c0a0ddb44b48c87ea" }
+php2rust-doctrine-persistence = { git = "https://github.com/php2rust/doctrine--persistence-rs", rev = "c74589842d023b89cb5765c7e4d77d6d22b33ed3" }
 php2rust-doctrine-event-manager = { git = "https://github.com/php2rust/doctrine--event-manager-rs", rev = "9e9c3d51a3ded3ec573ad39039cb7ea94f27f89e" }
 psr-container = { git = "https://github.com/php2rust/php-fig--container-rs", rev = "2500d62562f51db2ab017a89f4e5fd404abbce73" }
 
@@ -84,16 +84,16 @@ php2rust-test-support = { git = "https://github.com/php2rust/compatibility-tools
 # www.github.com for the repositories that have no old name. Move these revs together with the
 # [workspace.dependencies] revs.
 [patch."https://github.com/php2rust/doctrine--dbal-rs"]
-php2rust-doctrine-dbal = { git = "https://github.com/php2rust/doctrine-dbal-rs", rev = "c86bbab3a5d5b0c9825f64f3cabc86f0746b44eb" }
+php2rust-doctrine-dbal = { git = "https://github.com/php2rust/doctrine-dbal-rs", rev = "e032d10c4ac2f7e36720e4740559bc111c063616" }
 
 [patch."https://github.com/php2rust/doctrine--orm-rs"]
-php2rust-doctrine-orm = { git = "https://github.com/php2rust/doctrine-orm-rs", rev = "245bb67c4a24d7031909c7e29679bdb12f61b28c" }
+php2rust-doctrine-orm = { git = "https://github.com/php2rust/doctrine-orm-rs", rev = "8b6ff693c28ae0f5ff33a8e7606268ea9b9af161" }
 
 [patch."https://github.com/php2rust/doctrine--persistence-rs"]
-php2rust-doctrine-persistence = { git = "https://www.github.com/php2rust/doctrine--persistence-rs", rev = "2641a8dfb20fb20cf02dcd7c0a0ddb44b48c87ea" }
+php2rust-doctrine-persistence = { git = "https://www.github.com/php2rust/doctrine--persistence-rs", rev = "c74589842d023b89cb5765c7e4d77d6d22b33ed3" }
 
 [patch."https://github.com/php2rust/doctrine--collections-rs"]
-php2rust-doctrine-collections = { git = "https://www.github.com/php2rust/doctrine--collections-rs", rev = "37f6b78db3e4989ba62ef6ab81688aee7fc1b275" }
+php2rust-doctrine-collections = { git = "https://www.github.com/php2rust/doctrine--collections-rs", rev = "bea8a1df7129c6f1821fda3c05712f046f416d47" }
 
 [patch."https://github.com/php2rust/doctrine--event-manager-rs"]
 php2rust-doctrine-event-manager = { git = "https://www.github.com/php2rust/doctrine--event-manager-rs", rev = "9e9c3d51a3ded3ec573ad39039cb7ea94f27f89e" }
