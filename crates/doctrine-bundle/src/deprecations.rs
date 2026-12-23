@@ -1,60 +1,45 @@
-//! The part of doctrine/deprecations' `Deprecation` class the bundle's
-//! deprecations go through and its tests observe (`VerifyDeprecations`).
+//! What the port reports to doctrine/deprecations
+//! ([`Deprecation`]), as the package `doctrine/doctrine-bundle`.
 //!
-//! `Deprecation::trigger()` counts each triggered deprecation by its link
-//! while tracking is enabled, and otherwise does nothing (the library's
-//! default: no logging, no exception). doctrine/deprecations has no Rust
-//! port: this follows the ORM's and DBAL's ports of the same part. The
-//! counts are per thread (PHP has one process-wide state; Rust tests run
-//! in parallel threads), and messages are not kept.
+//! A deprecation is triggered from functions that give no `Thrown` of an
+//! error handler: what a handler throws for a deprecation is dropped here,
+//! where PHP lets it leave the function. The place the deprecated function
+//! was called from is not known (`native code:0` in the message).
 //!
 //! Upstream: none
 
-use std::cell::RefCell;
-use std::collections::BTreeMap;
+use std::fmt::{self, Display};
 
-thread_local! {
-    static TRACKED: RefCell<Option<BTreeMap<String, u64>>> = const { RefCell::new(None) };
+pub use php2rust_doctrine_deprecations::Deprecation;
+
+/// The message, built only when a backend uses it.
+struct Message<F>(F);
+
+impl<F: Fn() -> String> Display for Message<F> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&(self.0)())
+    }
 }
 
 /// `Deprecation::enableTrackingDeprecations()`.
 pub fn enable_tracking_deprecations() {
-    TRACKED.with(|tracked| {
-        tracked.borrow_mut().get_or_insert_with(BTreeMap::new);
-    });
+    Deprecation::enable_tracking_deprecations();
 }
 
-/// `Deprecation::disable()`: stops tracking and forgets the counts.
+/// `Deprecation::disable()`.
 pub fn disable() {
-    TRACKED.with(|tracked| *tracked.borrow_mut() = None);
-}
-
-/// `Deprecation::getTriggeredDeprecations()`: the count of each link.
-#[must_use]
-pub fn get_triggered_deprecations() -> BTreeMap<String, u64> {
-    TRACKED.with(|tracked| tracked.borrow().clone().unwrap_or_default())
+    Deprecation::disable();
 }
 
 /// How many times the deprecation `link` was triggered on this thread
-/// while tracking.
+/// while it was not disabled.
 #[must_use]
-pub fn count(link: &str) -> u64 {
-    TRACKED.with(|tracked| {
-        tracked
-            .borrow()
-            .as_ref()
-            .and_then(|counts| counts.get(link).copied())
-            .unwrap_or(0)
-    })
+pub fn count(link: &str) -> i64 {
+    Deprecation::count(link)
 }
 
 /// `Deprecation::trigger('doctrine/doctrine-bundle', $link, $message, ...)`.
-/// The message is built only while tracking (and then not kept).
-pub fn trigger(link: &str, message: impl FnOnce() -> String) {
-    TRACKED.with(|tracked| {
-        if let Some(counts) = tracked.borrow_mut().as_mut() {
-            let _ = message();
-            *counts.entry(link.to_owned()).or_insert(0) += 1;
-        }
-    });
+#[track_caller]
+pub fn trigger(link: &str, message: impl Fn() -> String) {
+    let _ = Deprecation::trigger("doctrine/doctrine-bundle", link, Message(message));
 }

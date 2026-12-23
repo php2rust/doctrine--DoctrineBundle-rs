@@ -3,10 +3,12 @@
 //!
 //! Upstream: none
 
+pub mod attribute;
 pub mod cache_warmer;
 pub mod command;
 pub mod config;
 pub mod container;
+pub mod controller;
 pub mod data_collector;
 pub mod dbal;
 pub mod dependency_injection;
@@ -18,5 +20,6 @@ pub mod orm;
 pub mod repository;
 pub mod services;
 pub mod twig;
+pub mod views;
 
 pub use doctrine_bundle::DoctrineBundle;

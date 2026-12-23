@@ -13,13 +13,16 @@
 
 use std::sync::Arc;
 
-use php_value::Value;
+use doctrine_bundle::services::expression_language::ExpressionLanguageService;
+use php_value::{Value, php_array};
 use php2rust_doctrine_dbal::types::has_type;
 use symfony_dependency_injection::InvalidBehavior;
+use symfony_dependency_injection::kernel::KernelInterface as _;
 use symfony_dependency_injection::loader::{self, SharedContainer};
 
 use crate::di_support::classes;
 use crate::test_case::create_xml_bundle_test_container;
+use crate::test_kernel::{self, TestKernel};
 
 const MANAGER_REGISTRY_AWARE_ENTITY_MANAGER_PROVIDER: &str =
     "Doctrine\\Bundle\\DoctrineBundle\\Orm\\ManagerRegistryAwareEntityManagerProvider";
@@ -199,5 +202,45 @@ fn testContainer() {
         MANAGER_REGISTRY_AWARE_ENTITY_MANAGER_PROVIDER,
         &container,
         "doctrine.orm.command.entity_manager_provider",
+    );
+}
+
+#[test]
+fn testEntityValueResolverExpressionLanguageUsesTheSystemCache() {
+    let kernel = TestKernel::functional_with(|container| {
+        // Enable framework.test so that test.service_container exposes private services.
+        container.load_from_extension("framework", Some(php_array!["test" => true]))?;
+        Ok(())
+    })
+    .boot();
+
+    let container = kernel.get_container().unwrap();
+    let test_container = test_kernel::get(&container, "test.service_container");
+    let test_container = test_container
+        .as_object()
+        .expect("assertInstanceOf(ContainerInterface::class)");
+    assert!(
+        test_container.instance_of("Symfony\\Component\\DependencyInjection\\ContainerInterface")
+    );
+
+    let expression_language = test_container
+        .call_method(
+            "get",
+            &[Value::from(
+                "doctrine.orm.entity_value_resolver.expression_language",
+            )],
+        )
+        .expect("get()")
+        .unwrap();
+    let expression_language = ExpressionLanguageService::of(&expression_language)
+        .expect("assertInstanceOf(ExpressionLanguage::class)");
+
+    // `null` is the component's own ArrayAdapter.
+    let cache = expression_language.cache();
+    assert!(!cache.is_null());
+    assert!(
+        !cache
+            .as_object()
+            .is_some_and(|cache| cache.instance_of(ARRAY_ADAPTER))
     );
 }

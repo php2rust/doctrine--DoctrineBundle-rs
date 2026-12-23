@@ -57,8 +57,19 @@ pub static DATA: LazyLock<Json> = LazyLock::new(|| {
     serde_json::from_str(&text).expect("JSON")
 });
 
+/// `data/functional.json` (`scripts/record.sh functional`): the install
+/// with symfony/expression-language.
+pub static FUNCTIONAL: LazyLock<Json> = LazyLock::new(|| {
+    let text = fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/data/functional.json"
+    ))
+    .expect("tests/data/functional.json");
+    serde_json::from_str(&text).expect("JSON")
+});
+
 /// Where `ROOT` is here: a directory under the system's temporary one.
-static ROOT: LazyLock<String> = LazyLock::new(|| {
+pub static ROOT: LazyLock<String> = LazyLock::new(|| {
     let dir = env::temp_dir().join(format!("doctrine-bundle-kernel-{}", process::id()));
     fs::create_dir_all(&dir).expect("root");
     let real = realpath(dir.to_string_lossy().as_bytes()).expect("realpath");
@@ -67,9 +78,9 @@ static ROOT: LazyLock<String> = LazyLock::new(|| {
 
 /// The classes PHP declared (upstream's files where they are here), with
 /// the Rust constructors of the classes the kernel's boot creates.
-fn classes() -> ClassRegistry {
+pub fn classes(data: &Json) -> ClassRegistry {
     let classes: Json = serde_json::from_str(
-        &DATA["classes"]
+        &data["classes"]
             .to_string()
             .replace("ROOT/project", &orm_fixtures::upstream()),
     )
@@ -81,16 +92,24 @@ fn classes() -> ClassRegistry {
     registry
 }
 
-/// `vendor/composer/installed.php` of the recorded install.
-fn install() {
+/// `vendor/composer/installed.php` of the recorded install, with
+/// symfony/expression-language's version for the kernels of the functional
+/// one: the versions are the process's, and `willBeAvailable()` first asks
+/// for a class of the package, which only that install has.
+pub fn install() {
     let versions = recorded_classes::installed_versions(&DATA["versions"]);
-    composer::set_installed_versions(versions.iter().map(|(n, v)| (n.as_str(), v.as_deref())));
+    composer::set_installed_versions(
+        versions
+            .iter()
+            .map(|(n, v)| (n.as_str(), v.as_deref()))
+            .chain([("symfony/expression-language", Some("8.1.9.0"))]),
+    );
     let dev = DATA["dev"].as_array().expect("dev");
     composer::set_dev_requirements(dev.iter().filter_map(Json::as_str));
 }
 
 /// The PHP extensions and `OPENSSL_CIPHER_*` constants of the recording.
-fn platform() -> Platform {
+pub fn platform() -> Platform {
     Platform {
         extensions: DATA["platform"]["extensions"]
             .as_array()
@@ -111,7 +130,13 @@ fn platform() -> Platform {
 /// The files of symfony/validator's constraint validators, empty:
 /// `FrameworkBundle`'s `validator.php` loads `{validators_dir}/*Validator.php`
 /// as services, which globs the directory.
-fn validator_files() {
+pub fn validator_files() {
+    static FILES: Once = Once::new();
+    FILES.call_once(write_validator_files);
+}
+
+/// See [`validator_files`].
+fn write_validator_files() {
     const DIR: &str = "ROOT/vendor/symfony/validator/Constraints/";
     fs::create_dir_all(DIR.replace("ROOT", &ROOT)).expect("validator dir");
     for file in DATA["classes"]
@@ -128,6 +153,24 @@ fn validator_files() {
     }
 }
 
+/// The bundles `required_bundles()` names: symfony/console is installed.
+pub fn bundle_classes() -> BundleClasses {
+    BundleClasses::new()
+        .with(SERVICES_BUNDLE, Vec::new(), || {
+            Arc::new(ServicesBundle::bundle())
+        })
+        .with(
+            symfony_console_dependency_injection::CONSOLE_BUNDLE,
+            symfony_console_dependency_injection::ConsoleBundle::required_bundles(),
+            || Arc::new(symfony_console_dependency_injection::ConsoleBundle::bundle()),
+        )
+        .with(
+            FrameworkBundle::CLASS,
+            FrameworkBundle::required_bundles(),
+            || Arc::new(FrameworkBundle::new(platform())),
+        )
+}
+
 /// What a test's subclass adds to `registerContainerConfiguration()`.
 type Configure = Box<dyn Fn(&mut ContainerBuilder) -> Result<()> + Send + Sync>;
 
@@ -138,6 +181,8 @@ pub struct TestKernel {
     bundle_classes: BundleClasses,
     project_dir: String,
     configure: Option<Configure>,
+    /// Whether `configure` is the whole configuration.
+    own_configuration: bool,
     /// `DbalTestKernel`'s `$dbalConfig`.
     dbal: Option<PhpArray>,
 }
@@ -145,34 +190,25 @@ pub struct TestKernel {
 impl TestKernel {
     /// `new TestKernel()`.
     pub fn new() -> Self {
+        Self::on(&DATA)
+    }
+
+    /// `new TestKernel()` on the classes of `data`.
+    fn on(data: &Json) -> Self {
         static KERNELS: AtomicUsize = AtomicUsize::new(0);
-        static FILES: Once = Once::new();
         install();
         orm_fixtures::declare();
-        FILES.call_once(validator_files);
+        validator_files();
         Self {
-            classes: Arc::new(classes()),
-            // symfony/console is installed.
-            bundle_classes: BundleClasses::new()
-                .with(SERVICES_BUNDLE, Vec::new(), || {
-                    Arc::new(ServicesBundle::bundle())
-                })
-                .with(
-                    symfony_console_dependency_injection::CONSOLE_BUNDLE,
-                    symfony_console_dependency_injection::ConsoleBundle::required_bundles(),
-                    || Arc::new(symfony_console_dependency_injection::ConsoleBundle::bundle()),
-                )
-                .with(
-                    FrameworkBundle::CLASS,
-                    FrameworkBundle::required_bundles(),
-                    || Arc::new(FrameworkBundle::new(platform())),
-                ),
+            classes: Arc::new(classes(data)),
+            bundle_classes: bundle_classes(),
             project_dir: format!(
                 "{}/sf_kernel_{}",
                 *ROOT,
                 KERNELS.fetch_add(1, Ordering::SeqCst)
             ),
             configure: None,
+            own_configuration: false,
             dbal: None,
         }
     }
@@ -195,6 +231,33 @@ impl TestKernel {
             configure: Some(Box::new(configure)),
             ..Self::new()
         }
+    }
+
+    /// [`TestKernel::with`] on the install that has
+    /// symfony/expression-language.
+    pub fn functional_with(
+        configure: impl Fn(&mut ContainerBuilder) -> Result<()> + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            configure: Some(Box::new(configure)),
+            ..Self::on(&FUNCTIONAL)
+        }
+    }
+
+    /// Another kernel with the same bundles, on the functional install:
+    /// `classes` adds the constructors of its classes, and its
+    /// `registerContainerConfiguration()` loads only `configure`.
+    pub fn functional_kernel(
+        classes: impl FnOnce(&mut ClassRegistry),
+        configure: impl Fn(&mut ContainerBuilder) -> Result<()> + Send + Sync + 'static,
+    ) -> Self {
+        let mut kernel = Self::on(&FUNCTIONAL);
+        let mut registry = (*kernel.classes).clone();
+        classes(&mut registry);
+        kernel.classes = Arc::new(registry);
+        kernel.configure = Some(Box::new(configure));
+        kernel.own_configuration = true;
+        kernel
     }
 
     /// The closure `registerContainerConfiguration()` loads.
@@ -224,6 +287,11 @@ impl TestKernel {
                 0,
             );
             return Ok(());
+        }
+        if self.own_configuration
+            && let Some(configure) = &self.configure
+        {
+            return configure(container);
         }
         container.load_from_extension(
             "framework",
@@ -380,7 +448,7 @@ pub fn extensions_container(
     }
 
     let mut container = ContainerBuilder::new();
-    let mut registry = classes();
+    let mut registry = classes(&DATA);
     // PHP autoloads the bundle's service classes; DoctrineBundle::build()
     // adds their Rust constructors, and no bundle is built here.
     services::register_classes(&mut registry);

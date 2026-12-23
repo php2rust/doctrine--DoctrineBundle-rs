@@ -1,22 +1,43 @@
 //! `RegisterDbalTypePassTest`: the tests of DBAL before 4.6 (no type
 //! provider), which the recorded DBAL (4.5) runs too, and the order of
 //! the bridge's `RegisterDatePointTypePass`. The tests that need the type
-//! provider, the ORM's reading of it or a booted kernel are not ported
-//! (see the parity table).
+//! provider are not ported (see the parity table).
 //!
 //! Upstream: doctrine/doctrine-bundle tests/DependencyInjection/Compiler/RegisterDbalTypePassTest.php
 
+#![expect(
+    clippy::disallowed_types,
+    reason = "the kernel and the types are shared (Arc)"
+)]
+
+use std::sync::Arc;
+
 use doctrine_bundle::DoctrineBundle;
 use doctrine_bundle::dependency_injection::compiler::RegisterDbalTypePass;
-use php_value::{Key, PhpArray, Value, php_array};
+use php_value::vectors::phpunit_equals;
+use php_value::{Key, PhpArray, PhpString, Value, php_array};
+use php2rust_doctrine_dbal::Exception;
+use php2rust_doctrine_dbal::platforms::AbstractPlatform;
+use php2rust_doctrine_dbal::schema::TypeObject;
+use php2rust_doctrine_dbal::types::{Type, get_type, has_type};
+use php2rust_doctrine_orm::entity_manager_interface::{EntityManagerInterface, entity_manager_of};
+use php2rust_doctrine_orm::object::{EntityObject, construct};
+use php2rust_doctrine_orm::run_now::run_now;
+use php2rust_doctrine_orm::tools::SchemaTool;
 use symfony_dependency_injection::argument::ServiceClosureArgument;
 use symfony_dependency_injection::class_metadata::ClassMetadata;
 use symfony_dependency_injection::compiler::{CompilerPassInterface, Pass, PassType};
-use symfony_dependency_injection::kernel::BundleInterface;
+use symfony_dependency_injection::kernel::{BundleInterface, KernelInterface as _};
+use symfony_dependency_injection::service_object::initialize_lazy_object;
 use symfony_dependency_injection::{ContainerBuilder, Definition, Reference};
 use symfony_doctrine_bridge::dependency_injection::compiler_pass::RegisterDatePointTypePass;
+use symfony_doctrine_bridge::form::values::ObjectManagerObject;
+use symfony_http_kernel::kernel::AppKernel;
 
 use super::support::{container, kernel_debug_false, register_extension};
+use crate::orm_fixtures;
+use crate::test_case_all_public_compiler_pass::TestCaseAllPublicCompilerPass;
+use crate::test_kernel::{TestKernel, get};
 
 const NAMESPACE: &str = "Doctrine\\Bundle\\DoctrineBundle\\Tests\\DependencyInjection\\Compiler\\";
 
@@ -301,4 +322,153 @@ fn testTypesAddedByOtherPassesAreCollected() {
             RegisterDbalTypePass::CLASS
         ]
     );
+}
+
+/// `MoneyEntity::class` (tests/DependencyInjection/Fixtures/MoneyEntity.php).
+const MONEY_ENTITY: &str =
+    "Doctrine\\Bundle\\DoctrineBundle\\Tests\\DependencyInjection\\Fixtures\\MoneyEntity";
+/// `MoneyTypeFixture::class` (tests/DependencyInjection/Fixtures/MoneyType.php).
+const MONEY_TYPE_FIXTURE: &str =
+    "Doctrine\\Bundle\\DoctrineBundle\\Tests\\DependencyInjection\\Fixtures\\MoneyType";
+
+/// A fixture type: its class and its SQL declaration.
+#[derive(Debug)]
+struct FixtureType {
+    class: String,
+    sql_declaration: &'static str,
+}
+
+impl Type for FixtureType {
+    fn class(&self) -> &str {
+        &self.class
+    }
+
+    fn get_sql_declaration(
+        &self,
+        _column: &PhpArray,
+        _platform: &dyn AbstractPlatform,
+    ) -> Result<PhpString, Exception> {
+        Ok(PhpString::from(self.sql_declaration))
+    }
+}
+
+/// `new RegisterDbalTypePassTestKernel()`, booted.
+fn boot_test_kernel() -> Arc<AppKernel<TestKernel>> {
+    TestKernel::functional_kernel(
+        |registry| {
+            for (class, sql_declaration) in [
+                (MONEY_TYPE_FIXTURE.to_owned(), "NUMERIC(10,2)"),
+                (fixture("RegisterDbalTypePassUuidType"), "CHAR(36)"),
+            ] {
+                registry.add_implementation(ClassMetadata::class(&class).with_constructor(
+                    move |_| {
+                        Ok(TypeObject::value(Arc::new(FixtureType {
+                            class: class.clone(),
+                            sql_declaration,
+                        })))
+                    },
+                ));
+            }
+        },
+        |container| {
+            container.load_from_extension(
+                "framework",
+                Some(php_array![
+                    "secret" => "F00",
+                    "http_method_override" => false,
+                    "php_errors" => php_array!["log" => true],
+                    "handle_all_throwables" => true,
+                ]),
+            )?;
+            container.load_from_extension(
+                "doctrine",
+                Some(php_array![
+                    "dbal" => php_array![
+                        "driver" => "pdo_sqlite",
+                        "types" => php_array![
+                            "kernel_type" => php_array!["class" => fixture("RegisterDbalTypePassUuidType")],
+                        ],
+                    ],
+                    "orm" => php_array![
+                        "mappings" => php_array![
+                            "Fixtures" => php_array![
+                                "type" => "attribute",
+                                "dir" => orm_fixtures::path("tests/DependencyInjection/Fixtures"),
+                                "prefix" => "Doctrine\\Bundle\\DoctrineBundle\\Tests\\DependencyInjection\\Fixtures",
+                                "is_bundle" => false,
+                            ],
+                        ],
+                    ],
+                ]),
+            )?;
+            container
+                .register(MONEY_TYPE_FIXTURE, Some(MONEY_TYPE_FIXTURE))?
+                .set_autoconfigured(true);
+            container.register("logger", Some("Psr\\Log\\NullLogger"))?;
+            container.get_compiler_pass_config().add_pass(
+                Pass::new(TestCaseAllPublicCompilerPass),
+                PassType::BeforeOptimization,
+                0,
+            );
+            Ok(())
+        },
+    )
+    .boot()
+}
+
+/// `$kernel->getContainer()->get('doctrine.orm.default_entity_manager')`.
+fn entity_manager(kernel: &AppKernel<TestKernel>) -> Arc<dyn EntityManagerInterface> {
+    let service = get(
+        &kernel.get_container().unwrap(),
+        "doctrine.orm.default_entity_manager",
+    );
+    let service = initialize_lazy_object(&service).unwrap();
+    entity_manager_of(ObjectManagerObject::manager_of(&service).unwrap()).unwrap()
+}
+
+#[test]
+fn testCustomTypeIsAvailableForOrmEntityMapping() {
+    let kernel = boot_test_kernel();
+
+    let em = entity_manager(&kernel);
+    let metadata = em.get_class_metadata(MONEY_ENTITY).unwrap();
+    assert_eq!(
+        "money",
+        metadata.read().get_field_mapping("amount").unwrap().r#type
+    );
+
+    // DBAL 4.5 has no setTypeProvider().
+    assert!(has_type("money"));
+    assert_eq!(MONEY_TYPE_FIXTURE, get_type("money").unwrap().class());
+    kernel.shutdown().unwrap();
+}
+
+#[test]
+fn testCustomTypeIsUsableForOrmPersistence() {
+    let kernel = boot_test_kernel();
+    let em = entity_manager(&kernel);
+
+    run_now(SchemaTool::new(&em).create_schema(&[em.get_class_metadata(MONEY_ENTITY).unwrap()]))
+        .unwrap();
+
+    let entity = construct(MONEY_ENTITY, &[]).unwrap();
+    entity
+        .downcast_ref::<EntityObject>()
+        .unwrap()
+        .assign("amount", Value::from("12.34"))
+        .unwrap();
+    em.persist(&entity).unwrap();
+    run_now(em.flush()).unwrap();
+    em.clear().unwrap();
+
+    // The ORM resolves the type of the column through the provider of the connection,
+    // when it writes the entity and when it reads it back.
+    let found = run_now(em.find(MONEY_ENTITY, Value::Int(1)))
+        .unwrap()
+        .unwrap();
+    assert_eq!(MONEY_ENTITY, found.class());
+    // assertEquals(): SQLite gives the NUMERIC column as a float.
+    let amount = found.properties().get(&"amount".into()).cloned().unwrap();
+    assert!(phpunit_equals(&Value::from("12.34"), &amount), "{amount:?}");
+    kernel.shutdown().unwrap();
 }
