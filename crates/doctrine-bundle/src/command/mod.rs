@@ -36,7 +36,7 @@ impl Wake for ThreadWaker {
 }
 
 /// Runs `future` to its end on this thread: a synchronous call.
-pub(crate) fn block_on<F: Future>(future: F) -> F::Output {
+pub fn block_on<F: Future>(future: F) -> F::Output {
     let mut future = pin!(future);
     let waker = Waker::from(Arc::new(ThreadWaker(thread::current())));
     let mut context = Context::from_waker(&waker);
