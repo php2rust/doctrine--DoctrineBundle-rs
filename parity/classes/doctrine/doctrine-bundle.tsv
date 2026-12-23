@@ -3,19 +3,19 @@ config/dbal.php	-	101	ported	crates/doctrine-bundle/src/config/dbal.rs
 config/messenger.php	-	83	ported	crates/doctrine-bundle/src/config/messenger.rs
 config/middlewares.php	-	35	ported	crates/doctrine-bundle/src/config/middlewares.rs
 config/orm.php	-	232	ported	crates/doctrine-bundle/src/config/orm.rs
-src/Attribute/AsDbalType.php	AsDbalType	12	pending	
-src/Attribute/AsDoctrineListener.php	AsDoctrineListener	15	pending	
-src/Attribute/AsEntityListener.php	AsEntityListener	16	pending	
-src/Attribute/AsMiddleware.php	AsMiddleware	12	pending	
+src/Attribute/AsDbalType.php	AsDbalType	12	ported	crates/doctrine-bundle/src/attribute/as_dbal_type.rs
+src/Attribute/AsDoctrineListener.php	AsDoctrineListener	15	ported	crates/doctrine-bundle/src/attribute/as_doctrine_listener.rs
+src/Attribute/AsEntityListener.php	AsEntityListener	16	ported	crates/doctrine-bundle/src/attribute/as_entity_listener.rs
+src/Attribute/AsMiddleware.php	AsMiddleware	12	ported	crates/doctrine-bundle/src/attribute/as_middleware.rs
 src/CacheWarmer/BaseCacheWarmer.php	BaseCacheWarmer BaseCacheWarmer	14	ported	crates/doctrine-bundle/src/cache_warmer/base_cache_warmer.rs
 src/CacheWarmer/DoctrineMetadataCacheWarmer.php	DoctrineMetadataCacheWarmer	32	ported	crates/doctrine-bundle/src/cache_warmer/doctrine_metadata_cache_warmer.rs
 src/Command/CreateDatabaseDoctrineCommand.php	CreateDatabaseDoctrineCommand	74	ported	crates/doctrine-bundle/src/command/create_database_doctrine_command.rs
 src/Command/DoctrineCommand.php	DoctrineCommand	24	ported	crates/doctrine-bundle/src/command/doctrine_command.rs
 src/Command/DropDatabaseDoctrineCommand.php	DropDatabaseDoctrineCommand	97	ported	crates/doctrine-bundle/src/command/drop_database_doctrine_command.rs
 src/ConnectionFactory.php	ConnectionFactory	173	ported	crates/doctrine-bundle/src/services/dbal.rs
-src/Controller/ProfilerController.php	ProfilerController	86	pending	
+src/Controller/ProfilerController.php	ProfilerController	86	ported	crates/doctrine-bundle/src/controller/profiler_controller.rs
 src/DataCollector/DoctrineDataCollector.php	DoctrineDataCollector	275	ported	crates/doctrine-bundle/src/data_collector/doctrine_data_collector.rs
-src/Dbal/ManagerRegistryAwareConnectionProvider.php	ManagerRegistryAwareConnectionProvider	25	pending	
+src/Dbal/ManagerRegistryAwareConnectionProvider.php	ManagerRegistryAwareConnectionProvider	25	ported	crates/doctrine-bundle/src/dbal/manager_registry_aware_connection_provider.rs
 src/Dbal/RegexSchemaAssetFilter.php	RegexSchemaAssetFilter	19	ported	crates/doctrine-bundle/src/dbal/regex_schema_asset_filter.rs
 src/Dbal/SchemaAssetsFilterManager.php	SchemaAssetsFilterManager	20	ported	crates/doctrine-bundle/src/dbal/schema_assets_filter_manager.rs
 src/Dbal/TypeProviderGlobalFallback.php	TypeProviderGlobalFallback	42	pending	
@@ -50,4 +50,4 @@ src/Registry.php	Registry	106	ported	crates/doctrine-bundle/src/services/registr
 src/Repository/ContainerRepositoryFactory.php	ContainerRepositoryFactory	60	ported	crates/doctrine-bundle/src/repository/container_repository_factory.rs
 src/Repository/ServiceEntityRepository.php	ServiceEntityRepository	102	ported	crates/doctrine-bundle/src/repository/service_entity_repository.rs
 src/Repository/ServiceEntityRepositoryInterface.php	ServiceEntityRepositoryInterface	5	ported	crates/doctrine-bundle/src/repository/service_entity_repository.rs
-src/Twig/DoctrineExtension.php	DoctrineExtension	125	ported	crates/doctrine-bundle/src/twig/doctrine_extension.rs
+src/Twig/DoctrineExtension.php	DoctrineExtension	125	ported	crates/doctrine-bundle/src/twig/doctrine_extension.rs crates/doctrine-bundle/src/twig/doctrine_extension/definition.rs
