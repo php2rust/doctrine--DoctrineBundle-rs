@@ -30,6 +30,7 @@ use symfony_expression_language::expression_language::ExpressionLanguage;
 use symfony_expression_language::syntax_error::Error;
 
 use super::object::ServiceObject;
+use super::repository::with_repository;
 use super::{add, argument};
 
 /// `ExpressionLanguage::class`.
@@ -124,7 +125,9 @@ impl ExpressionLanguageService {
     #[must_use]
     pub fn evaluator(&self) -> ExpressionEvaluator {
         let language = Arc::clone(&self.language);
-        Arc::new(move |expression, values| evaluate(&language, expression, values))
+        Arc::new(move |expression, values| {
+            evaluate(&language, expression, &with_repository(values)?)
+        })
     }
 }
 

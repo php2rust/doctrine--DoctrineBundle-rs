@@ -53,7 +53,7 @@ with their Rust ports, which the `PhpFileLoader` that loads them runs
 | `ManagerRegistryAwareConnectionProvider` | `src/Dbal/ManagerRegistryAwareConnectionProvider.php` | `tests/dbal/manager_registry_aware_connection_provider_recorded.rs` |
 | The expression language of the entity value resolver, with the tagged function providers. Rust: its parsed expressions are not kept in the pool `cache.doctrine.orm.entity_value_resolver.expression_language`, only in memory | `config/orm.php` | EntityValueResolverFunctionalTest, `tests/services/expression_language_recorded.rs` |
 | The profiler's panel (`templates/Collector/*.twig`), compiled from upstream's files by `build.rs`. `db.html.twig` extends the web profiler's layout: it is there with the feature `web-profiler` | `templates/Collector/` | ProfilerTest 1 of 1 |
-| The XML schema `doctrine-1.0.xsd` | `config/schema/doctrine-1.0.xsd` | XMLSchemaTest 1 of 1 |
+| The XML schema `doctrine-1.0.xsd` | `config/schema/doctrine-1.0.xsd` | XMLSchemaTest 0 of 1 (written; `php2rust-dom` has no `xsd:all` and no complexContent extension with content) |
 
 Not ported: the security `entity` user provider (`EntityFactory`: the ported
 `SecurityExtension` cannot be reached from another bundle) and

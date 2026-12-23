@@ -25,6 +25,7 @@ pub mod object;
 pub mod orm;
 pub mod property_info;
 pub mod registry;
+mod repository;
 
 use std::result::Result as StdResult;
 use std::sync::{Arc, Mutex, PoisonError};
