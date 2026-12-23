@@ -36,7 +36,7 @@ class PortCheckTest(unittest.TestCase):
                 patch.object(dev_check, "capture", return_value=json.dumps(METADATA).encode()), \
                 patch.object(dev_check, "run", side_effect=error) as run:
             self.assertEqual(port_check.main(), 1)
-        self.assertEqual(run.call_count, 7)
+        self.assertEqual(run.call_count, 8)
 
 
 if __name__ == "__main__":
