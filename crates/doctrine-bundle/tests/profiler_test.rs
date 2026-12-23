@@ -1,0 +1,204 @@
+//! `ProfilerTest`: the profiler's panel, `Collector/db.html.twig`.
+//!
+//! The panel is the compiled `@Doctrine/Collector/db.html.twig`, with the
+//! compiled views of the web profiler port.
+//!
+//! Upstream: doctrine/doctrine-bundle tests/ProfilerTest.php
+
+#![expect(
+    clippy::disallowed_types,
+    reason = "Twig environments and extensions are Rc, and the services Arc"
+)]
+
+use std::rc::Rc;
+use std::sync::Arc;
+
+use doctrine_bundle::data_collector::DoctrineDataCollector;
+use doctrine_bundle::twig::doctrine_extension::DoctrineExtension;
+use doctrine_bundle::views;
+use php_value::html::html_entity_decode;
+use php_value::{Handle, PhpArray, PhpString, Value, php_array};
+use symfony_doctrine_bridge::middleware::debug::{DebugDataHolder, Query};
+use symfony_http_foundation::request::{Parameters, Request};
+use symfony_http_foundation::request_object::RequestObject;
+use symfony_http_foundation::request_stack::RequestStack;
+use symfony_http_foundation::response::Response;
+use symfony_http_kernel::data_collector::{
+    DataCollectorInterface, LateDataCollectorInterface, RequestDataCollector,
+};
+use symfony_http_kernel::fragment::FragmentHandler;
+use symfony_http_kernel::profiler::Profile;
+use symfony_http_kernel::profiler::collector::collector;
+use symfony_http_kernel::profiler::services::ProfileObject;
+use symfony_routing::exception::Error as RoutingError;
+use symfony_routing::request_context::RequestContext;
+use symfony_routing::url_generator::{ReferenceType, UrlGeneratorInterface};
+use symfony_twig_bridge::extension::{HttpKernelExtension, HttpKernelRuntime, RoutingExtension};
+use symfony_web_profiler_bundle::controller::profiler_controller::collector_value;
+use symfony_web_profiler_bundle::profiler::code_extension::{CodeExtension, FileLinkFormat};
+use symfony_web_profiler_bundle::twig::web_profiler_extension::WebProfilerExtension;
+use symfony_web_profiler_bundle::views::ViewsLoader;
+use twig::loader::TemplateLoader;
+use twig::runtime_loader::{FactoryRuntimeLoader, Runtime};
+use twig::template::CompiledTemplate;
+use twig::{Environment, EnvironmentOptions, Error, Source};
+
+use crate::stub_entity_manager::StubManagerRegistry;
+
+/// `$urlGenerator->method('generate')->willReturn('')`.
+#[derive(Default)]
+struct StubUrlGenerator(RequestContext);
+
+impl UrlGeneratorInterface for StubUrlGenerator {
+    fn generate(&self, _: &[u8], _: PhpArray, _: ReferenceType) -> Result<PhpString, RoutingError> {
+        Ok(PhpString::from(""))
+    }
+
+    fn set_context(&mut self, context: RequestContext) {
+        self.0 = context;
+    }
+
+    fn context(&self) -> &RequestContext {
+        &self.0
+    }
+}
+
+/// The loader's two paths: the bundle's templates and `@WebProfiler`.
+struct Loader;
+
+impl TemplateLoader for Loader {
+    fn compiled(
+        &self,
+        name: &[u8],
+        index: Option<i64>,
+    ) -> Result<&'static dyn CompiledTemplate, Error> {
+        if name.starts_with(b"@WebProfiler/") {
+            ViewsLoader.compiled(name, index)
+        } else {
+            views::loader().compiled(name, index)
+        }
+    }
+
+    fn exists(&self, name: &[u8]) -> bool {
+        ViewsLoader.exists(name) || views::loader().exists(name)
+    }
+
+    fn source_context(&self, name: &[u8]) -> Result<Source, Error> {
+        if name.starts_with(b"@WebProfiler/") {
+            ViewsLoader.source_context(name)
+        } else {
+            views::loader().source_context(name)
+        }
+    }
+}
+
+/// `$this->twig` of `setUp()`.
+fn twig() -> Environment {
+    let twig = Environment::with_options(
+        vec![
+            Rc::new(CodeExtension::new(FileLinkFormat::None, b"", "")),
+            Rc::new(RoutingExtension::new(Box::new(StubUrlGenerator::default()))),
+            Rc::new(HttpKernelExtension),
+            Rc::new(WebProfilerExtension::new(None)),
+            Rc::new(DoctrineExtension),
+        ],
+        EnvironmentOptions {
+            debug: true,
+            strict_variables: true,
+            ..EnvironmentOptions::default()
+        },
+    )
+    .unwrap();
+    twig.set_loader(Rc::new(Loader));
+
+    // The stub FragmentHandler's render() returns ''; the panel's page is
+    // not `explain`, so nothing is rendered.
+    let runtimes = FactoryRuntimeLoader::default().with(HttpKernelRuntime::CLASS, || {
+        let handler = FragmentHandler::new(RequestStack::default(), Vec::new(), false);
+        let runtime: Runtime = Rc::new(HttpKernelRuntime::new(Arc::new(handler), None));
+        Ok(runtime)
+    });
+    twig.add_runtime_loader(Rc::new(runtimes));
+    twig
+}
+
+/// `preg_match('/SELECT.*\*.*FROM.*.../', $output)`: the words in this
+/// order on one line.
+fn is_on_one_line(output: &str, words: &[&str]) -> bool {
+    output.lines().any(|line| {
+        let mut rest = Some(line);
+        for word in words {
+            rest = rest
+                .and_then(|rest| rest.split_once(word))
+                .map(|(_, rest)| rest);
+        }
+        rest.is_some()
+    })
+}
+
+#[test]
+fn testRender() {
+    let debug_data_holder = Arc::new(DebugDataHolder::new());
+    let mut data_collector = DoctrineDataCollector::new(
+        StubManagerRegistry::registry(None),
+        true,
+        Some(Arc::clone(&debug_data_holder)),
+        &[],
+    );
+
+    debug_data_holder.add_query(
+        "foo",
+        &Query::new(r#"SELECT * FROM foo WHERE bar IN (?, ?) AND "" >= """#),
+    );
+
+    let request = Request::new(Parameters {
+        query: php_array! { "group" => "0" },
+        ..Parameters::default()
+    })
+    .unwrap();
+    data_collector.collect(&request, &Response::default(), None);
+
+    let profile = Profile::new("foo");
+    profile.set_method("GET");
+    let request = Handle::new(request);
+    let request_stack = RequestStack::default();
+    request_stack.push(request.clone());
+
+    let mut request_data_collector = RequestDataCollector::new(Some(request_stack));
+    request.with(|request| request_data_collector.collect(request, &Response::default(), None));
+    LateDataCollectorInterface::late_collect(&mut request_data_collector);
+
+    profile.add_collector(collector(Box::new(request_data_collector)));
+
+    let output = twig()
+        .render(
+            b"@Doctrine/Collector/db.html.twig",
+            php_array! {
+                "request" => RequestObject::value(request),
+                "token" => "foo",
+                "page" => "foo",
+                "profile" => Value::new_object(ProfileObject(profile)),
+                "collector" => collector_value(collector(Box::new(data_collector))),
+                "queries" => debug_data_holder.get_data(),
+                "profiler_markup_version" => 3,
+                "profile_type" => "request",
+            },
+        )
+        .unwrap();
+    let output = String::from_utf8(output).unwrap();
+
+    let expected_escaped_sql = "SELECT&#x0A;&#x20;&#x20;&#x2A;&#x0A;FROM&#x0A;&#x20;&#x20;foo&#x0A;WHERE&#x0A;&#x20;&#x20;bar&#x20;IN&#x20;&#x28;&#x3F;,&#x20;&#x3F;&#x29;&#x0A;&#x20;&#x20;AND&#x20;&quot;&quot;&#x20;&gt;&#x3D;&#x20;&quot;&quot;";
+    assert_eq!(
+        "SELECT\n  *\nFROM\n  foo\nWHERE\n  bar IN (?, ?)\n  AND \"\" >= \"\"".as_bytes(),
+        html_entity_decode(expected_escaped_sql.as_bytes())
+    );
+
+    assert!(output.contains(expected_escaped_sql), "{output}");
+
+    let words = "SELECT * FROM foo WHERE bar IN ( ? , ? )";
+    let words: Vec<&str> = words.split(' ').collect();
+    assert!(is_on_one_line(&output, &words), "{output}");
+
+    assert!(output.contains("Managed entities"));
+    assert!(output.contains("No managed entities."));
+}

@@ -26,7 +26,7 @@ use std::sync::Arc;
 use std::{fmt, mem};
 
 use php_value::ops::to_float;
-use php_value::{Key, PhpArray, Value};
+use php_value::{Key, PhpArray, Thrown, Value};
 use php2rust_doctrine_orm::entity_manager_interface::{EntityManagerInterface, entity_manager_of};
 use php2rust_doctrine_orm::mapping::ClassMetadata;
 use php2rust_doctrine_orm::tools::schema_validator::SchemaValidator;
@@ -491,6 +491,57 @@ impl ProfiledCollector for DoctrineDataCollector {
     fn late_collect(&mut self) -> bool {
         LateDataCollectorInterface::late_collect(self);
         true
+    }
+
+    fn template_methods(&self) -> Vec<&'static str> {
+        vec![
+            "getManagers",
+            "getConnections",
+            "getQueryCount",
+            "getQueries",
+            "getTime",
+            "getEntities",
+            "getMappingErrors",
+            "getCacheHitsCount",
+            "getCachePutsCount",
+            "getCacheMissesCount",
+            "getCacheEnabled",
+            "getCacheRegions",
+            "getCacheCounts",
+            "getInvalidEntityCount",
+            "getManagedEntityCount",
+            "getManagedEntityCountByClass",
+            "getGroupedQueries",
+            "getGroupedQueryCount",
+        ]
+    }
+
+    /// The getters that keep their result compute it again here: the
+    /// templates only read the collector.
+    fn call_template_method(&self, name: &str, _: &[Value]) -> Option<Result<Value, Thrown>> {
+        Some(Ok(match name.to_ascii_lowercase().as_str() {
+            "getmanagers" => Value::Array(self.parent.get_managers()),
+            "getconnections" => Value::Array(self.parent.get_connections()),
+            "getquerycount" => Value::Int(self.parent.get_query_count()),
+            "getqueries" => Value::Array(self.parent.get_queries()),
+            "gettime" => Value::Float(self.parent.get_time()),
+            "getentities" => Value::Array(self.get_entities()),
+            "getmappingerrors" => Value::Array(self.get_mapping_errors()),
+            "getcachehitscount" => Value::Int(self.get_cache_hits_count()),
+            "getcacheputscount" => Value::Int(self.get_cache_puts_count()),
+            "getcachemissescount" => Value::Int(self.get_cache_misses_count()),
+            "getcacheenabled" => Value::Bool(self.get_cache_enabled()),
+            "getcacheregions" => Value::Array(self.get_cache_regions()),
+            "getcachecounts" => Value::Array(self.get_cache_counts()),
+            "getinvalidentitycount" => Value::Int(self.clone().get_invalid_entity_count()),
+            "getmanagedentitycount" => Value::Int(self.clone().get_managed_entity_count()),
+            "getmanagedentitycountbyclass" => {
+                Value::Array(self.get_managed_entity_count_by_class())
+            }
+            "getgroupedqueries" => Value::Array(self.clone().get_grouped_queries()),
+            "getgroupedquerycount" => Value::Int(self.clone().get_grouped_query_count()),
+            _ => return None,
+        }))
     }
 
     fn as_any(&self) -> &dyn Any {
