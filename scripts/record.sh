@@ -11,9 +11,10 @@
 # (COMPOSER_PREFER_SOURCE=1 installs from Git where dist archives are not
 # reachable; CA_BUNDLE names a CA file for a proxy). The messenger target
 # uses its own install, of oracle/messenger/composer.json, in
-# upstream/oracle-vendor-messenger/.
+# upstream/oracle-vendor-messenger/, and the functional target
+# oracle/functional/composer.json, in upstream/oracle-vendor-functional/.
 #
-# Targets: configuration, extension, kernel, mappings-pass, messenger, orm-fixtures
+# Targets: configuration, extension, functional, kernel, mappings-pass, messenger, orm-fixtures
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
@@ -33,7 +34,7 @@ install() {
     [[ -f ${CA_BUNDLE:-} ]] && ca=(-v "$CA_BUNDLE:/ca.crt:ro" -e SSL_CERT_FILE=/ca.crt -e GIT_SSL_CAINFO=/ca.crt -e COMPOSER_CAFILE=/ca.crt)
     [[ -n ${COMPOSER_PREFER_SOURCE:-} ]] && prefer=(--prefer-source)
     $docker run --rm --network host -v "$root/$dir:/app" "${ca[@]}" -e HTTPS_PROXY -e https_proxy \
-        -w /app composer:2 install "${prefer[@]}" --no-interaction --no-dev --ignore-platform-reqs >&2
+        -w /app -e COMPOSER_PROCESS_TIMEOUT=0 composer:2 install "${prefer[@]}" --no-interaction --no-dev --ignore-platform-reqs >&2
 }
 
 oracle() { # recorder
@@ -54,10 +55,14 @@ target=${1:?usage: scripts/record.sh TARGET}
 if [[ $target == messenger ]]; then
     vendor=upstream/oracle-vendor-messenger
     composer=oracle/messenger/composer.json
+elif [[ $target == functional ]]; then
+    vendor=upstream/oracle-vendor-functional
+    composer=oracle/functional/composer.json
 fi
 install
 case "$target" in
     configuration) record configuration configuration.json ;;
+    functional) record functional functional.json ;;
     extension) record extension extension.json ;;
     kernel) record kernel kernel.json ;;
     mappings-pass) record mappings_pass mappings_pass.json ;;
