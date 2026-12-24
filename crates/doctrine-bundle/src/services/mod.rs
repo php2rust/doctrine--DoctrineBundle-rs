@@ -21,15 +21,20 @@ pub mod bridge;
 pub mod classes;
 pub mod dbal;
 pub mod expression_language;
+#[cfg(feature = "messenger")]
+pub mod messenger;
 pub mod object;
 pub mod orm;
 pub mod property_info;
 pub mod registry;
 mod repository;
+#[cfg(feature = "security-bundle")]
+pub mod security;
 
 use std::result::Result as StdResult;
 use std::sync::{Arc, Mutex, PoisonError};
 
+use php_value::ops::to_int;
 use php_value::{PhpArray, Thrown, Value};
 use php2rust_doctrine_dbal::cache::pool::{ArrayAdapter, CacheItemPool};
 use php2rust_doctrine_dbal::logging::Middleware as LoggingMiddleware;
@@ -44,8 +49,12 @@ use php2rust_doctrine_orm::cache::{
 use php2rust_doctrine_orm::configuration::Configuration as OrmConfiguration;
 use php2rust_doctrine_orm::mapping::driver::xml_driver::DEFAULT_FILE_EXTENSION;
 use php2rust_doctrine_orm::mapping::entity_listener_resolver::EntityListenerResolver;
-use php2rust_doctrine_orm::mapping::naming_strategy::{DefaultNamingStrategy, NamingStrategy};
-use php2rust_doctrine_orm::mapping::quote_strategy::{DefaultQuoteStrategy, QuoteStrategy};
+use php2rust_doctrine_orm::mapping::naming_strategy::{
+    DefaultNamingStrategy, NamingStrategy, UnderscoreNamingStrategy,
+};
+use php2rust_doctrine_orm::mapping::quote_strategy::{
+    AnsiQuoteStrategy, DefaultQuoteStrategy, QuoteStrategy,
+};
 use php2rust_doctrine_orm::mapping::typed_field_mapper::{
     DefaultTypedFieldMapper, TypedFieldMapper,
 };
@@ -116,6 +125,8 @@ const REGIONS_CONFIGURATION: &str = "Doctrine\\ORM\\Cache\\RegionsConfiguration"
 const DEFAULT_CACHE_FACTORY: &str = "Doctrine\\ORM\\Cache\\DefaultCacheFactory";
 const NAMING_STRATEGY: &str = "Doctrine\\ORM\\Mapping\\DefaultNamingStrategy";
 const QUOTE_STRATEGY: &str = "Doctrine\\ORM\\Mapping\\DefaultQuoteStrategy";
+const UNDERSCORE_NAMING_STRATEGY: &str = "Doctrine\\ORM\\Mapping\\UnderscoreNamingStrategy";
+const ANSI_QUOTE_STRATEGY: &str = "Doctrine\\ORM\\Mapping\\AnsiQuoteStrategy";
 const TYPED_FIELD_MAPPER: &str = "Doctrine\\ORM\\Mapping\\DefaultTypedFieldMapper";
 const ENTITY_LISTENER_RESOLVER: &str =
     "Doctrine\\Bundle\\DoctrineBundle\\Mapping\\ContainerEntityListenerResolver";
@@ -438,6 +449,10 @@ pub fn register_classes(registry: &mut ClassRegistry) {
     register_orm(registry);
     register_listeners(registry);
     bridge::register_classes(registry);
+    #[cfg(feature = "messenger")]
+    messenger::register_classes(registry);
+    #[cfg(feature = "security-bundle")]
+    security::register_classes(registry);
     expression_language::register(registry);
     bridge_types::register_classes(registry);
     id_generator::register_classes(registry);
@@ -927,6 +942,27 @@ fn register_orm(registry: &mut ClassRegistry) {
         Ok(ServiceObject::value(
             NAMING_STRATEGY,
             &["Doctrine\\ORM\\Mapping\\NamingStrategy"],
+            strategy,
+        ))
+    });
+    add(registry, UNDERSCORE_NAMING_STRATEGY, |arguments| {
+        // CASE_LOWER is 0
+        let case = match argument(arguments, 0, "case") {
+            Value::Null => 0,
+            case => to_int(&case),
+        };
+        let strategy: Arc<dyn NamingStrategy> = Arc::new(UnderscoreNamingStrategy::new(case));
+        Ok(ServiceObject::value(
+            UNDERSCORE_NAMING_STRATEGY,
+            &["Doctrine\\ORM\\Mapping\\NamingStrategy"],
+            strategy,
+        ))
+    });
+    add(registry, ANSI_QUOTE_STRATEGY, |_| {
+        let strategy: Arc<dyn QuoteStrategy> = Arc::new(AnsiQuoteStrategy::new());
+        Ok(ServiceObject::value(
+            ANSI_QUOTE_STRATEGY,
+            &["Doctrine\\ORM\\Mapping\\QuoteStrategy"],
             strategy,
         ))
     });

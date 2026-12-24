@@ -7,10 +7,9 @@
 //! clears the initialized entity managers and closes the initialized
 //! connections itself.
 //!
-//! The security `entity` user provider (`EntityFactory`) is not added:
-//! the ported `SecurityExtension` cannot be reached from another bundle
-//! yet, so a security configuration with an `entity` provider fails with
-//! an "Unrecognized option" error.
+//! The security `entity` user provider (`EntityFactory`) is added with the
+//! feature `security-bundle`. Without it, as without `SecurityBundle` in
+//! PHP, the security configuration has no `entity` provider.
 //!
 //! `DoctrineBundle` source copyright (c) Fabien Potencier, Doctrine Project; distributed under MIT.
 //!
@@ -34,9 +33,13 @@ use symfony_doctrine_bridge::dependency_injection::compiler_pass::{
     DoctrineValidationPass, RegisterDatePointTypePass, RegisterEventListenersAndSubscribersPass,
     RegisterUidTypePass,
 };
+#[cfg(feature = "security-bundle")]
+use symfony_doctrine_bridge::dependency_injection::security::user_provider::EntityFactory;
 use symfony_doctrine_bridge::entity_property_writer;
 use symfony_doctrine_bridge::form::values::ObjectManagerObject;
 use symfony_http_kernel::bundle::{Bundle, BundleSubclass};
+#[cfg(feature = "security-bundle")]
+use symfony_security_bundle::dependency_injection::SecurityExtension;
 
 use crate::dependency_injection::DoctrineExtension;
 use crate::dependency_injection::compiler::{
@@ -175,8 +178,16 @@ impl BundleSubclass for DoctrineBundle {
             0,
         )?;
 
-        // The `entity` user provider factory of the security extension
-        // is not added (see the module documentation).
+        #[cfg(feature = "security-bundle")]
+        if container.has_extension("security") {
+            let security = container.get_extension("security")?;
+            if let Some(security) = SecurityExtension::of(&*security) {
+                security.add_user_provider_factory(Arc::new(EntityFactory::new(
+                    "entity",
+                    "doctrine.orm.security.user.provider",
+                )));
+            }
+        }
 
         add(
             container,

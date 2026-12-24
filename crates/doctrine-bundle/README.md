@@ -53,9 +53,17 @@ with their Rust ports, which the `PhpFileLoader` that loads them runs
 | `ManagerRegistryAwareConnectionProvider` | `src/Dbal/ManagerRegistryAwareConnectionProvider.php` | `tests/dbal/manager_registry_aware_connection_provider_recorded.rs` |
 | The expression language of the entity value resolver, with the tagged function providers. Rust: its parsed expressions are not kept in the pool `cache.doctrine.orm.entity_value_resolver.expression_language`, only in memory | `config/orm.php` | EntityValueResolverFunctionalTest, `tests/services/expression_language_recorded.rs` |
 | The profiler's panel (`templates/Collector/*.twig`), compiled from upstream's files by `build.rs`. `db.html.twig` extends the web profiler's layout: it is there with the feature `web-profiler` | `templates/Collector/` | ProfilerTest 1 of 1 |
+| The run-time services of `config/messenger.php` (feature `messenger`): the transaction, ping, close and open-transaction-logger middleware, `DoctrineClearEntityManagerWorkerSubscriber`, `PostgreSqlNotifyOnIdleListener`, `DoctrineTransportFactory` on the bundle's `Registry`, and `MessengerTransportDoctrineSchemaListener`, which reads the transports when the ORM makes its schema | `config/messenger.php`, `config/orm.php` | `tests/services/messenger_test.rs` (4; upstream has no test of these run-time services) |
+| The `entity` user provider (`EntityFactory`, added to the `SecurityExtension` in `build()`) and the run-time services `EntityUserProvider` and `DoctrineTokenProvider` (feature `security-bundle`) | `src/DoctrineBundle.php`, `config/orm.php` | `tests/services/security_test.rs` (2; upstream has no test) |
 | The XML schema `doctrine-1.0.xsd` | `config/schema/doctrine-1.0.xsd` | XMLSchemaTest 0 of 1 (written; `php2rust-dom` has no `xsd:all` and no complexContent extension with content) |
 
-Not ported: the security `entity` user provider (`EntityFactory`: the ported
-`SecurityExtension` cannot be reached from another bundle) and
-`TypeProviderGlobalFallback`, which upstream uses only with DBAL 4.6. The upstream PHPUnit tests are listed in
+Not ported:
+
+- `TypeProviderGlobalFallback`, which upstream uses only with DBAL 4.6;
+- the work of the schema listeners of the lock store, the remember-me token
+  provider, the cache adapter and the PDO session handler: the services
+  exist, but add no table to the ORM's schema, because symfony-rs does not
+  give the stores and handlers behind its services to another crate.
+
+The upstream PHPUnit tests are listed in
 `parity/doctrine/doctrine-bundle.tsv`.
