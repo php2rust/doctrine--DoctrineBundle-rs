@@ -437,7 +437,7 @@ fn testCustomTypeIsAvailableForOrmEntityMapping() {
         metadata.read().get_field_mapping("amount").unwrap().r#type
     );
 
-    // DBAL 4.5 has no setTypeProvider().
+    // Not on setTypeProvider(): the bundle does not use it yet.
     assert!(has_type("money"));
     assert_eq!(MONEY_TYPE_FIXTURE, get_type("money").unwrap().class());
     kernel.shutdown().unwrap();

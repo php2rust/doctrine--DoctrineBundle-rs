@@ -1,8 +1,9 @@
 //! Port of Doctrine\Bundle\DoctrineBundle\DependencyInjection\Compiler\RegisterDbalTypePass:
 //! gives the connection factory the DBAL types (`doctrine.dbal.types` and the services tagged `doctrine.dbal.type`).
 //!
-//! Only DBAL before 4.6 is ported (`registerInConfig()`): with
-//! `Configuration::setTypeProvider()` in the class registry the pass
+//! The types are registered as upstream does with DBAL before 4.6
+//! (`registerInConfig()`): the type provider of a connection is not ported.
+//! With `Configuration::setTypeProvider()` in the class registry the pass
 //! refuses to run.
 //!
 //! `DoctrineBundle` source copyright (c) Fabien Potencier, Doctrine Project; distributed under MIT.
@@ -10,9 +11,10 @@
 //! Upstream: doctrine/doctrine-bundle src/DependencyInjection/Compiler/RegisterDbalTypePass.php
 
 use php_value::{Key, PhpArray, Value, php_array};
-use php2rust_doctrine_dbal::types;
+use php2rust_doctrine_dbal::types::TypeRegistry;
 use symfony_dependency_injection::class_metadata::{AttributeMetadata, Reflector};
 use symfony_dependency_injection::compiler::{CompilerPassInterface, ServiceLocatorTagPass};
+use symfony_dependency_injection::exception::from_thrown;
 use symfony_dependency_injection::parameter_bag::ParameterBag;
 use symfony_dependency_injection::{ContainerBuilder, Definition, Error, Reference, Result};
 
@@ -81,12 +83,12 @@ impl CompilerPassInterface for RegisterDbalTypePass {
             ));
         }
         register_in_config(container)?;
-        // The global registry may also hold the types of code that ran earlier in this process
-        let builtin_types: Vec<String> = types::get_types_map()
-            .into_iter()
-            .map(|(_, class)| class)
-            .filter(|class| class.starts_with("Doctrine\\DBAL\\Types\\"))
-            .collect();
+        // A new registry only holds the built-in types
+        let builtin_types: Vec<String> = TypeRegistry::new()
+            .types()
+            .map(|entry| entry.map(|(_, dbal_type)| dbal_type.class().to_owned()))
+            .collect::<std::result::Result<_, _>>()
+            .map_err(|e| from_thrown(e.class(), &e.message()))?;
 
         preload_types(container, &builtin_types)
     }

@@ -56,7 +56,7 @@ fn configuration() -> Configuration {
 
 #[test]
 fn testConfigTypesAreRegisteredAsInstances() {
-    // self::requiresNoTypeProvider(): the DBAL port has no type provider.
+    // self::requiresNoTypeProvider(): the bundle does not use the type provider yet.
     let locator = ServiceLocator::new(vec![(
         "global_config_type".to_owned(),
         LocatorEntry::new(|_| Ok(TypeObject::value(Arc::new(ConnectionFactoryConfigType)))),
@@ -71,7 +71,7 @@ fn testConfigTypesAreRegisteredAsInstances() {
         .expect("createConnection()");
 
     // The container builds the configured types, and the factory registers the instances
-    // in the global registry when the DBAL version has no type provider.
+    // in the global registry when the bundle has no type provider.
     assert!(has_type("global_config_type"));
     assert_eq!(
         get_type("global_config_type").expect("getType()").class(),
