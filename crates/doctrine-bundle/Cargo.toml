@@ -11,7 +11,7 @@ repository = "https://github.com/php2rust/doctrine--DoctrineBundle-rs"
 homepage = "https://www.php2rust.io/"
 readme = "README.md"
 keywords = ["php", "php2rust", "doctrine", "doctrine-bundle"]
-include = ["/src", "/README.md", "/LICENSE*"]
+include = ["/build.rs", "/resources", "/src", "/README.md", "/LICENSE*"]
 # The integration tests build as one binary (tests/main.rs).
 autotests = false
 
