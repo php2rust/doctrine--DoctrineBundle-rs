@@ -4,7 +4,7 @@
 //!
 //! Upstream: doctrine/doctrine-bundle tests/Command/Proxy/InfoDoctrineCommandTest.php
 
-use php_value::php_array;
+use php2rs_compatibility_tools::value::php_array;
 use symfony_console::tester::command_tester::{CommandTester, ExecuteOptions};
 use symfony_framework_bundle::console::Application;
 

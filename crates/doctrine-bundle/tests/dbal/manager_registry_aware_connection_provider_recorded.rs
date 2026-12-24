@@ -10,10 +10,10 @@
 
 use std::sync::Arc;
 
-use doctrine_bundle::dbal::ManagerRegistryAwareConnectionProvider;
-use php_value::php_array;
-use php2rust_doctrine_dbal::DriverManager;
-use php2rust_doctrine_dbal::tools::console::ConnectionProvider;
+use php2rs_compatibility_tools::value::php_array;
+use php2rs_doctrine_dbal::DriverManager;
+use php2rs_doctrine_dbal::tools::console::ConnectionProvider;
+use php2rs_doctrine_doctrinebundle::dbal::ManagerRegistryAwareConnectionProvider;
 use symfony_console::tester::command_tester::{CommandTester, ExecuteOptions};
 use symfony_framework_bundle::console::Application;
 

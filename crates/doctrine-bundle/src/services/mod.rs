@@ -35,38 +35,36 @@ pub mod security;
 use std::result::Result as StdResult;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use php_value::ops::to_int;
-use php_value::{PhpArray, Thrown, Value};
-use php2rust_doctrine_dbal::cache::pool::{ArrayAdapter, CacheItemPool};
-use php2rust_doctrine_dbal::logging::Middleware as LoggingMiddleware;
-use php2rust_doctrine_dbal::schema::SchemaManagerFactory;
-use php2rust_doctrine_dbal::tools::DsnParser;
-use php2rust_doctrine_dbal::tools::console::ConnectionProvider;
-use php2rust_doctrine_dbal::tools::console::command::{RunSqlCommand, run_sql_command};
-use php2rust_doctrine_dbal::types::TypeProvider;
-use php2rust_doctrine_event_manager::{EventListener, EventManagerInterface, ListenerError};
-use php2rust_doctrine_orm::cache::logging::{CacheLogger, CacheLoggerChain, StatisticsCacheLogger};
-use php2rust_doctrine_orm::cache::{
+use php2rs_compatibility_tools::value::ops::to_int;
+use php2rs_compatibility_tools::value::{PhpArray, Thrown, Value};
+use php2rs_doctrine_dbal::cache::pool::{ArrayAdapter, CacheItemPool};
+use php2rs_doctrine_dbal::logging::Middleware as LoggingMiddleware;
+use php2rs_doctrine_dbal::schema::SchemaManagerFactory;
+use php2rs_doctrine_dbal::tools::DsnParser;
+use php2rs_doctrine_dbal::tools::console::ConnectionProvider;
+use php2rs_doctrine_dbal::tools::console::command::{RunSqlCommand, run_sql_command};
+use php2rs_doctrine_dbal::types::TypeProvider;
+use php2rs_doctrine_event_manager::{EventListener, EventManagerInterface, ListenerError};
+use php2rs_doctrine_orm::cache::logging::{CacheLogger, CacheLoggerChain, StatisticsCacheLogger};
+use php2rs_doctrine_orm::cache::{
     CacheConfiguration, CacheFactory, DefaultCacheFactory, DefaultRegion, FileLockRegion, Region,
     RegionsConfiguration,
 };
-use php2rust_doctrine_orm::configuration::Configuration as OrmConfiguration;
-use php2rust_doctrine_orm::mapping::driver::xml_driver::DEFAULT_FILE_EXTENSION;
-use php2rust_doctrine_orm::mapping::entity_listener_resolver::EntityListenerResolver;
-use php2rust_doctrine_orm::mapping::naming_strategy::{
+use php2rs_doctrine_orm::configuration::Configuration as OrmConfiguration;
+use php2rs_doctrine_orm::mapping::driver::xml_driver::DEFAULT_FILE_EXTENSION;
+use php2rs_doctrine_orm::mapping::entity_listener_resolver::EntityListenerResolver;
+use php2rs_doctrine_orm::mapping::naming_strategy::{
     DefaultNamingStrategy, NamingStrategy, UnderscoreNamingStrategy,
 };
-use php2rust_doctrine_orm::mapping::quote_strategy::{
+use php2rs_doctrine_orm::mapping::quote_strategy::{
     AnsiQuoteStrategy, DefaultQuoteStrategy, QuoteStrategy,
 };
-use php2rust_doctrine_orm::mapping::typed_field_mapper::{
-    DefaultTypedFieldMapper, TypedFieldMapper,
-};
-use php2rust_doctrine_orm::repository::RepositoryFactory;
-use php2rust_doctrine_orm::tools::ResolveTargetEntityListener;
-use php2rust_doctrine_orm::tools::attach_entity_listeners_listener::AttachEntityListenersListener;
-use php2rust_doctrine_orm::tools::console::{EntityManagerProvider, command as orm_commands};
-use php2rust_doctrine_persistence::mapping::driver::{PHPDriver, StaticPHPDriver};
+use php2rs_doctrine_orm::mapping::typed_field_mapper::{DefaultTypedFieldMapper, TypedFieldMapper};
+use php2rs_doctrine_orm::repository::RepositoryFactory;
+use php2rs_doctrine_orm::tools::ResolveTargetEntityListener;
+use php2rs_doctrine_orm::tools::attach_entity_listeners_listener::AttachEntityListenersListener;
+use php2rs_doctrine_orm::tools::console::{EntityManagerProvider, command as orm_commands};
+use php2rs_doctrine_persistence::mapping::driver::{PHPDriver, StaticPHPDriver};
 use symfony_console::application::SharedCommand;
 use symfony_console::command::command::Command;
 use symfony_dependency_injection::InvalidBehavior;
@@ -635,7 +633,7 @@ fn register_dbal(registry: &mut ClassRegistry) {
         Ok(ServiceObject::with_methods(
             DBAL_CONFIGURATION,
             &[],
-            Arc::new(Mutex::new(php2rust_doctrine_dbal::Configuration::default())),
+            Arc::new(Mutex::new(php2rs_doctrine_dbal::Configuration::default())),
             dbal::CONFIGURATION_METHODS,
         ))
     });

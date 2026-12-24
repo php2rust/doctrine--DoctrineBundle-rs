@@ -26,10 +26,10 @@
 
 use std::sync::{Arc, LazyLock};
 
-use doctrine_bundle::DoctrineBundle;
-use doctrine_bundle::dependency_injection::DoctrineExtension;
-use php_value::vectors::decode;
-use php_value::{PhpArray, Value, php_array};
+use php2rs_compatibility_tools::value::vectors::decode;
+use php2rs_compatibility_tools::value::{PhpArray, Value, php_array};
+use php2rs_doctrine_doctrinebundle::DoctrineBundle;
+use php2rs_doctrine_doctrinebundle::dependency_injection::DoctrineExtension;
 use serde_json::{Value as Json, json};
 use symfony_config::composer::set_installed_versions;
 use symfony_dependency_injection::class_metadata::ClassRegistry;

@@ -30,26 +30,24 @@ use std::fmt;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use php_value::{Key, PhpArray, PhpString, Thrown, Value};
-use php2rust_doctrine_dbal::driver::api::ExceptionConverter;
-use php2rust_doctrine_dbal::driver::middleware::{AbstractDriverMiddleware, Middleware};
-use php2rust_doctrine_dbal::driver::{
+use php2rs_compatibility_tools::value::{Key, PhpArray, PhpString, Thrown, Value};
+use php2rs_doctrine_dbal::driver::api::ExceptionConverter;
+use php2rs_doctrine_dbal::driver::middleware::{AbstractDriverMiddleware, Middleware};
+use php2rs_doctrine_dbal::driver::{
     BoxFuture, Connection as DriverConnection, Driver, PlatformBox,
 };
-use php2rust_doctrine_dbal::exception::Exception;
-use php2rust_doctrine_dbal::platforms::AbstractPlatform;
-use php2rust_doctrine_dbal::schema::{
-    DefaultSchemaManagerFactory, SchemaManagerFactory, TypeObject,
-};
-use php2rust_doctrine_dbal::tools::DsnParser;
-use php2rust_doctrine_dbal::types::{
+use php2rs_doctrine_dbal::exception::Exception;
+use php2rs_doctrine_dbal::platforms::AbstractPlatform;
+use php2rs_doctrine_dbal::schema::{DefaultSchemaManagerFactory, SchemaManagerFactory, TypeObject};
+use php2rs_doctrine_dbal::tools::DsnParser;
+use php2rs_doctrine_dbal::types::{
     ConversionError, PhpMappingType, Type, TypeArgument, TypeProvider, TypesException,
 };
-use php2rust_doctrine_dbal::{
+use php2rs_doctrine_dbal::{
     Configuration, Connection, DriverManager, ParameterType, SchemaAssetsFilter,
     StaticServerVersionProvider, is_connection_class, new_connection,
 };
-use php2rust_doctrine_orm::run_now::run_now;
+use php2rs_doctrine_orm::run_now::run_now;
 use symfony_dependency_injection::container_interface::{ContainerProtected, InvalidBehavior};
 use symfony_dependency_injection::service_locator::ServiceLocator;
 use symfony_event_dispatcher::{
@@ -754,7 +752,7 @@ impl Driver for IdleConnectionDriver {
 
     fn get_database_platform<'a>(
         &'a self,
-        version_provider: &'a dyn php2rust_doctrine_dbal::ServerVersionProvider,
+        version_provider: &'a dyn php2rs_doctrine_dbal::ServerVersionProvider,
     ) -> BoxFuture<'a, Result<PlatformBox, Exception>> {
         self.parent.get_database_platform(version_provider)
     }

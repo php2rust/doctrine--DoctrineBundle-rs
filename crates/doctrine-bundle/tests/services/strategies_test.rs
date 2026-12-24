@@ -2,7 +2,7 @@
 //!
 //! Upstream: none
 
-use php_value::php_array;
+use php2rs_compatibility_tools::value::php_array;
 use symfony_dependency_injection::kernel::KernelInterface as _;
 use symfony_dependency_injection::service_object::initialize_lazy_object;
 use symfony_doctrine_bridge::form::values::ObjectManagerObject;

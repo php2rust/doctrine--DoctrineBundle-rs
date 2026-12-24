@@ -5,8 +5,10 @@
 //!
 //! Upstream: none
 
-use doctrine_bundle::attribute::{AsDbalType, AsDoctrineListener, AsEntityListener, AsMiddleware};
-use php_value::{PhpArray, Value, php_array};
+use php2rs_compatibility_tools::value::{PhpArray, Value, php_array};
+use php2rs_doctrine_doctrinebundle::attribute::{
+    AsDbalType, AsDoctrineListener, AsEntityListener, AsMiddleware,
+};
 use symfony_dependency_injection::Error;
 use symfony_dependency_injection::class_metadata::AttributeMetadata;
 

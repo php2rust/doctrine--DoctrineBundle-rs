@@ -18,13 +18,13 @@
 use std::fmt;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use php_value::{Key, PhpArray, PhpString, Thrown, Value};
-use php2rust_doctrine_dbal::logging::parameter_type_value;
-use php2rust_doctrine_dbal::platforms::{OraclePlatform, SQLServerPlatform, SQLitePlatform};
-use php2rust_doctrine_dbal::{
+use php2rs_compatibility_tools::value::{Key, PhpArray, PhpString, Thrown, Value};
+use php2rs_doctrine_dbal::logging::parameter_type_value;
+use php2rs_doctrine_dbal::platforms::{OraclePlatform, SQLServerPlatform, SQLitePlatform};
+use php2rs_doctrine_dbal::{
     Connection, Exception, ParameterType, ParameterTypes, WrapperParameterType,
 };
-use php2rust_doctrine_persistence::ManagerRegistry;
+use php2rs_doctrine_persistence::ManagerRegistry;
 use symfony_http_foundation::header_bag::ResponseHeaderBag;
 use symfony_http_foundation::response::Response;
 use symfony_http_kernel::exception::Throwable;

@@ -14,10 +14,10 @@
 
 use std::sync::Arc;
 
-use doctrine_bundle::mapping::class_metadata_factory::ClassMetadataFactory as BundleClassMetadataFactory;
-use php_value::{PhpArray, PhpObject as _, Thrown, Value, php_array};
-use php2rust_doctrine_orm::mapping::ClassMetadata as OrmClassMetadata;
-use php2rust_doctrine_orm::mapping::class_metadata_factory::{
+use php2rs_compatibility_tools::value::{PhpArray, PhpObject as _, Thrown, Value, php_array};
+use php2rs_doctrine_doctrinebundle::mapping::class_metadata_factory::ClassMetadataFactory as BundleClassMetadataFactory;
+use php2rs_doctrine_orm::mapping::ClassMetadata as OrmClassMetadata;
+use php2rs_doctrine_orm::mapping::class_metadata_factory::{
     ClassMetadataFactory as OrmClassMetadataFactory, ClassMetadataFactorySubclass,
     register_class_metadata_factory_class,
 };

@@ -22,8 +22,8 @@
 
 use std::sync::Arc;
 
-use php_value::{PhpArray, Thrown};
-use php2rust_doctrine_persistence::cache::ArrayCachePool;
+use php2rs_compatibility_tools::value::{PhpArray, Thrown};
+use php2rs_doctrine_persistence::cache::ArrayCachePool;
 use symfony_cache::{Exception, NullAdapter, PhpArrayAdapter};
 
 /// `AbstractPhpFileCacheWarmer::warmUp($cacheDir, $buildDir)`.

@@ -20,16 +20,17 @@
 use std::path::Path;
 use std::sync::{Arc, LazyLock};
 
-use doctrine_bundle::services;
-use doctrine_bundle::services::object::ServiceObject;
-use php_value::vectors::phpunit_equals;
-use php_value::{Key, PhpArray, PhpString, Thrown, Value};
-use php2rust_doctrine_dbal::Exception;
-use php2rust_doctrine_dbal::platforms::AbstractPlatform;
-use php2rust_doctrine_dbal::schema::TypeObject;
-use php2rust_doctrine_dbal::types::Type;
-use php2rust_doctrine_orm::mapping::ClassMetadataInfo;
-use php2rust_doctrine_orm::query::{FilterConstraint, SqlFilter, register_filter_class};
+use php2rs_compatibility_tools::value as php_value;
+use php2rs_compatibility_tools::value::vectors::phpunit_equals;
+use php2rs_compatibility_tools::value::{Key, PhpArray, PhpString, Thrown, Value};
+use php2rs_doctrine_dbal::Exception;
+use php2rs_doctrine_dbal::platforms::AbstractPlatform;
+use php2rs_doctrine_dbal::schema::TypeObject;
+use php2rs_doctrine_dbal::types::Type;
+use php2rs_doctrine_doctrinebundle::services;
+use php2rs_doctrine_doctrinebundle::services::object::ServiceObject;
+use php2rs_doctrine_orm::mapping::ClassMetadataInfo;
+use php2rs_doctrine_orm::query::{FilterConstraint, SqlFilter, register_filter_class};
 use symfony_dependency_injection::class_metadata::{ClassMetadata, ClassRegistry, MethodMetadata};
 use symfony_dependency_injection::service_locator::register_classes;
 use symfony_dependency_injection::{Definition, Reference};

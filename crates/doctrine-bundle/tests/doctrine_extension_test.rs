@@ -25,10 +25,10 @@
 use std::env;
 use std::sync::Arc;
 
-use doctrine_bundle::dependency_injection::DoctrineExtension;
-use doctrine_bundle::dependency_injection::compiler::entity_auto_discovery_pass;
-use php_value::version::version_compare;
-use php_value::{PhpArray, Value, php_array};
+use php2rs_compatibility_tools::value::version::version_compare;
+use php2rs_compatibility_tools::value::{PhpArray, Value, php_array};
+use php2rs_doctrine_doctrinebundle::dependency_injection::DoctrineExtension;
+use php2rs_doctrine_doctrinebundle::dependency_injection::compiler::entity_auto_discovery_pass;
 use rstest::rstest;
 use symfony_config::composer::get_version;
 use symfony_dependency_injection::class_metadata::{

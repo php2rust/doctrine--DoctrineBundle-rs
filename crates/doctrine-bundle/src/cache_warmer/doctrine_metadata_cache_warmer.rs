@@ -16,10 +16,10 @@ use std::fmt;
 use std::path::Path;
 use std::sync::Arc;
 
-use php_value::Thrown;
-use php2rust_doctrine_orm::entity_manager_interface::EntityManagerInterface;
-use php2rust_doctrine_persistence::cache::{ArrayCachePool, CacheItemPool};
-use php2rust_doctrine_persistence::mapping::AbstractClassMetadataFactory as _;
+use php2rs_compatibility_tools::value::Thrown;
+use php2rs_doctrine_orm::entity_manager_interface::EntityManagerInterface;
+use php2rs_doctrine_persistence::cache::{ArrayCachePool, CacheItemPool};
+use php2rs_doctrine_persistence::mapping::AbstractClassMetadataFactory as _;
 
 use super::base_cache_warmer;
 

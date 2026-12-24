@@ -9,13 +9,13 @@
 
 use std::sync::Arc;
 
-use php_value::json::decode_assoc;
-use php_value::{Handle, Object, PhpArray, Value, php_array};
-use php2rust_doctrine_dbal::ParameterTypes;
-use php2rust_doctrine_orm::entity_manager_interface::{EntityManagerInterface, entity_manager_of};
-use php2rust_doctrine_orm::exception::from_dbal;
-use php2rust_doctrine_orm::object::construct;
-use php2rust_doctrine_orm::run_now::run_now;
+use php2rs_compatibility_tools::value::json::decode_assoc;
+use php2rs_compatibility_tools::value::{Handle, Object, PhpArray, Value, php_array};
+use php2rs_doctrine_dbal::ParameterTypes;
+use php2rs_doctrine_orm::entity_manager_interface::{EntityManagerInterface, entity_manager_of};
+use php2rs_doctrine_orm::exception::from_dbal;
+use php2rs_doctrine_orm::object::construct;
+use php2rs_doctrine_orm::run_now::run_now;
 use symfony_dependency_injection::kernel::KernelInterface as _;
 use symfony_dependency_injection::service_object::{
     initialize_lazy_object, is_uninitialized_lazy_object,

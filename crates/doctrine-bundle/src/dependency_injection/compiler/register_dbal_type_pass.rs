@@ -10,9 +10,9 @@
 //!
 //! Upstream: doctrine/doctrine-bundle src/DependencyInjection/Compiler/RegisterDbalTypePass.php
 
-use php_value::{Key, PhpArray, Value, php_array};
-use php2rust_doctrine_dbal::Configuration;
-use php2rust_doctrine_dbal::types::{TypeProvider, TypeRegistry};
+use php2rs_compatibility_tools::value::{Key, PhpArray, Value, php_array};
+use php2rs_doctrine_dbal::Configuration;
+use php2rs_doctrine_dbal::types::{TypeProvider, TypeRegistry};
 use symfony_dependency_injection::class_metadata::{AttributeMetadata, Reflector};
 use symfony_dependency_injection::compiler::{CompilerPassInterface, ServiceLocatorTagPass};
 use symfony_dependency_injection::exception::ErrorKind;

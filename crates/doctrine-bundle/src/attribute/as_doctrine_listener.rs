@@ -5,7 +5,7 @@
 //!
 //! Upstream: doctrine/doctrine-bundle src/Attribute/AsDoctrineListener.php
 
-use php_value::Value;
+use php2rs_compatibility_tools::value::Value;
 use symfony_dependency_injection::Result;
 use symfony_dependency_injection::class_metadata::AttributeMetadata;
 

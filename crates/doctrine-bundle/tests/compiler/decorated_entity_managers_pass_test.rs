@@ -2,10 +2,10 @@
 //!
 //! Upstream: doctrine/doctrine-bundle tests/DependencyInjection/Compiler/DecoratedEntityManagersPassTest.php
 
-use doctrine_bundle::dependency_injection::compiler::DecoratedEntityManagersPass;
-use doctrine_bundle::services::registry;
-use php_value::object::StdClass;
-use php_value::{Value, php_array};
+use php2rs_compatibility_tools::value::object::StdClass;
+use php2rs_compatibility_tools::value::{Value, php_array};
+use php2rs_doctrine_doctrinebundle::dependency_injection::compiler::DecoratedEntityManagersPass;
+use php2rs_doctrine_doctrinebundle::services::registry;
 use symfony_dependency_injection::compiler::{CompilerPassInterface, DecoratorServicePass};
 use symfony_dependency_injection::{ContainerBuilder, InvalidBehavior, Reference};
 

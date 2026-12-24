@@ -5,7 +5,7 @@
 //!
 //! Upstream: doctrine/doctrine-bundle src/DependencyInjection/Compiler/IdGeneratorPass.php
 
-use php_value::{Key, PhpArray, Value};
+use php2rs_compatibility_tools::value::{Key, PhpArray, Value};
 use symfony_dependency_injection::compiler::{CompilerPassInterface, ServiceLocatorTagPass};
 use symfony_dependency_injection::{Alias, ContainerBuilder, InvalidBehavior, Reference, Result};
 

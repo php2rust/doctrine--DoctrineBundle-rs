@@ -22,7 +22,8 @@
 
 use std::sync::Arc;
 
-use php_value::{Thrown, Value};
+use php2rs_compatibility_tools::value as php_value;
+use php2rs_compatibility_tools::value::{Thrown, Value};
 use symfony_dependency_injection::compiler::{CompilerPassInterface, Pass, PassType};
 use symfony_dependency_injection::container_interface::{ContainerInterface, InvalidBehavior};
 use symfony_dependency_injection::exception::{Error, ErrorKind};

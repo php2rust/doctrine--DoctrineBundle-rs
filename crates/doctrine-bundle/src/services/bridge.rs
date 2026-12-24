@@ -14,9 +14,9 @@
 use std::rc::Rc;
 use std::sync::{Arc, OnceLock};
 
-use php_value::{PhpArray, Thrown, Value};
-use php2rust_doctrine_dbal::schema::TypeObject;
-use php2rust_doctrine_persistence::ManagerRegistry;
+use php2rs_compatibility_tools::value::{PhpArray, Thrown, Value};
+use php2rs_doctrine_dbal::schema::TypeObject;
+use php2rs_doctrine_persistence::ManagerRegistry;
 use symfony_console_dependency_injection::services::ValueResolverObject as ConsoleValueResolverObject;
 use symfony_dependency_injection::class_metadata::{
     ClassMetadata as DiClassMetadata, ClassRegistry,

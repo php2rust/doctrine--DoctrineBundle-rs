@@ -21,11 +21,11 @@
 
 use std::sync::{Arc, Once};
 
-use php_value::{Key, Thrown, Value};
-use php2rust_doctrine_orm::id::IdGenerator;
-use php2rust_doctrine_orm::mapping::ClassMetadata;
-use php2rust_doctrine_orm::mapping::class_metadata::GENERATOR_TYPE_CUSTOM;
-use php2rust_doctrine_orm::mapping::class_metadata_factory::{
+use php2rs_compatibility_tools::value::{Key, Thrown, Value};
+use php2rs_doctrine_orm::id::IdGenerator;
+use php2rs_doctrine_orm::mapping::ClassMetadata;
+use php2rs_doctrine_orm::mapping::class_metadata::GENERATOR_TYPE_CUSTOM;
+use php2rs_doctrine_orm::mapping::class_metadata_factory::{
     ClassMetadataFactory as BaseClassMetadataFactory, ClassMetadataFactorySubclass,
     register_class_metadata_factory_class,
 };

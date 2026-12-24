@@ -2,9 +2,9 @@
 //!
 //! Upstream: doctrine/doctrine-bundle tests/DependencyInjection/Compiler/EntityAutoDiscoveryPassTest.php
 
-use doctrine_bundle::dependency_injection::compiler::EntityAutoDiscoveryPass;
-use doctrine_bundle::dependency_injection::compiler::entity_auto_discovery_pass::TAG;
-use php_value::{Value, php_array};
+use php2rs_compatibility_tools::value::{Value, php_array};
+use php2rs_doctrine_doctrinebundle::dependency_injection::compiler::EntityAutoDiscoveryPass;
+use php2rs_doctrine_doctrinebundle::dependency_injection::compiler::entity_auto_discovery_pass::TAG;
 use symfony_dependency_injection::compiler::CompilerPassInterface;
 use symfony_dependency_injection::{ContainerBuilder, Definition};
 

@@ -1,0 +1,23 @@
+[package]
+name = "php2rust-doctrine-bundle"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+description = "The old name of php2rs-doctrine-doctrinebundle; use that crate instead"
+
+[lib]
+name = "doctrine_bundle"
+
+[features]
+lock = ["php2rs-doctrine-doctrinebundle/lock"]
+messenger = ["php2rs-doctrine-doctrinebundle/messenger"]
+security-bundle = ["php2rs-doctrine-doctrinebundle/security-bundle"]
+session = ["php2rs-doctrine-doctrinebundle/session"]
+web-profiler = ["php2rs-doctrine-doctrinebundle/web-profiler"]
+
+[dependencies]
+php2rs-doctrine-doctrinebundle = { path = "../crates/doctrine-bundle", default-features = false }
+
+[lints]
+workspace = true

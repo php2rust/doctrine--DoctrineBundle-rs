@@ -12,9 +12,9 @@
 
 use std::sync::{Arc, LazyLock};
 
-use doctrine_bundle::dependency_injection::DoctrineExtension;
-use doctrine_bundle::services;
-use php_value::{PhpArray, Value, php_array};
+use php2rs_compatibility_tools::value::{PhpArray, Value, php_array};
+use php2rs_doctrine_doctrinebundle::dependency_injection::DoctrineExtension;
+use php2rs_doctrine_doctrinebundle::services;
 use serde_json::Value as Json;
 use symfony_config::composer::set_installed_versions;
 use symfony_dependency_injection::class_metadata::{

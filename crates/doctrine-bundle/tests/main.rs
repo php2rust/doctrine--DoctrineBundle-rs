@@ -1,4 +1,4 @@
-//! Tests of php2rust-doctrine-bundle: the upstream tests, ported. One
+//! Tests of php2rs-doctrine-doctrinebundle: the upstream tests, ported. One
 //! binary; each `tests/*.rs` file is a module.
 //!
 //! Upstream: none

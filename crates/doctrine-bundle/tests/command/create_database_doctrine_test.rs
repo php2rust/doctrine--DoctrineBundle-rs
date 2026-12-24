@@ -10,9 +10,9 @@
 
 use std::sync::Arc;
 
-use doctrine_bundle::command::CreateDatabaseDoctrineCommand;
-use php_value::{PhpArray, Value};
-use php2rust_doctrine_dbal::Configuration;
+use php2rs_compatibility_tools::value::{PhpArray, Value};
+use php2rs_doctrine_dbal::Configuration;
+use php2rs_doctrine_doctrinebundle::command::CreateDatabaseDoctrineCommand;
 use symfony_console::tester::command_tester::{CommandTester, ExecuteOptions};
 
 use super::support::{StubSchemaManagerFactory, doctrine, find, input, temp_dir};

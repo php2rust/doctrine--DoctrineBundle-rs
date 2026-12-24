@@ -15,10 +15,10 @@
 use std::any::Any;
 use std::sync::Arc;
 
-use php_value::{PhpArray, Thrown, Value, php_array};
-use php2rust_doctrine_dbal::Connection;
-use php2rust_doctrine_dbal::schema::Schema;
-use php2rust_doctrine_persistence::ManagerRegistry;
+use php2rs_compatibility_tools::value::{PhpArray, Thrown, Value, php_array};
+use php2rs_doctrine_dbal::Connection;
+use php2rs_doctrine_dbal::schema::Schema;
+use php2rs_doctrine_persistence::ManagerRegistry;
 use symfony_clock::object::clock_of;
 use symfony_dependency_injection::class_metadata::{ClassMetadata, ClassRegistry, MethodMetadata};
 use symfony_dependency_injection::logger_object::logger_of;

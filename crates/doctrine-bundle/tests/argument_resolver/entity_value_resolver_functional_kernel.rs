@@ -17,12 +17,12 @@ use std::result::Result as StdResult;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use doctrine_bundle::DoctrineBundle;
-use doctrine_bundle::services::expression_language::{
+use php2rs_compatibility_tools::value::constants::Registry;
+use php2rs_compatibility_tools::value::{Handle, PhpArray, PhpString, Value, php_array};
+use php2rs_doctrine_doctrinebundle::DoctrineBundle;
+use php2rs_doctrine_doctrinebundle::services::expression_language::{
     SharedProvider, expression_function_provider,
 };
-use php_value::constants::Registry;
-use php_value::{Handle, PhpArray, PhpString, Value, php_array};
 use symfony_config::Error as ConfigError;
 use symfony_config::loader::LoaderInterface;
 use symfony_dependency_injection::class_metadata::{ClassMetadata, ClassRegistry};

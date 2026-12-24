@@ -22,12 +22,12 @@ use std::collections::HashMap;
 use std::fmt;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use php_value::Thrown;
-use php2rust_doctrine_orm::entity_manager_interface::EntityManagerInterface;
-use php2rust_doctrine_orm::entity_repository::EntityRepository;
-use php2rust_doctrine_orm::mapping::ClassMetadata;
-use php2rust_doctrine_orm::repository::RepositoryFactory;
-use php2rust_doctrine_persistence::php_reflection;
+use php2rs_compatibility_tools::value::Thrown;
+use php2rs_doctrine_orm::entity_manager_interface::EntityManagerInterface;
+use php2rs_doctrine_orm::entity_repository::EntityRepository;
+use php2rs_doctrine_orm::mapping::ClassMetadata;
+use php2rs_doctrine_orm::repository::RepositoryFactory;
+use php2rs_doctrine_persistence::php_reflection;
 use psr_container::ContainerInterface;
 use symfony_dependency_injection::class_metadata::{ClassRegistry, current_class_registry};
 

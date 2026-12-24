@@ -13,10 +13,10 @@
 
 use std::sync::{Arc, LazyLock};
 
-use php_value::{Thrown, Value};
-use php2rust_doctrine_dbal::Configuration;
-use php2rust_doctrine_dbal::schema::TypeObject;
-use php2rust_doctrine_dbal::types::{Type, TypeIterator, TypeProvider, TypesException};
+use php2rs_compatibility_tools::value::{Thrown, Value};
+use php2rs_doctrine_dbal::Configuration;
+use php2rs_doctrine_dbal::schema::TypeObject;
+use php2rs_doctrine_dbal::types::{Type, TypeIterator, TypeProvider, TypesException};
 use symfony_dependency_injection::service_locator::ServiceLocator;
 
 /// `TypeProviderGlobalFallback::$globalFallback`.

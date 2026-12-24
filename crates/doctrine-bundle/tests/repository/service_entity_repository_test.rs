@@ -16,20 +16,20 @@
 
 use std::sync::Arc;
 
-use doctrine_bundle::deprecations;
-use doctrine_bundle::repository::ServiceEntityRepository;
-use php_value::value::same_object;
-use php_value::{PhpArray, Value};
-use php2rust_doctrine_dbal::{DriverManager, LockMode};
-use php2rust_doctrine_orm::configuration::Configuration;
-use php2rust_doctrine_orm::entity_manager::EntityManager;
-use php2rust_doctrine_orm::entity_manager_interface::EntityManagerInterface;
-use php2rust_doctrine_orm::mapping::ClassMetadata;
-use php2rust_doctrine_orm::mapping::driver::AttributeDriver;
-use php2rust_doctrine_orm::object::{EntityObject, construct};
-use php2rust_doctrine_orm::run_now::run_now;
-use php2rust_doctrine_orm::tools::SchemaTool;
-use php2rust_doctrine_persistence::{ManagerRegistry, ObjectManager};
+use php2rs_compatibility_tools::value::value::same_object;
+use php2rs_compatibility_tools::value::{PhpArray, Value};
+use php2rs_doctrine_dbal::{DriverManager, LockMode};
+use php2rs_doctrine_doctrinebundle::deprecations;
+use php2rs_doctrine_doctrinebundle::repository::ServiceEntityRepository;
+use php2rs_doctrine_orm::configuration::Configuration;
+use php2rs_doctrine_orm::entity_manager::EntityManager;
+use php2rs_doctrine_orm::entity_manager_interface::EntityManagerInterface;
+use php2rs_doctrine_orm::mapping::ClassMetadata;
+use php2rs_doctrine_orm::mapping::driver::AttributeDriver;
+use php2rs_doctrine_orm::object::{EntityObject, construct};
+use php2rs_doctrine_orm::run_now::run_now;
+use php2rs_doctrine_orm::tools::SchemaTool;
+use php2rs_doctrine_persistence::{ManagerRegistry, ObjectManager};
 
 use crate::orm_fixtures::{self, ARTICLE};
 use crate::stub_entity_manager::{StubEntityManager, StubManagerRegistry};

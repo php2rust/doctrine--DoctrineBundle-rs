@@ -4,8 +4,8 @@
 //!
 //! Upstream: doctrine/doctrine-bundle tests/DependencyInjection/Compiler/MiddlewarePassTest.php
 
-use doctrine_bundle::dependency_injection::compiler::MiddlewaresPass;
-use php_value::{PhpArray, Value, php_array};
+use php2rs_compatibility_tools::value::{PhpArray, Value, php_array};
+use php2rs_doctrine_doctrinebundle::dependency_injection::compiler::MiddlewaresPass;
 use rstest::rstest;
 use symfony_dependency_injection::class_metadata::ClassMetadata;
 use symfony_dependency_injection::compiler::{Pass, PassType};

@@ -9,9 +9,9 @@
 
 use std::sync::Arc;
 
-use doctrine_bundle::config::{CONFIG_DIR, php_files};
-use doctrine_bundle::dependency_injection::compiler::RemoveLoggingMiddlewarePass;
-use php_value::{Value, php_array};
+use php2rs_compatibility_tools::value::{Value, php_array};
+use php2rs_doctrine_doctrinebundle::config::{CONFIG_DIR, php_files};
+use php2rs_doctrine_doctrinebundle::dependency_injection::compiler::RemoveLoggingMiddlewarePass;
 use symfony_config::FileLocator;
 use symfony_config::loader::LoaderInterface;
 use symfony_dependency_injection::compiler::{CompilerPassInterface, Pass, PassType};

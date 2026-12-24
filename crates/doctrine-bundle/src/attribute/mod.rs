@@ -17,7 +17,7 @@ pub use as_dbal_type::AsDbalType;
 pub use as_doctrine_listener::AsDoctrineListener;
 pub use as_entity_listener::AsEntityListener;
 pub use as_middleware::AsMiddleware;
-use php_value::{Key, PhpArray, Value};
+use php2rs_compatibility_tools::value::{Key, PhpArray, Value};
 use symfony_dependency_injection::class_metadata::AttributeMetadata;
 use symfony_dependency_injection::{Error, ErrorKind, Result};
 

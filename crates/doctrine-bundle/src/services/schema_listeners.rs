@@ -22,9 +22,9 @@
 use std::any::Any;
 use std::sync::Arc;
 
-use php_value::{PhpArray, Thrown, Value};
-use php2rust_doctrine_event_manager::{EventArgs, EventListener, ListenerError, undefined_method};
-use php2rust_doctrine_orm::tools::event::GenerateSchemaEventArgs;
+use php2rs_compatibility_tools::value::{PhpArray, Thrown, Value};
+use php2rs_doctrine_event_manager::{EventArgs, EventListener, ListenerError, undefined_method};
+use php2rs_doctrine_orm::tools::event::GenerateSchemaEventArgs;
 use symfony_cache::dependency_injection::doctrine_dbal_services;
 use symfony_cache::doctrine_dbal_adapter::{self, DoctrineDbalAdapterObject};
 use symfony_dependency_injection::argument::rewindable_generator::RewindableGenerator;

@@ -14,7 +14,7 @@
 
 use std::sync::{Arc, LazyLock};
 
-use php_value::Value;
+use php2rs_compatibility_tools::value::Value;
 use rstest::rstest;
 use symfony_config::FileLocator;
 use symfony_dependency_injection::loader::{

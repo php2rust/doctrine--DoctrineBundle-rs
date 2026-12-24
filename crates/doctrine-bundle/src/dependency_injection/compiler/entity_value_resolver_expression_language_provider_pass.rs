@@ -5,7 +5,7 @@
 //!
 //! Upstream: doctrine/doctrine-bundle src/DependencyInjection/Compiler/EntityValueResolverExpressionLanguageProviderPass.php
 
-use php_value::{PhpArray, Value};
+use php2rs_compatibility_tools::value::{PhpArray, Value};
 use symfony_dependency_injection::compiler::CompilerPassInterface;
 use symfony_dependency_injection::{ContainerBuilder, Reference, Result};
 

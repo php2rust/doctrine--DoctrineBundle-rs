@@ -15,7 +15,7 @@
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use php_value::{Key, PhpArray, Value, ops, path, php_array};
+use php2rs_compatibility_tools::value::{Key, PhpArray, Value, ops, path, php_array};
 use symfony_config::FileLocator;
 use symfony_config::definition::ConfigurationInterface;
 use symfony_config::loader::LoaderInterface;

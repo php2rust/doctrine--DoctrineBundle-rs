@@ -20,9 +20,9 @@ use std::thread::{self, Thread};
 pub use create_database_doctrine_command::CreateDatabaseDoctrineCommand;
 pub use doctrine_command::DoctrineCommand;
 pub use drop_database_doctrine_command::DropDatabaseDoctrineCommand;
-use php_value::{Key, PhpArray, Thrown, Value};
-use php2rust_doctrine_dbal::platforms::{PostgreSQL120Platform, PostgreSQLPlatform};
-use php2rust_doctrine_dbal::{Connection, Exception};
+use php2rs_compatibility_tools::value::{Key, PhpArray, Thrown, Value};
+use php2rs_doctrine_dbal::platforms::{PostgreSQL120Platform, PostgreSQLPlatform};
+use php2rs_doctrine_dbal::{Connection, Exception};
 use symfony_console::exception::{ConsoleError, Result};
 use symfony_console::input::input::Input;
 

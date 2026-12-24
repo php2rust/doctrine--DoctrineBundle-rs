@@ -11,20 +11,19 @@
 use std::any::Any;
 use std::sync::Arc;
 
-use doctrine_bundle::data_collector::DoctrineDataCollector;
-use doctrine_bundle::services::run_time_classes;
-use php_value::ops::to_int;
-use php_value::{Object, PhpArray, php_array};
-use php2rust_doctrine_orm::abstract_query::HYDRATE_OBJECT;
-use php2rust_doctrine_orm::cache::logging::{CacheLogger, CacheLoggerChain, StatisticsCacheLogger};
-use php2rust_doctrine_orm::cache::{DefaultRegion, FileLockRegion, Region};
-use php2rust_doctrine_orm::entity_manager_interface::EntityManagerInterface;
-use php2rust_doctrine_orm::mapping::class_metadata::{
-    CACHE_USAGE_READ_ONLY, CACHE_USAGE_READ_WRITE,
-};
-use php2rust_doctrine_orm::object::construct;
-use php2rust_doctrine_orm::run_now::run_now;
-use php2rust_doctrine_orm::tools::SchemaTool;
+use php2rs_compatibility_tools::value as php_value;
+use php2rs_compatibility_tools::value::ops::to_int;
+use php2rs_compatibility_tools::value::{Object, PhpArray, php_array};
+use php2rs_doctrine_doctrinebundle::data_collector::DoctrineDataCollector;
+use php2rs_doctrine_doctrinebundle::services::run_time_classes;
+use php2rs_doctrine_orm::abstract_query::HYDRATE_OBJECT;
+use php2rs_doctrine_orm::cache::logging::{CacheLogger, CacheLoggerChain, StatisticsCacheLogger};
+use php2rs_doctrine_orm::cache::{DefaultRegion, FileLockRegion, Region};
+use php2rs_doctrine_orm::entity_manager_interface::EntityManagerInterface;
+use php2rs_doctrine_orm::mapping::class_metadata::{CACHE_USAGE_READ_ONLY, CACHE_USAGE_READ_WRITE};
+use php2rs_doctrine_orm::object::construct;
+use php2rs_doctrine_orm::run_now::run_now;
+use php2rs_doctrine_orm::tools::SchemaTool;
 use serde_json::{Value as Json, json};
 use symfony_dependency_injection::compiler::{Pass, PassType};
 use symfony_dependency_injection::container_builder::ContainerBuilder;

@@ -11,11 +11,11 @@
 
 use std::sync::Arc;
 
-use php_value::object::StdClass;
-use php_value::{PhpArray, Value, php_array};
-use php2rust_doctrine_orm::entity_manager_interface::{EntityManagerInterface, entity_manager_of};
-use php2rust_doctrine_orm::object::construct;
-use php2rust_doctrine_orm::tools::SchemaTool;
+use php2rs_compatibility_tools::value::object::StdClass;
+use php2rs_compatibility_tools::value::{PhpArray, Value, php_array};
+use php2rs_doctrine_orm::entity_manager_interface::{EntityManagerInterface, entity_manager_of};
+use php2rs_doctrine_orm::object::construct;
+use php2rs_doctrine_orm::tools::SchemaTool;
 use symfony_dependency_injection::alias::Alias;
 use symfony_dependency_injection::class_metadata::ClassMetadata;
 use symfony_dependency_injection::kernel::KernelInterface as _;

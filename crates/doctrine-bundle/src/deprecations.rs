@@ -10,7 +10,7 @@
 
 use std::fmt::{self, Display};
 
-pub use php2rust_doctrine_deprecations::Deprecation;
+pub use php2rs_doctrine_deprecations::Deprecation;
 
 /// The message, built only when a backend uses it.
 struct Message<F>(F);

@@ -13,13 +13,13 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
-use doctrine_bundle::controller::{ProfilerController, ProfilerService};
-use doctrine_bundle::data_collector::DoctrineDataCollector;
-use php_value::object::StdClass;
-use php_value::{Key, PhpArray, Thrown, Value, php_array};
-use php2rust_doctrine_dbal::logging::parameter_type_value;
-use php2rust_doctrine_dbal::{Connection, DriverManager, ParameterType, ParameterTypes};
-use php2rust_doctrine_orm::run_now::run_now;
+use php2rs_compatibility_tools::value::object::StdClass;
+use php2rs_compatibility_tools::value::{Key, PhpArray, Thrown, Value, php_array};
+use php2rs_doctrine_dbal::logging::parameter_type_value;
+use php2rs_doctrine_dbal::{Connection, DriverManager, ParameterType, ParameterTypes};
+use php2rs_doctrine_doctrinebundle::controller::{ProfilerController, ProfilerService};
+use php2rs_doctrine_doctrinebundle::data_collector::DoctrineDataCollector;
+use php2rs_doctrine_orm::run_now::run_now;
 use symfony_doctrine_bridge::middleware::debug::{DebugDataHolder, Query};
 use symfony_http_foundation::request::Request;
 use symfony_http_foundation::response::Response;
