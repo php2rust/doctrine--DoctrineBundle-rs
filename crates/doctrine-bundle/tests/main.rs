@@ -87,6 +87,7 @@ mod services {
     mod expression_language_recorded;
     #[cfg(feature = "messenger")]
     mod messenger_test;
+    mod schema_listeners_test;
     #[cfg(feature = "security-bundle")]
     mod security_test;
     mod strategies_test;

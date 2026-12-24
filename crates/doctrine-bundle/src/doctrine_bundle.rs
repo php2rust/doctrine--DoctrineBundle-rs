@@ -136,6 +136,7 @@ impl BundleSubclass for DoctrineBundle {
         // installed.
         let mut classes = (*container.class_registry()).clone();
         classes.adopt_implementations(&services::run_time_classes());
+        services::schema_listeners::replace_connection_classes(&mut classes);
         container.set_class_registry(Arc::new(classes));
         // Rust only: the property accessor writes an entity's public
         // properties through the entity, which keeps them itself.

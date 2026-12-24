@@ -28,6 +28,7 @@ pub mod orm;
 pub mod property_info;
 pub mod registry;
 mod repository;
+pub mod schema_listeners;
 #[cfg(feature = "security-bundle")]
 pub mod security;
 
@@ -90,9 +91,7 @@ use self::dbal::{
     IdleConnectionMiddleware, MiddlewareService,
 };
 pub use self::object::ServiceObject;
-use self::orm::{
-    AttachEntityListeners, DriverObject, ListenerObject, ManagerConfigurator, SchemaListener,
-};
+use self::orm::{AttachEntityListeners, DriverObject, ListenerObject, ManagerConfigurator};
 use self::registry::{Registry, RegistryService};
 use crate::container::psr_container_of;
 use crate::controller::ProfilerController;
@@ -134,11 +133,6 @@ const REPOSITORY_FACTORY: &str =
     "Doctrine\\Bundle\\DoctrineBundle\\Repository\\ContainerRepositoryFactory";
 const MANAGER_CONFIGURATOR: &str = "Doctrine\\Bundle\\DoctrineBundle\\ManagerConfigurator";
 const ATTACH_ENTITY_LISTENERS: &str = "Doctrine\\ORM\\Tools\\AttachEntityListenersListener";
-const SCHEMA_LISTENERS: [&str; 3] = [
-    "Symfony\\Bridge\\Doctrine\\SchemaListener\\DoctrineDbalCacheAdapterSchemaListener",
-    "Symfony\\Bridge\\Doctrine\\SchemaListener\\RememberMeTokenProviderDoctrineSchemaListener",
-    "Symfony\\Bridge\\Doctrine\\SchemaListener\\LockStoreSchemaListener",
-];
 const ENTITY_MANAGER: &str = "Doctrine\\ORM\\EntityManager";
 const RESET_INTERFACE: &str = "Symfony\\Contracts\\Service\\ResetInterface";
 const EVENT_SUBSCRIBER_INTERFACE: &str =
@@ -1318,12 +1312,7 @@ fn register_listeners(registry: &mut ClassRegistry) {
         ))
     });
     register_resolve_target_entity_listener(registry);
-    for class in SCHEMA_LISTENERS {
-        add(registry, class, move |_| {
-            let listener: Arc<dyn EventListener> = Arc::new(SchemaListener(class));
-            Ok(ListenerObject::value(class, &[], listener))
-        });
-    }
+    schema_listeners::register_classes(registry);
     add(registry, dbal::IDLE_CONNECTION_LISTENER, |arguments| {
         let class = dbal::IDLE_CONNECTION_LISTENER;
         let expiries = required(

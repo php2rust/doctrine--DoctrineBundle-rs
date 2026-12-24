@@ -16,6 +16,9 @@ name = "integration"
 path = "tests/main.rs"
 
 [features]
+# The Doctrine DBAL lock store of a `lock.store` service and its table in
+# the ORM's schema (symfony/lock is in upstream's require-dev only).
+lock = ["dep:symfony-lock", "symfony-doctrine-bridge/lock"]
 # `config/messenger.php`'s services: the bridge's messenger middleware and
 # the Doctrine transport (symfony/messenger and symfony/doctrine-messenger
 # are in upstream's require-dev only).
@@ -30,8 +33,11 @@ messenger = [
 security-bundle = [
     "dep:symfony-security-bundle",
     "dep:symfony-security-core",
+    "dep:symfony-security-http",
     "symfony-doctrine-bridge/security-bundle",
 ]
+# The table of a `PdoSessionHandler` in the ORM's schema.
+session = ["symfony-doctrine-bridge/session"]
 # The profiler's panel, `Collector/db.html.twig`: its views extend
 # symfony/web-profiler-bundle's, which upstream's composer.json does not
 # require either.
@@ -55,8 +61,9 @@ php2rust-doctrine-persistence = { workspace = true }
 php2rust-doctrine-sql-formatter = { workspace = true }
 php2rust-regex = { workspace = true }
 psr-container = { workspace = true }
-# PhpArrayAdapter, for the metadata cache warmer.
-symfony-cache = { workspace = true }
+# PhpArrayAdapter, for the metadata cache warmer; the DoctrineDbalAdapter
+# pools and their schema listener.
+symfony-cache = { workspace = true, features = ["dependency-injection", "doctrine-dbal"] }
 symfony-config = { workspace = true }
 # The commands (src/Command).
 symfony-console = { workspace = true }
@@ -68,10 +75,13 @@ symfony-doctrine-messenger = { workspace = true, optional = true }
 symfony-messenger = { workspace = true, optional = true }
 symfony-security-bundle = { workspace = true, optional = true }
 symfony-security-core = { workspace = true, optional = true }
+symfony-security-http = { workspace = true, optional = true }
+symfony-lock = { workspace = true, optional = true, features = ["dependency-injection", "doctrine-dbal"] }
 # `console`: the console entity value resolver.
 # `security`: the remember-me token provider's schema listener
 # (`RememberMeTokenProviderDoctrineSchemaListener`).
-symfony-doctrine-bridge = { workspace = true, features = ["console", "security"] }
+# `cache`: the cache pools' schema listener.
+symfony-doctrine-bridge = { workspace = true, features = ["cache", "console", "security"] }
 symfony-event-dispatcher = { workspace = true }
 symfony-expression-language = { workspace = true }
 symfony-finder = { workspace = true }

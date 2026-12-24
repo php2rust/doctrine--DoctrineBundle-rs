@@ -994,24 +994,6 @@ impl EventListener for ResolveTargetEntities {
     }
 }
 
-/// A schema listener of the bridge without its stores: it adds no table.
-pub struct SchemaListener(pub &'static str);
-
-impl EventListener for SchemaListener {
-    fn call(&self, event_name: &str, _: &dyn EventArgs) -> Result<(), ListenerError> {
-        if event_name == "postGenerateSchema" {
-            return Ok(());
-        }
-        Err(php2rust_doctrine_event_manager::undefined_method(
-            self.0, event_name,
-        ))
-    }
-
-    fn class(&self) -> &str {
-        self.0
-    }
-}
-
 /// `ReflectionClass::isUninitializedLazyObject($object)` of a service: a
 /// lazy proxy not initialized yet, or the ORM's lazy ghost of an entity
 /// manager (`EntityManager::is_uninitialized_lazy_object()`).
