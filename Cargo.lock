@@ -1018,7 +1018,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -2376,7 +2376,7 @@ checksum = "743fb55ba31b18fb1ecef6bdc9aa2743314978ac084044301a7eee33fb99a20d"
 [[package]]
 name = "mysql"
 version = "28.0.4"
-source = "git+https://github.com/php2rust/doctrine--dbal-rs?branch=main#f5bf7a76d1aeba2f418dbb9076670e2a1ae4ce54"
+source = "git+https://github.com/php2rust/doctrine--dbal-rs?branch=main#8e4b6f84a337429b851cba38ece9bb615c4df351"
 dependencies = [
  "arc-swap",
  "bufstream",
@@ -2916,7 +2916,7 @@ dependencies = [
 [[package]]
 name = "php2rust-doctrine-dbal"
 version = "0.1.0"
-source = "git+https://github.com/php2rust/doctrine--dbal-rs?branch=main#f5bf7a76d1aeba2f418dbb9076670e2a1ae4ce54"
+source = "git+https://github.com/php2rust/doctrine--dbal-rs?branch=main#8e4b6f84a337429b851cba38ece9bb615c4df351"
 dependencies = [
  "bytes",
  "fallible-iterator 0.2.0",
@@ -2970,7 +2970,7 @@ dependencies = [
 [[package]]
 name = "php2rust-doctrine-orm"
 version = "0.1.0"
-source = "git+https://github.com/php2rust/doctrine--orm-rs?branch=main#a9f186579335b5ce1522da9cb09dad65ee77f434"
+source = "git+https://github.com/php2rust/doctrine--orm-rs?branch=main#8f9ebcb78a7729d9138f0f14c191a9a8225de97f"
 dependencies = [
  "md-5 0.11.0",
  "php2rust-doctrine-collections",
@@ -3737,7 +3737,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -4394,7 +4394,7 @@ dependencies = [
 [[package]]
 name = "symfony-doctrine-messenger"
 version = "0.1.0"
-source = "git+https://github.com/php2rust/symfony-rs?rev=08de598adbeb1d9e7fa1e36468bd7e28ea8624ef#08de598adbeb1d9e7fa1e36468bd7e28ea8624ef"
+source = "git+https://github.com/php2rust/symfony--symfony-rs?branch=main#e3414fc23c5c471e6a7e581ac74521582a934b67"
 dependencies = [
  "php2rust-doctrine-dbal",
  "php2rust-value",
@@ -4982,7 +4982,7 @@ dependencies = [
 [[package]]
 name = "symfony-security-bundle"
 version = "0.1.0"
-source = "git+https://github.com/php2rust/symfony-rs?rev=08de598adbeb1d9e7fa1e36468bd7e28ea8624ef#08de598adbeb1d9e7fa1e36468bd7e28ea8624ef"
+source = "git+https://github.com/php2rust/symfony--symfony-rs?branch=main#e3414fc23c5c471e6a7e581ac74521582a934b67"
 dependencies = [
  "php2rust-regex",
  "php2rust-twig",
@@ -5838,7 +5838,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
