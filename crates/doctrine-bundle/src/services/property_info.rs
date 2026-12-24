@@ -11,10 +11,10 @@
 
 use std::sync::{Arc, OnceLock};
 
-use php_value::Value;
-use php2rust_doctrine_orm::mapping::attributes::{MappingAttribute, class_attributes};
-use php2rust_doctrine_persistence::mapping::driver::MappingDriver;
-use php2rust_doctrine_persistence::php_reflection::class_exists;
+use php2rs_compatibility_tools::value::Value;
+use php2rs_doctrine_orm::mapping::attributes::{MappingAttribute, class_attributes};
+use php2rs_doctrine_persistence::mapping::driver::MappingDriver;
+use php2rs_doctrine_persistence::php_reflection::class_exists;
 use symfony_dependency_injection::service_object::initialize_lazy_object;
 use symfony_doctrine_bridge::container_aware_event_manager::ContainerAwareEventManager;
 use symfony_doctrine_bridge::form::values::ObjectManagerObject;

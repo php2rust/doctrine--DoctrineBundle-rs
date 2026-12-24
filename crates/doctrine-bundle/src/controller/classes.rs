@@ -12,7 +12,7 @@
 
 use std::sync::Arc;
 
-use php_value::{Handle, Thrown, Value, ops};
+use php2rs_compatibility_tools::value::{Handle, Thrown, Value, ops};
 use symfony_http_kernel::controller::{Controller, ControllerResult, Parameter};
 use symfony_http_kernel::controller_resolver::{Class, ClassRegistry, DeclarationError, Method};
 use symfony_http_kernel::exception::{PhpClass, PhpException, Throwable};

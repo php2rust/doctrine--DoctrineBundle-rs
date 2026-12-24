@@ -17,26 +17,26 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use php_value::{Object, PhpArray, Thrown, Value};
-use php2rust_doctrine_dbal::platforms::AbstractPlatform;
-use php2rust_doctrine_dbal::{Connection, LockMode};
-use php2rust_doctrine_event_manager::EventManagerInterface;
-use php2rust_doctrine_orm::cache::Cache;
-use php2rust_doctrine_orm::configuration::Configuration;
-use php2rust_doctrine_orm::entity_manager_interface::{
+use php2rs_compatibility_tools::value::{Object, PhpArray, Thrown, Value};
+use php2rs_doctrine_dbal::platforms::AbstractPlatform;
+use php2rs_doctrine_dbal::{Connection, LockMode};
+use php2rs_doctrine_event_manager::EventManagerInterface;
+use php2rs_doctrine_orm::cache::Cache;
+use php2rs_doctrine_orm::configuration::Configuration;
+use php2rs_doctrine_orm::entity_manager_interface::{
     BoxFuture, EntityManagerInterface, TransactionFunc, TransactionValue,
 };
-use php2rust_doctrine_orm::entity_repository::EntityRepository;
-use php2rust_doctrine_orm::internal::hydration::AbstractHydrator;
-use php2rust_doctrine_orm::mapping::class_metadata_factory::LazyPlatform;
-use php2rust_doctrine_orm::mapping::{ClassMetadata, ClassMetadataFactory};
-use php2rust_doctrine_orm::native_query::NativeQuery;
-use php2rust_doctrine_orm::proxy::ProxyFactory;
-use php2rust_doctrine_orm::query::context::QueryContext;
-use php2rust_doctrine_orm::query::{Expr, FilterCollection, Query, ResultSetMapping};
-use php2rust_doctrine_orm::query_builder::QueryBuilder;
-use php2rust_doctrine_orm::unit_of_work::UnitOfWork;
-use php2rust_doctrine_persistence::{
+use php2rs_doctrine_orm::entity_repository::EntityRepository;
+use php2rs_doctrine_orm::internal::hydration::AbstractHydrator;
+use php2rs_doctrine_orm::mapping::class_metadata_factory::LazyPlatform;
+use php2rs_doctrine_orm::mapping::{ClassMetadata, ClassMetadataFactory};
+use php2rs_doctrine_orm::native_query::NativeQuery;
+use php2rs_doctrine_orm::proxy::ProxyFactory;
+use php2rs_doctrine_orm::query::context::QueryContext;
+use php2rs_doctrine_orm::query::{Expr, FilterCollection, Query, ResultSetMapping};
+use php2rs_doctrine_orm::query_builder::QueryBuilder;
+use php2rs_doctrine_orm::unit_of_work::UnitOfWork;
+use php2rs_doctrine_persistence::{
     Connection as PersistenceConnection, ConnectionRegistry, ManagerRegistry, Managers,
     ObjectManager, ObjectRepository,
 };
@@ -90,7 +90,7 @@ impl StubEntityManager {
     }
 }
 
-php2rust_doctrine_orm::object_manager_through_interface!([] StubEntityManager);
+php2rs_doctrine_orm::object_manager_through_interface!([] StubEntityManager);
 
 impl EntityManagerInterface for StubEntityManager {
     fn as_object_manager(&self) -> &dyn ObjectManager {

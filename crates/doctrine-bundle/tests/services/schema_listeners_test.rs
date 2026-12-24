@@ -4,9 +4,9 @@
 //!
 //! Upstream: none
 
-use php_value::php_array;
-use php2rust_doctrine_orm::entity_manager_interface::entity_manager_of;
-use php2rust_doctrine_orm::tools::SchemaTool;
+use php2rs_compatibility_tools::value::php_array;
+use php2rs_doctrine_orm::entity_manager_interface::entity_manager_of;
+use php2rs_doctrine_orm::tools::SchemaTool;
 use symfony_dependency_injection::class_metadata::ClassMetadata;
 use symfony_dependency_injection::exception::Result;
 use symfony_dependency_injection::kernel::KernelInterface as _;
@@ -113,7 +113,7 @@ fn cache_pool_on_the_connection_has_its_table() {
 #[cfg(feature = "lock")]
 #[test]
 fn lock_store_on_the_connection_has_its_table() {
-    use php_value::{PhpArray, Value};
+    use php2rs_compatibility_tools::value::{PhpArray, Value};
 
     let tables = tables(|container| {
         for (id, connection) in [
@@ -142,7 +142,7 @@ fn lock_store_on_the_connection_has_its_table() {
 mod session {
     use std::sync::Arc;
 
-    use php_value::Value;
+    use php2rs_compatibility_tools::value::Value;
     use symfony_http_foundation::php_session::SessionHandler;
     use symfony_http_foundation::session::storage::handler::pdo_session_handler::{
         self, Options, PdoOrDsn, PdoSessionHandler,
@@ -201,7 +201,7 @@ mod session {
 mod security {
     use std::sync::Arc;
 
-    use php_value::{PhpArray, php_array};
+    use php2rs_compatibility_tools::value::{PhpArray, php_array};
     use symfony_dependency_injection::Reference;
     use symfony_dependency_injection::class_metadata::ClassRegistry;
     use symfony_security_bundle::services;

@@ -21,8 +21,8 @@
 use std::fmt;
 use std::sync::{Arc, PoisonError, RwLock};
 
-use php_value::constants::Registry;
-use php_value::{PhpArray, PhpObject, Thrown, Value};
+use php2rs_compatibility_tools::value::constants::Registry;
+use php2rs_compatibility_tools::value::{PhpArray, PhpObject, Thrown, Value};
 use symfony_dependency_injection::class_metadata::ClassRegistry;
 use symfony_doctrine_bridge::argument_resolver::entity_value_resolver::ExpressionEvaluator;
 use symfony_expression_language::expression_function::ExpressionFunctionProvider;

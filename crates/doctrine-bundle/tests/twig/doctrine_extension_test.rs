@@ -3,8 +3,8 @@
 //!
 //! Upstream: doctrine/doctrine-bundle tests/Twig/DoctrineExtensionTest.php
 
-use doctrine_bundle::twig::doctrine_extension::DoctrineExtension;
-use php_value::{PhpArray, PhpObject, PhpString, Value, php_array};
+use php2rs_compatibility_tools::value::{PhpArray, PhpObject, PhpString, Value, php_array};
+use php2rs_doctrine_doctrinebundle::twig::doctrine_extension::DoctrineExtension;
 
 /// `class DummyClass` (a `\Stringable` holding its string).
 #[derive(Debug)]

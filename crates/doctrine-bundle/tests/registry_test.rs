@@ -15,22 +15,22 @@
 
 use std::sync::Arc;
 
-use doctrine_bundle::services::dbal::{self, ConnectionFactory};
-use doctrine_bundle::services::object::ServiceObject;
-use doctrine_bundle::services::registry::{Registry, RegistryService, registry_of};
-use php_value::{Object, PhpArray, Thrown, Value, php_array};
-use php2rust_doctrine_dbal::{Configuration, Connection};
-use php2rust_doctrine_orm::decorator::{Decorated, EntityManagerDecorator};
-use php2rust_doctrine_orm::entity_manager_interface::{EntityManagerInterface, entity_manager_of};
-use php2rust_doctrine_orm::mapping::class_metadata_factory::{
+use php2rs_compatibility_tools::value::{Object, PhpArray, Thrown, Value, php_array};
+use php2rs_doctrine_dbal::{Configuration, Connection};
+use php2rs_doctrine_doctrinebundle::services::dbal::{self, ConnectionFactory};
+use php2rs_doctrine_doctrinebundle::services::object::ServiceObject;
+use php2rs_doctrine_doctrinebundle::services::registry::{Registry, RegistryService, registry_of};
+use php2rs_doctrine_orm::decorator::{Decorated, EntityManagerDecorator};
+use php2rs_doctrine_orm::entity_manager_interface::{EntityManagerInterface, entity_manager_of};
+use php2rs_doctrine_orm::mapping::class_metadata_factory::{
     ClassMetadataFactory as OrmClassMetadataFactory, ClassMetadataFactorySubclass,
     register_class_metadata_factory_class,
 };
-use php2rust_doctrine_orm::object::construct;
-use php2rust_doctrine_orm::php_view::ClassView;
-use php2rust_doctrine_orm::run_now::run_now;
-use php2rust_doctrine_persistence::mapping::{ClassMetadata, ClassMetadataFactory};
-use php2rust_doctrine_persistence::{
+use php2rs_doctrine_orm::object::construct;
+use php2rs_doctrine_orm::php_view::ClassView;
+use php2rs_doctrine_orm::run_now::run_now;
+use php2rs_doctrine_persistence::mapping::{ClassMetadata, ClassMetadataFactory};
+use php2rs_doctrine_persistence::{
     ConnectionRegistry, ManagerRegistry, ObjectManager, ObjectRepository,
 };
 use rstest::rstest;

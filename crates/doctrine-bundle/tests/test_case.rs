@@ -13,9 +13,9 @@
 use std::env;
 use std::sync::Arc;
 
-use doctrine_bundle::dependency_injection::DoctrineExtension;
-use doctrine_bundle::dependency_injection::compiler::RegisterDbalTypePass;
-use php_value::{PhpArray, php_array};
+use php2rs_compatibility_tools::value::{PhpArray, php_array};
+use php2rs_doctrine_doctrinebundle::dependency_injection::DoctrineExtension;
+use php2rs_doctrine_doctrinebundle::dependency_injection::compiler::RegisterDbalTypePass;
 use symfony_dependency_injection::compiler::{Pass, PassType, ResolveChildDefinitionsPass};
 use symfony_dependency_injection::extension::ExtensionInterface as _;
 use symfony_dependency_injection::{ContainerBuilder, Definition, ParameterBag};

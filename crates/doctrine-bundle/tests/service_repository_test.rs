@@ -17,12 +17,12 @@
 
 use std::sync::Arc;
 
-use doctrine_bundle::dependency_injection::compiler::{
+use php2rs_compatibility_tools::value::{Value, php_array};
+use php2rs_doctrine_doctrinebundle::dependency_injection::compiler::{
     RegisterDbalTypePass, ServiceRepositoryCompilerPass,
 };
-use doctrine_bundle::repository::{ServiceEntityRepository, repository_of};
-use doctrine_bundle::services::registry::registry_of;
-use php_value::{Value, php_array};
+use php2rs_doctrine_doctrinebundle::repository::{ServiceEntityRepository, repository_of};
+use php2rs_doctrine_doctrinebundle::services::registry::registry_of;
 use symfony_dependency_injection::alias::Alias;
 use symfony_dependency_injection::compiler::{Pass, PassType};
 use symfony_dependency_injection::service_object::initialize_lazy_object;

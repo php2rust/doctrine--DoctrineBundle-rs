@@ -19,15 +19,15 @@ use std::env;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use doctrine_bundle::dependency_injection::DoctrineExtension;
-use doctrine_bundle::dependency_injection::compiler::{
+use php2rs_compatibility_tools::value::{Key, PhpArray, Value, php_array};
+use php2rs_doctrine_doctrinebundle::dependency_injection::DoctrineExtension;
+use php2rs_doctrine_doctrinebundle::dependency_injection::compiler::{
     DbalSchemaFilterPass, EntityListenerPass, RegisterDbalTypePass,
 };
-use doctrine_bundle::services::dbal::ConnectionService;
-use doctrine_bundle::services::object::ServiceObject;
-use doctrine_bundle::services::orm::pool_class;
-use php_value::{Key, PhpArray, Value, php_array};
-use php2rust_doctrine_orm::entity_manager_interface::EntityManagerInterface;
+use php2rs_doctrine_doctrinebundle::services::dbal::ConnectionService;
+use php2rs_doctrine_doctrinebundle::services::object::ServiceObject;
+use php2rs_doctrine_doctrinebundle::services::orm::pool_class;
+use php2rs_doctrine_orm::entity_manager_interface::EntityManagerInterface;
 use symfony_dependency_injection::class_metadata::{ClassMetadata, MethodMetadata};
 use symfony_dependency_injection::compiler::{
     CompilerPassInterface, Pass, PassType, ResolveChildDefinitionsPass,

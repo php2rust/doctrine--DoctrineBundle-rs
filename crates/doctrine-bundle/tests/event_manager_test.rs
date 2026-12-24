@@ -15,11 +15,11 @@
 use std::mem;
 use std::sync::{Arc, Mutex};
 
-use doctrine_bundle::services::register_classes;
-use php2rust_doctrine_event_manager::{
+use php2rs_doctrine_doctrinebundle::services::register_classes;
+use php2rs_doctrine_event_manager::{
     EventArgs, EventListener, EventManagerInterface, ListenerError,
 };
-use php2rust_doctrine_orm::id::new_custom_generator;
+use php2rs_doctrine_orm::id::new_custom_generator;
 use symfony_dependency_injection::class_metadata::ClassRegistry;
 use symfony_doctrine_bridge::container_aware_event_manager::{
     ContainerAwareEventManager, InitialListener, ListenerLocator, ListenerRef,

@@ -10,11 +10,11 @@
 
 use std::sync::Arc;
 
-use doctrine_bundle::DoctrineBundle;
-use php_value::{PhpArray, Value, php_array};
-use php2rust_doctrine_dbal::ParameterTypes;
-use php2rust_doctrine_orm::exception::from_dbal;
-use php2rust_doctrine_orm::run_now::run_now;
+use php2rs_compatibility_tools::value::{PhpArray, Value, php_array};
+use php2rs_doctrine_dbal::ParameterTypes;
+use php2rs_doctrine_doctrinebundle::DoctrineBundle;
+use php2rs_doctrine_orm::exception::from_dbal;
+use php2rs_doctrine_orm::run_now::run_now;
 use symfony_config::composer::set_installed_versions;
 use symfony_dependency_injection::class_metadata::ClassMetadata;
 use symfony_dependency_injection::kernel::{BundleInterface as _, KernelInterface as _};

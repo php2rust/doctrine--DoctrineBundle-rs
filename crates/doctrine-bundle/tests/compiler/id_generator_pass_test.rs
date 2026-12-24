@@ -19,10 +19,12 @@
 
 use std::sync::Arc;
 
-use doctrine_bundle::dependency_injection::compiler::{IdGeneratorPass, RegisterDbalTypePass};
-use php_value::{Object, Thrown, Value, php_array};
-use php2rust_doctrine_orm::entity_manager_interface::EntityManagerInterface;
-use php2rust_doctrine_orm::id::{AbstractIdGenerator, IdGeneratorObject};
+use php2rs_compatibility_tools::value::{Object, Thrown, Value, php_array};
+use php2rs_doctrine_doctrinebundle::dependency_injection::compiler::{
+    IdGeneratorPass, RegisterDbalTypePass,
+};
+use php2rs_doctrine_orm::entity_manager_interface::EntityManagerInterface;
+use php2rs_doctrine_orm::id::{AbstractIdGenerator, IdGeneratorObject};
 use symfony_dependency_injection::compiler::{Pass, PassType};
 use symfony_dependency_injection::service_object::initialize_lazy_object;
 use symfony_dependency_injection::{ClassMetadata, InvalidBehavior, loader};

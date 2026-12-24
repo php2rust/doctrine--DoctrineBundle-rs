@@ -16,10 +16,10 @@
 use std::fmt;
 use std::sync::Arc;
 
-use php_value::Thrown;
-use php2rust_doctrine_orm::entity_manager_interface::{EntityManagerInterface, entity_manager_of};
-use php2rust_doctrine_orm::tools::console::EntityManagerProvider;
-use php2rust_doctrine_persistence::ManagerRegistry;
+use php2rs_compatibility_tools::value::Thrown;
+use php2rs_doctrine_orm::entity_manager_interface::{EntityManagerInterface, entity_manager_of};
+use php2rs_doctrine_orm::tools::console::EntityManagerProvider;
+use php2rs_doctrine_persistence::ManagerRegistry;
 use symfony_doctrine_bridge::form::values::ObjectManagerObject;
 
 /// `final class ManagerRegistryAwareEntityManagerProvider implements

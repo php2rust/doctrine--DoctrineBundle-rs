@@ -7,7 +7,7 @@
 
 use std::cmp::Reverse;
 
-use php_value::{Key, PhpArray, Value, ops};
+use php2rs_compatibility_tools::value::{Key, PhpArray, Value, ops};
 use symfony_dependency_injection::compiler::{CompilerPassInterface, ServiceLocatorTagPass};
 use symfony_dependency_injection::{ContainerBuilder, Definition, Error, Reference, Result};
 

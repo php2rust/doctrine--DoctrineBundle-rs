@@ -2,7 +2,7 @@
 //!
 //! The frames of the backtrace name Rust functions: the DBAL connection's
 //! `executeQuery()` is `execute_query()` of the type
-//! `php2rust_doctrine_dbal::Connection` (`std::any::type_name()`).
+//! `php2rs_doctrine_dbal::Connection` (`std::any::type_name()`).
 //!
 //! Upstream: doctrine/doctrine-bundle tests/Middleware/DebugMiddlewareTest.php
 
@@ -14,12 +14,12 @@
 use std::any::type_name;
 use std::sync::Arc;
 
-use doctrine_bundle::middleware::{BacktraceDebugDataHolder, DebugMiddleware};
-use php_value::ops::to_float;
-use php_value::{Key, PhpArray, Value};
-use php2rust_doctrine_dbal::schema::DefaultSchemaManagerFactory;
-use php2rust_doctrine_dbal::{Configuration, Connection, DriverManager, ParameterTypes};
-use php2rust_doctrine_orm::run_now::run_now;
+use php2rs_compatibility_tools::value::ops::to_float;
+use php2rs_compatibility_tools::value::{Key, PhpArray, Value};
+use php2rs_doctrine_dbal::schema::DefaultSchemaManagerFactory;
+use php2rs_doctrine_dbal::{Configuration, Connection, DriverManager, ParameterTypes};
+use php2rs_doctrine_doctrinebundle::middleware::{BacktraceDebugDataHolder, DebugMiddleware};
+use php2rs_doctrine_orm::run_now::run_now;
 
 /// `$record[$key] ?? null`.
 fn field(record: &Value, key: &str) -> Value {

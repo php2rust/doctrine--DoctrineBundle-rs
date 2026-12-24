@@ -21,9 +21,9 @@
 use std::fmt;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use php_value::{Object, Thrown, Value};
-use php2rust_doctrine_orm::mapping::entity_listener_resolver::EntityListenerResolver;
-use php2rust_doctrine_orm::object::EntityObject;
+use php2rs_compatibility_tools::value::{Object, Thrown, Value};
+use php2rs_doctrine_orm::mapping::entity_listener_resolver::EntityListenerResolver;
+use php2rs_doctrine_orm::object::EntityObject;
 use psr_container::ContainerInterface;
 
 use super::EntityListenerServiceResolver;

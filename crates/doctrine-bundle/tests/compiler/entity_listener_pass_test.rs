@@ -2,9 +2,9 @@
 //!
 //! Upstream: doctrine/doctrine-bundle tests/DependencyInjection/Compiler/EntityListenerPassTest.php
 
-use doctrine_bundle::dependency_injection::compiler::EntityListenerPass;
-use doctrine_bundle::mapping::ContainerEntityListenerResolver;
-use php_value::{PhpArray, Value, php_array};
+use php2rs_compatibility_tools::value::{PhpArray, Value, php_array};
+use php2rs_doctrine_doctrinebundle::dependency_injection::compiler::EntityListenerPass;
+use php2rs_doctrine_doctrinebundle::mapping::ContainerEntityListenerResolver;
 use rstest::rstest;
 use symfony_dependency_injection::ContainerBuilder;
 use symfony_dependency_injection::class_metadata::{ClassMetadata, MethodMetadata};

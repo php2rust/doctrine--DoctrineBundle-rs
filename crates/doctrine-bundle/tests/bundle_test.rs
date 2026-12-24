@@ -17,17 +17,19 @@
 
 use std::sync::Arc;
 
-use doctrine_bundle::DoctrineBundle;
-use doctrine_bundle::dependency_injection::compiler::{DbalSchemaFilterPass, RegisterDbalTypePass};
-use doctrine_bundle::services::dbal::ConnectionService;
-use doctrine_bundle::services::object::ServiceObject;
-use doctrine_bundle::services::registry::registry_of;
-use php_value::{PhpArray, Thrown, Value, php_array};
-use php2rust_doctrine_dbal::{Connection, Exception, ParameterTypes};
-use php2rust_doctrine_event_manager::{EventArgs, EventListener, ListenerError};
-use php2rust_doctrine_orm::entity_manager_interface::entity_manager_of;
-use php2rust_doctrine_orm::events::ON_CLEAR;
-use php2rust_doctrine_orm::run_now::run_now;
+use php2rs_compatibility_tools::value::{PhpArray, Thrown, Value, php_array};
+use php2rs_doctrine_dbal::{Connection, Exception, ParameterTypes};
+use php2rs_doctrine_doctrinebundle::DoctrineBundle;
+use php2rs_doctrine_doctrinebundle::dependency_injection::compiler::{
+    DbalSchemaFilterPass, RegisterDbalTypePass,
+};
+use php2rs_doctrine_doctrinebundle::services::dbal::ConnectionService;
+use php2rs_doctrine_doctrinebundle::services::object::ServiceObject;
+use php2rs_doctrine_doctrinebundle::services::registry::registry_of;
+use php2rs_doctrine_event_manager::{EventArgs, EventListener, ListenerError};
+use php2rs_doctrine_orm::entity_manager_interface::entity_manager_of;
+use php2rs_doctrine_orm::events::ON_CLEAR;
+use php2rs_doctrine_orm::run_now::run_now;
 use symfony_dependency_injection::container_builder::ContainerBuilder;
 use symfony_dependency_injection::container_interface::ContainerInterface;
 use symfony_dependency_injection::kernel::{BundleInterface as _, KernelInterface as _};

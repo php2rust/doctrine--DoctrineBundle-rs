@@ -20,18 +20,18 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, LazyLock};
 use std::{env, fs, process};
 
-use php_value::{PhpArray, PhpString, Thrown, Value};
-use php2rust_doctrine_dbal::driver::api::ExceptionConverter;
-use php2rust_doctrine_dbal::driver::{
+use php2rs_compatibility_tools::value::{PhpArray, PhpString, Thrown, Value};
+use php2rs_doctrine_dbal::driver::api::ExceptionConverter;
+use php2rs_doctrine_dbal::driver::{
     BoxFuture, Connection as DriverConnection, Driver, NativeConnection, PlatformBox,
     Result as DriverResult, Statement,
 };
-use php2rust_doctrine_dbal::platforms::DB2Platform;
-use php2rust_doctrine_dbal::schema::{DB2SchemaManager, SchemaManager, SchemaManagerFactory};
-use php2rust_doctrine_dbal::{
+use php2rs_doctrine_dbal::platforms::DB2Platform;
+use php2rs_doctrine_dbal::schema::{DB2SchemaManager, SchemaManager, SchemaManagerFactory};
+use php2rs_doctrine_dbal::{
     Configuration, Connection, DriverManager, Exception, Query, ServerVersionProvider,
 };
-use php2rust_doctrine_persistence::{
+use php2rs_doctrine_persistence::{
     Connection as PersistenceConnection, ConnectionRegistry, ManagerRegistry, Managers,
     ObjectManager, ObjectRepository,
 };

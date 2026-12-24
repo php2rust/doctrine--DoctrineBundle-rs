@@ -36,10 +36,10 @@ use std::any::Any;
 use std::fmt;
 use std::sync::Arc;
 
-use php_value::{Thrown, Value};
-use php2rust_doctrine_orm::entity_manager_interface::entity_manager_of;
-use php2rust_doctrine_persistence::mapping::driver::MappingDriver;
-use php2rust_doctrine_persistence::{
+use php2rs_compatibility_tools::value::{Thrown, Value};
+use php2rs_doctrine_orm::entity_manager_interface::entity_manager_of;
+use php2rs_doctrine_persistence::mapping::driver::MappingDriver;
+use php2rs_doctrine_persistence::{
     AbstractManagerRegistry, ConnectionRegistry, ManagerRegistry as ManagerRegistryInterface,
     ManagerRegistryState, Managers, ObjectManager, ObjectRepository, Service, php_reflection,
 };
@@ -326,13 +326,13 @@ impl ConnectionRegistry for RegistryService {
     fn get_connection(
         &self,
         name: Option<&str>,
-    ) -> Result<php2rust_doctrine_persistence::Connection, Thrown> {
+    ) -> Result<php2rs_doctrine_persistence::Connection, Thrown> {
         self.0.get_connection(name)
     }
 
     fn get_connections(
         &self,
-    ) -> Result<Vec<(String, php2rust_doctrine_persistence::Connection)>, Thrown> {
+    ) -> Result<Vec<(String, php2rs_doctrine_persistence::Connection)>, Thrown> {
         self.0.get_connections()
     }
 

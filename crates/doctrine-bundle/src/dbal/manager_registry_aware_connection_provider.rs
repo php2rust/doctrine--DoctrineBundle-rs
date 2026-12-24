@@ -16,10 +16,10 @@
 use std::fmt;
 use std::sync::Arc;
 
-use php_value::Thrown;
-use php2rust_doctrine_dbal::Connection;
-use php2rust_doctrine_dbal::tools::console::ConnectionProvider;
-use php2rust_doctrine_persistence::ManagerRegistry;
+use php2rs_compatibility_tools::value::Thrown;
+use php2rs_doctrine_dbal::Connection;
+use php2rs_doctrine_dbal::tools::console::ConnectionProvider;
+use php2rs_doctrine_persistence::ManagerRegistry;
 
 /// `class ManagerRegistryAwareConnectionProvider implements
 /// ConnectionProvider`.

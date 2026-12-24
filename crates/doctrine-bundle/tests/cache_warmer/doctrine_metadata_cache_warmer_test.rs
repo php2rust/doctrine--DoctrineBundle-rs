@@ -17,12 +17,12 @@ use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 use std::{env, fs};
 
-use doctrine_bundle::cache_warmer::DoctrineMetadataCacheWarmer;
-use php_value::php_array;
-use php2rust_doctrine_dbal::DriverManager;
-use php2rust_doctrine_orm::configuration::Configuration;
-use php2rust_doctrine_orm::entity_manager::EntityManager;
-use php2rust_doctrine_orm::mapping::driver::AttributeDriver;
+use php2rs_compatibility_tools::value::php_array;
+use php2rs_doctrine_dbal::DriverManager;
+use php2rs_doctrine_doctrinebundle::cache_warmer::DoctrineMetadataCacheWarmer;
+use php2rs_doctrine_orm::configuration::Configuration;
+use php2rs_doctrine_orm::entity_manager::EntityManager;
+use php2rs_doctrine_orm::mapping::driver::AttributeDriver;
 
 #[test]
 fn testWarmUpDumpsMetadataToThePhpArrayFile() {

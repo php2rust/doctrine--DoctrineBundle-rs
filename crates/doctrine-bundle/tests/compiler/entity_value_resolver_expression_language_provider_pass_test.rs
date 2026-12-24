@@ -2,9 +2,9 @@
 //!
 //! Upstream: doctrine/doctrine-bundle tests/DependencyInjection/Compiler/EntityValueResolverExpressionLanguageProviderPassTest.php
 
-use doctrine_bundle::dependency_injection::compiler::EntityValueResolverExpressionLanguageProviderPass;
-use doctrine_bundle::dependency_injection::compiler::entity_value_resolver_expression_language_provider_pass::EXPRESSION_LANGUAGE_PROVIDER_TAG;
-use php_value::{PhpArray, Value, php_array};
+use php2rs_doctrine_doctrinebundle::dependency_injection::compiler::EntityValueResolverExpressionLanguageProviderPass;
+use php2rs_doctrine_doctrinebundle::dependency_injection::compiler::entity_value_resolver_expression_language_provider_pass::EXPRESSION_LANGUAGE_PROVIDER_TAG;
+use php2rs_compatibility_tools::value::{PhpArray, Value, php_array};
 use symfony_dependency_injection::compiler::CompilerPassInterface;
 use symfony_dependency_injection::{ContainerBuilder, Reference};
 

@@ -4,7 +4,7 @@
 //! The DBAL port's schema assets filter gets the asset's name, so
 //! `__invoke()` takes the name (`$assetName->getName()` of an
 //! `AbstractAsset`). The pattern is PHP's (`preg_match()`, through
-//! php2rust-regex); an invalid pattern matches nothing, as
+//! `php2rs_compatibility_tools::regex`); an invalid pattern matches nothing, as
 //! `(bool) preg_match()` is `false` when the pattern does not compile.
 //!
 //! `DoctrineBundle` source copyright (c) Fabien Potencier, Doctrine Project;
@@ -12,7 +12,7 @@
 //!
 //! Upstream: doctrine/doctrine-bundle src/Dbal/RegexSchemaAssetFilter.php
 
-use php2rust_regex::Pcre;
+use php2rs_compatibility_tools::regex::Pcre;
 
 /// `class RegexSchemaAssetFilter`.
 #[derive(Debug)]

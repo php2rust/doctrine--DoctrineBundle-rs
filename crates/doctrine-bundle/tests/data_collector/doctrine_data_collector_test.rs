@@ -24,24 +24,24 @@ use std::any::Any;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use doctrine_bundle::data_collector::DoctrineDataCollector;
-use php_value::clock::{mock_at, usleep};
-use php_value::object::StdClass;
-use php_value::{Key, Object, PhpArray, Thrown, Value, php_array};
-use php2rust_doctrine_dbal::DriverManager;
-use php2rust_doctrine_event_manager::EventManager;
-use php2rust_doctrine_orm::configuration::Configuration;
-use php2rust_doctrine_orm::decorator::{Decorated, EntityManagerDecorator};
-use php2rust_doctrine_orm::entity_manager::EntityManager;
-use php2rust_doctrine_orm::entity_manager_interface::EntityManagerInterface;
-use php2rust_doctrine_orm::mapping::ClassMetadata;
-use php2rust_doctrine_orm::mapping::class_metadata_factory::{
+use php2rs_compatibility_tools::value::clock::{mock_at, usleep};
+use php2rs_compatibility_tools::value::object::StdClass;
+use php2rs_compatibility_tools::value::{Key, Object, PhpArray, Thrown, Value, php_array};
+use php2rs_doctrine_dbal::DriverManager;
+use php2rs_doctrine_doctrinebundle::data_collector::DoctrineDataCollector;
+use php2rs_doctrine_event_manager::EventManager;
+use php2rs_doctrine_orm::configuration::Configuration;
+use php2rs_doctrine_orm::decorator::{Decorated, EntityManagerDecorator};
+use php2rs_doctrine_orm::entity_manager::EntityManager;
+use php2rs_doctrine_orm::entity_manager_interface::EntityManagerInterface;
+use php2rs_doctrine_orm::mapping::ClassMetadata;
+use php2rs_doctrine_orm::mapping::class_metadata_factory::{
     ClassMetadataFactory as OrmClassMetadataFactory, ClassMetadataFactorySubclass,
 };
-use php2rust_doctrine_orm::mapping::driver::AttributeDriver;
-use php2rust_doctrine_orm::unit_of_work::{UnitOfWork, UnitOfWorkOverrides};
-use php2rust_doctrine_persistence::mapping::AbstractClassMetadataFactory as _;
-use php2rust_doctrine_persistence::{
+use php2rs_doctrine_orm::mapping::driver::AttributeDriver;
+use php2rs_doctrine_orm::unit_of_work::{UnitOfWork, UnitOfWorkOverrides};
+use php2rs_doctrine_persistence::mapping::AbstractClassMetadataFactory as _;
+use php2rs_doctrine_persistence::{
     ConnectionRegistry, ManagerRegistry, ObjectManager, ObjectRepository,
 };
 use symfony_dependency_injection::InvalidBehavior;

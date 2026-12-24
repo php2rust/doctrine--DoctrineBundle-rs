@@ -10,10 +10,10 @@
 
 use std::sync::Arc;
 
-use doctrine_bundle::command::DropDatabaseDoctrineCommand;
-use php_value::{PhpArray, Value};
-use php2rust_doctrine_dbal::schema::DefaultSchemaManagerFactory;
-use php2rust_doctrine_dbal::{Configuration, exception};
+use php2rs_compatibility_tools::value::{PhpArray, Value};
+use php2rs_doctrine_dbal::schema::DefaultSchemaManagerFactory;
+use php2rs_doctrine_dbal::{Configuration, exception};
+use php2rs_doctrine_doctrinebundle::command::DropDatabaseDoctrineCommand;
 use rstest::rstest;
 use symfony_console::exception::ConsoleError;
 use symfony_console::tester::command_tester::{CommandTester, ExecuteOptions};

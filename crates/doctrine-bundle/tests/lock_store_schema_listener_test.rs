@@ -4,7 +4,7 @@
 //!
 //! Upstream: doctrine/doctrine-bundle tests/LockStoreSchemaListenerTest.php
 
-use php_value::{PhpArray, php_array};
+use php2rs_compatibility_tools::value::{PhpArray, php_array};
 use rstest::rstest;
 use symfony_dependency_injection::alias::Alias;
 use symfony_dependency_injection::argument::IteratorArgument;

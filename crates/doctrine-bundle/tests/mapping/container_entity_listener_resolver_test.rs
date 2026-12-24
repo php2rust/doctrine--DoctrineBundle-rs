@@ -9,12 +9,14 @@
 
 use std::sync::Arc;
 
-use doctrine_bundle::mapping::{ContainerEntityListenerResolver, EntityListenerServiceResolver};
-use php_value::value::same_object;
-use php_value::{Object, Value};
-use php2rust_doctrine_orm::mapping::entity_listener_resolver::EntityListenerResolver;
-use php2rust_doctrine_orm::object::EntityObject;
-use php2rust_doctrine_persistence::php_reflection::{ClassInfo, register_class};
+use php2rs_compatibility_tools::value::value::same_object;
+use php2rs_compatibility_tools::value::{Object, Value};
+use php2rs_doctrine_doctrinebundle::mapping::{
+    ContainerEntityListenerResolver, EntityListenerServiceResolver,
+};
+use php2rs_doctrine_orm::mapping::entity_listener_resolver::EntityListenerResolver;
+use php2rs_doctrine_orm::object::EntityObject;
+use php2rs_doctrine_persistence::php_reflection::{ClassInfo, register_class};
 use symfony_dependency_injection::Container;
 
 /// `EntityListener1::class`.

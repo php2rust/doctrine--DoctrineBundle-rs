@@ -14,22 +14,22 @@
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use doctrine_bundle::DoctrineBundle;
-use doctrine_bundle::attribute::AsDbalType;
-use doctrine_bundle::dbal::TypeProviderGlobalFallback;
-use doctrine_bundle::dependency_injection::compiler::RegisterDbalTypePass;
-use doctrine_bundle::services::ServiceObject;
-use php_value::vectors::phpunit_equals;
-use php_value::{Key, PhpArray, PhpString, Thrown, Value, php_array};
-use php2rust_doctrine_dbal::platforms::AbstractPlatform;
-use php2rust_doctrine_dbal::schema::TypeObject;
-use php2rust_doctrine_dbal::types::{Type, TypeArgument, TypeProvider};
-use php2rust_doctrine_dbal::{Configuration, Connection, Exception, deprecations};
-use php2rust_doctrine_deprecations::Deprecation;
-use php2rust_doctrine_orm::entity_manager_interface::{EntityManagerInterface, entity_manager_of};
-use php2rust_doctrine_orm::object::{EntityObject, construct};
-use php2rust_doctrine_orm::run_now::run_now;
-use php2rust_doctrine_orm::tools::SchemaTool;
+use php2rs_compatibility_tools::value::vectors::phpunit_equals;
+use php2rs_compatibility_tools::value::{Key, PhpArray, PhpString, Thrown, Value, php_array};
+use php2rs_doctrine_dbal::platforms::AbstractPlatform;
+use php2rs_doctrine_dbal::schema::TypeObject;
+use php2rs_doctrine_dbal::types::{Type, TypeArgument, TypeProvider};
+use php2rs_doctrine_dbal::{Configuration, Connection, Exception, deprecations};
+use php2rs_doctrine_deprecations::Deprecation;
+use php2rs_doctrine_doctrinebundle::DoctrineBundle;
+use php2rs_doctrine_doctrinebundle::attribute::AsDbalType;
+use php2rs_doctrine_doctrinebundle::dbal::TypeProviderGlobalFallback;
+use php2rs_doctrine_doctrinebundle::dependency_injection::compiler::RegisterDbalTypePass;
+use php2rs_doctrine_doctrinebundle::services::ServiceObject;
+use php2rs_doctrine_orm::entity_manager_interface::{EntityManagerInterface, entity_manager_of};
+use php2rs_doctrine_orm::object::{EntityObject, construct};
+use php2rs_doctrine_orm::run_now::run_now;
+use php2rs_doctrine_orm::tools::SchemaTool;
 use symfony_clock::DatePoint;
 use symfony_clock::php::DateTimeZone;
 use symfony_dependency_injection::argument::ServiceClosureArgument;

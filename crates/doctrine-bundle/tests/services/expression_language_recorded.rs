@@ -10,10 +10,10 @@
 
 use std::sync::Arc;
 
-use doctrine_bundle::services::expression_language::{
+use php2rs_compatibility_tools::value::{PhpArray, PhpObject as _, PhpString, Value, php_array};
+use php2rs_doctrine_doctrinebundle::services::expression_language::{
     EXPRESSION_LANGUAGE, ExpressionLanguageService, SharedProvider, expression_function_provider,
 };
-use php_value::{PhpArray, PhpObject as _, PhpString, Value, php_array};
 use symfony_expression_language::expression_function::{
     ExpressionFunction, ExpressionFunctionProvider,
 };

@@ -9,7 +9,7 @@
 
 use std::sync::Once;
 
-use php2rust_doctrine_orm::object::{EntityObject, register_method, void_method};
+use php2rs_doctrine_orm::object::{EntityObject, register_method, void_method};
 use symfony_doctrine_bridge::test::recorded_classes;
 
 /// `Article::class` (tests/Repository/Fixtures/Article.php).

@@ -5,7 +5,7 @@
 //!
 //! Upstream: doctrine/doctrine-bundle config/middlewares.php
 
-use php_value::{PhpArray, Value, php_array};
+use php2rs_compatibility_tools::value::{PhpArray, Value, php_array};
 use symfony_dependency_injection::Result;
 use symfony_dependency_injection::loader::configurator::{ContainerConfigurator, service};
 

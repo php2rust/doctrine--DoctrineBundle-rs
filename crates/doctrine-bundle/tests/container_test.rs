@@ -13,9 +13,9 @@
 
 use std::sync::Arc;
 
-use doctrine_bundle::services::expression_language::ExpressionLanguageService;
-use php_value::{Value, php_array};
-use php2rust_doctrine_dbal::types::has_type;
+use php2rs_compatibility_tools::value::{Value, php_array};
+use php2rs_doctrine_dbal::types::has_type;
+use php2rs_doctrine_doctrinebundle::services::expression_language::ExpressionLanguageService;
 use symfony_dependency_injection::InvalidBehavior;
 use symfony_dependency_injection::kernel::KernelInterface as _;
 use symfony_dependency_injection::loader::{self, SharedContainer};

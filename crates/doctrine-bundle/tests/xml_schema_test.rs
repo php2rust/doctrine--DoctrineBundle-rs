@@ -10,7 +10,9 @@
 use std::fmt::Write as _;
 use std::fs;
 
-use php2rust_dom::{Document, LoadOptions, NodeId, load_xml, schema_validate_source};
+use php2rs_compatibility_tools::dom::{
+    Document, LoadOptions, NodeId, load_xml, schema_validate_source,
+};
 
 use crate::di_support::dir;
 

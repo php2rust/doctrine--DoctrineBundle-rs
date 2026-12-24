@@ -12,8 +12,8 @@ use std::any::Any;
 use std::fmt::Write as _;
 use std::str;
 
-use php_value::{Key, PhpArray, PhpString, Thrown, Value};
-use php2rust_doctrine_sql_formatter::{Highlight, HtmlHighlighter, NullHighlighter, SqlFormatter};
+use php2rs_compatibility_tools::value::{Key, PhpArray, PhpString, Thrown, Value};
+use php2rs_doctrine_sql_formatter::{Highlight, HtmlHighlighter, NullHighlighter, SqlFormatter};
 use symfony_var_dumper::cloner::data::Data;
 use twig::TwigCallable;
 use twig::error::Error;

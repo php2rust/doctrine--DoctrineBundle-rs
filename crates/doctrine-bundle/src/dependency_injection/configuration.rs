@@ -9,8 +9,8 @@
 //!
 //! Upstream: doctrine/doctrine-bundle src/DependencyInjection/Configuration.php
 
-use php_value::{Key, PhpArray, Value, php_array};
-use php2rust_doctrine_orm::mapping::class_metadata;
+use php2rs_compatibility_tools::value::{Key, PhpArray, Value, php_array};
+use php2rs_doctrine_orm::mapping::class_metadata;
 use symfony_config::definition::builder::{ArrayNodeDefinition, TreeBuilder};
 use symfony_config::{Class, ConfigurationInterface, Error};
 

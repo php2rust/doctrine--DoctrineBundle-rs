@@ -31,7 +31,7 @@
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use php_value::{Key, PhpArray, Value};
+use php2rs_compatibility_tools::value::{Key, PhpArray, Value};
 use symfony_doctrine_bridge::middleware::debug::{DebugDataHolder, Query};
 
 /// `class BacktraceDebugDataHolder extends DebugDataHolder`.

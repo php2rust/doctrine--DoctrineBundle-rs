@@ -8,9 +8,9 @@
 
 use std::sync::LazyLock;
 
-use doctrine_bundle::dependency_injection::configuration::Configuration;
-use php_value::Value;
-use php_value::vectors::{Outcome, base64, decode, outcome};
+use php2rs_compatibility_tools::value::Value;
+use php2rs_compatibility_tools::value::vectors::{Outcome, base64, decode, outcome};
+use php2rs_doctrine_doctrinebundle::dependency_injection::configuration::Configuration;
 use rstest::rstest;
 use serde_json::Value as Json;
 use symfony_config::Processor;

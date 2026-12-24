@@ -11,8 +11,8 @@
 //!
 //! Upstream: doctrine/doctrine-bundle src/DependencyInjection/Compiler/DoctrineOrmMappingsPass.php
 
-use php_value::{PhpArray, Value};
-use php2rust_doctrine_orm::mapping::driver::xml_driver::DEFAULT_FILE_EXTENSION;
+use php2rs_compatibility_tools::value::{PhpArray, Value};
+use php2rs_doctrine_orm::mapping::driver::xml_driver::DEFAULT_FILE_EXTENSION;
 use symfony_dependency_injection::compiler::CompilerPassInterface;
 use symfony_dependency_injection::{ContainerBuilder, Definition, Result};
 use symfony_doctrine_bridge::dependency_injection::compiler_pass::RegisterMappingsPass;

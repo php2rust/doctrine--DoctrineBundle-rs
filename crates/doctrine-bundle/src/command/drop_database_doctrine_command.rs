@@ -16,10 +16,10 @@ use std::fs;
 use std::path::Path;
 use std::sync::Arc;
 
-use php_value::{Key, Thrown, Value};
-use php2rust_doctrine_dbal::schema::{AbstractSchemaManager as _, SchemaManager};
-use php2rust_doctrine_dbal::{Connection, DriverManager};
-use php2rust_doctrine_persistence::ManagerRegistry;
+use php2rs_compatibility_tools::value::{Key, Thrown, Value};
+use php2rs_doctrine_dbal::schema::{AbstractSchemaManager as _, SchemaManager};
+use php2rs_doctrine_dbal::{Connection, DriverManager};
+use php2rs_doctrine_persistence::ManagerRegistry;
 use symfony_console::command::command::{Command, CommandHandler};
 use symfony_console::exception::{ConsoleError, Result};
 use symfony_console::input::SuggestedValues;

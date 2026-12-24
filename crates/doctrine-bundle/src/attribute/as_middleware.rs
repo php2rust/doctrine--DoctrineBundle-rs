@@ -5,7 +5,7 @@
 //!
 //! Upstream: doctrine/doctrine-bundle src/Attribute/AsMiddleware.php
 
-use php_value::PhpArray;
+use php2rs_compatibility_tools::value::PhpArray;
 use symfony_dependency_injection::Result;
 use symfony_dependency_injection::class_metadata::AttributeMetadata;
 

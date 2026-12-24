@@ -5,7 +5,7 @@
 //!
 //! Upstream: doctrine/doctrine-bundle src/DependencyInjection/Compiler/MiddlewaresPass.php
 
-use php_value::{Key, PhpArray, Value, ops};
+use php2rs_compatibility_tools::value::{Key, PhpArray, Value, ops};
 use symfony_dependency_injection::compiler::CompilerPassInterface;
 use symfony_dependency_injection::{ContainerBuilder, Definition, Reference, Result};
 

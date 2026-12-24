@@ -12,14 +12,14 @@
 
 use std::sync::Arc;
 
-use doctrine_bundle::dependency_injection::compiler::DoctrineOrmMappingsPass;
-use doctrine_bundle::services::orm::DriverObject;
-use doctrine_bundle::services::run_time_classes;
-use php_value::{Key, PhpArray, Thrown, Value, php_array};
-use php2rust_doctrine_orm::mapping::ClassMetadata;
-use php2rust_doctrine_orm::mapping::driver::AttributeDriver;
-use php2rust_doctrine_persistence::mapping::RuntimeReflectionService;
-use php2rust_doctrine_persistence::mapping::driver::{
+use php2rs_compatibility_tools::value::{Key, PhpArray, Thrown, Value, php_array};
+use php2rs_doctrine_doctrinebundle::dependency_injection::compiler::DoctrineOrmMappingsPass;
+use php2rs_doctrine_doctrinebundle::services::orm::DriverObject;
+use php2rs_doctrine_doctrinebundle::services::run_time_classes;
+use php2rs_doctrine_orm::mapping::ClassMetadata;
+use php2rs_doctrine_orm::mapping::driver::AttributeDriver;
+use php2rs_doctrine_persistence::mapping::RuntimeReflectionService;
+use php2rs_doctrine_persistence::mapping::driver::{
     Included, MappingDriverChain, register_mapping_file,
 };
 use serde_json::{Value as Json, json};

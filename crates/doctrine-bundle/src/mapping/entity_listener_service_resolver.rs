@@ -6,7 +6,7 @@
 //!
 //! Upstream: doctrine/doctrine-bundle src/Mapping/EntityListenerServiceResolver.php
 
-use php2rust_doctrine_orm::mapping::entity_listener_resolver::EntityListenerResolver;
+use php2rs_doctrine_orm::mapping::entity_listener_resolver::EntityListenerResolver;
 
 /// `interface EntityListenerServiceResolver extends EntityListenerResolver`.
 pub trait EntityListenerServiceResolver: EntityListenerResolver {

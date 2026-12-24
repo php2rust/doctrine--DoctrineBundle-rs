@@ -19,8 +19,8 @@ pub mod service_entity_repository;
 
 use std::sync::Arc;
 
-use php_value::{PhpArray, PhpObject, Thrown, Value};
-use php2rust_doctrine_orm::entity_repository::EntityRepository;
+use php2rs_compatibility_tools::value::{PhpArray, PhpObject, Thrown, Value};
+use php2rs_doctrine_orm::entity_repository::EntityRepository;
 
 pub use self::container_repository_factory::ContainerRepositoryFactory;
 pub use self::service_entity_repository::{

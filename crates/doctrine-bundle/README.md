@@ -1,6 +1,6 @@
 # DoctrineBundle
 
-Private workspace crate: a port of `doctrine/doctrine-bundle` 3.4.2 (`46774077`), the
+A port of `doctrine/doctrine-bundle` 3.4.2 (`46774077`), the
 version symfony/ux-live-component's test kernel installs. MIT; DoctrineBundle source
 and tests copyright Fabien Potencier, Doctrine Project. Unofficial, not affiliated
 with or endorsed by the Doctrine or Symfony projects.

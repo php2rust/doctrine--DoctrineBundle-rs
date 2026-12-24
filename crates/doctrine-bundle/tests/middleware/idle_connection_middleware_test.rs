@@ -12,9 +12,9 @@
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use doctrine_bundle::services::dbal::IdleConnectionMiddleware;
-use php2rust_doctrine_dbal::driver::middleware::Middleware;
-use php2rust_doctrine_dbal::driver::{Driver, pdo_sqlite};
+use php2rs_doctrine_dbal::driver::middleware::Middleware;
+use php2rs_doctrine_dbal::driver::{Driver, pdo_sqlite};
+use php2rs_doctrine_doctrinebundle::services::dbal::IdleConnectionMiddleware;
 
 /// `IdleConnectionDriver::class`.
 const IDLE_CONNECTION_DRIVER: &str =

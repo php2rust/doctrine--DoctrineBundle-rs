@@ -14,17 +14,17 @@
 
 use std::sync::Arc;
 
-use doctrine_bundle::repository::{
+use php2rs_compatibility_tools::value::{PhpArray, Value};
+use php2rs_doctrine_doctrinebundle::repository::{
     ContainerRepositoryFactory, SERVICE_ENTITY_REPOSITORY_INTERFACE,
 };
-use doctrine_bundle::services::classes::declare_class;
-use doctrine_bundle::services::orm::AttachEntityListeners;
-use doctrine_bundle::services::{ServiceObject, register_classes};
-use php_value::{PhpArray, Value};
-use php2rust_doctrine_orm::entity_manager_interface::EntityManagerInterface;
-use php2rust_doctrine_orm::mapping::ClassMetadata;
-use php2rust_doctrine_orm::repository::RepositoryFactory;
-use php2rust_doctrine_persistence::php_reflection::{self, ReflectionClass};
+use php2rs_doctrine_doctrinebundle::services::classes::declare_class;
+use php2rs_doctrine_doctrinebundle::services::orm::AttachEntityListeners;
+use php2rs_doctrine_doctrinebundle::services::{ServiceObject, register_classes};
+use php2rs_doctrine_orm::entity_manager_interface::EntityManagerInterface;
+use php2rs_doctrine_orm::mapping::ClassMetadata;
+use php2rs_doctrine_orm::repository::RepositoryFactory;
+use php2rs_doctrine_persistence::php_reflection::{self, ReflectionClass};
 use symfony_dependency_injection::class_metadata::{
     ClassMetadata as ClassReflection, ClassRegistry, MethodMetadata, ParameterMetadata,
     PropertyMetadata, Visibility, with_class_registry,

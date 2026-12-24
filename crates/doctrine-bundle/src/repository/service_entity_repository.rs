@@ -31,17 +31,17 @@
 use std::fmt;
 use std::sync::{Arc, Mutex, MutexGuard, Once, PoisonError};
 
-use php_value::{Object, PhpArray, PhpObject, Thrown, Value};
-use php2rust_doctrine_collections::Criteria;
-use php2rust_doctrine_dbal::LockMode;
-use php2rust_doctrine_orm::entity_manager_interface::{EntityManagerInterface, entity_manager_of};
-use php2rust_doctrine_orm::entity_repository::EntityRepository;
-use php2rust_doctrine_orm::lazy_criteria_collection::LazyCriteriaCollection;
-use php2rust_doctrine_orm::mapping::ClassMetadata;
-use php2rust_doctrine_orm::query::{Expr, ResultSetMappingBuilder};
-use php2rust_doctrine_orm::query_builder::QueryBuilder;
-use php2rust_doctrine_persistence::ManagerRegistry;
-use php2rust_doctrine_persistence::php_reflection::{self, ClassInfo, register_class};
+use php2rs_compatibility_tools::value::{Object, PhpArray, PhpObject, Thrown, Value};
+use php2rs_doctrine_collections::Criteria;
+use php2rs_doctrine_dbal::LockMode;
+use php2rs_doctrine_orm::entity_manager_interface::{EntityManagerInterface, entity_manager_of};
+use php2rs_doctrine_orm::entity_repository::EntityRepository;
+use php2rs_doctrine_orm::lazy_criteria_collection::LazyCriteriaCollection;
+use php2rs_doctrine_orm::mapping::ClassMetadata;
+use php2rs_doctrine_orm::query::{Expr, ResultSetMappingBuilder};
+use php2rs_doctrine_orm::query_builder::QueryBuilder;
+use php2rs_doctrine_persistence::ManagerRegistry;
+use php2rs_doctrine_persistence::php_reflection::{self, ClassInfo, register_class};
 
 use crate::deprecations;
 

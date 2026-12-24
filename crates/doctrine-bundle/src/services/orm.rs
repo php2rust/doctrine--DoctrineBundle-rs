@@ -26,34 +26,33 @@ use std::any::Any;
 use std::ptr;
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
-use php_value::ops::to_int;
-use php_value::{PhpArray, PhpObject, Thrown, Value};
-use php2rust_doctrine_event_manager::{
+use php2rs_compatibility_tools::value as php_value;
+use php2rs_compatibility_tools::value::ops::to_int;
+use php2rs_compatibility_tools::value::{PhpArray, PhpObject, Thrown, Value};
+use php2rs_doctrine_event_manager::{
     EventArgs, EventListener, EventManagerInterface, ListenerError,
 };
-use php2rust_doctrine_orm::cache::logging::{CacheLogger, CacheLoggerChain};
-use php2rust_doctrine_orm::cache::pool::{ArrayAdapter, CacheItemPool};
-use php2rust_doctrine_orm::cache::{
-    CacheConfiguration, CacheFactory, Region, RegionsConfiguration,
-};
-use php2rust_doctrine_orm::configuration::Configuration;
-use php2rust_doctrine_orm::entity_manager::EntityManager;
-use php2rust_doctrine_orm::entity_manager_interface::EntityManagerInterface;
-use php2rust_doctrine_orm::event::{LoadClassMetadataEventArgs, OnClassMetadataNotFoundEventArgs};
-use php2rust_doctrine_orm::mapping::ClassMetadata as OrmClassMetadata;
-use php2rust_doctrine_orm::mapping::class_metadata::{GENERATOR_TYPE_CUSTOM, GENERATOR_TYPE_NONE};
-use php2rust_doctrine_orm::mapping::driver::attribute_driver::Paths;
-use php2rust_doctrine_orm::mapping::driver::{AttributeDriver, XmlDriver};
-use php2rust_doctrine_orm::mapping::entity_listener_resolver::EntityListenerResolver;
-use php2rust_doctrine_orm::mapping::naming_strategy::NamingStrategy;
-use php2rust_doctrine_orm::mapping::quote_strategy::QuoteStrategy;
-use php2rust_doctrine_orm::mapping::typed_field_mapper::TypedFieldMapper;
-use php2rust_doctrine_orm::query::SqlFilter;
-use php2rust_doctrine_orm::repository::RepositoryFactory;
-use php2rust_doctrine_orm::tools::ResolveTargetEntityListener;
-use php2rust_doctrine_orm::tools::attach_entity_listeners_listener::AttachEntityListenersListener;
-use php2rust_doctrine_persistence::mapping::ClassMetadata;
-use php2rust_doctrine_persistence::mapping::driver::{
+use php2rs_doctrine_orm::cache::logging::{CacheLogger, CacheLoggerChain};
+use php2rs_doctrine_orm::cache::pool::{ArrayAdapter, CacheItemPool};
+use php2rs_doctrine_orm::cache::{CacheConfiguration, CacheFactory, Region, RegionsConfiguration};
+use php2rs_doctrine_orm::configuration::Configuration;
+use php2rs_doctrine_orm::entity_manager::EntityManager;
+use php2rs_doctrine_orm::entity_manager_interface::EntityManagerInterface;
+use php2rs_doctrine_orm::event::{LoadClassMetadataEventArgs, OnClassMetadataNotFoundEventArgs};
+use php2rs_doctrine_orm::mapping::ClassMetadata as OrmClassMetadata;
+use php2rs_doctrine_orm::mapping::class_metadata::{GENERATOR_TYPE_CUSTOM, GENERATOR_TYPE_NONE};
+use php2rs_doctrine_orm::mapping::driver::attribute_driver::Paths;
+use php2rs_doctrine_orm::mapping::driver::{AttributeDriver, XmlDriver};
+use php2rs_doctrine_orm::mapping::entity_listener_resolver::EntityListenerResolver;
+use php2rs_doctrine_orm::mapping::naming_strategy::NamingStrategy;
+use php2rs_doctrine_orm::mapping::quote_strategy::QuoteStrategy;
+use php2rs_doctrine_orm::mapping::typed_field_mapper::TypedFieldMapper;
+use php2rs_doctrine_orm::query::SqlFilter;
+use php2rs_doctrine_orm::repository::RepositoryFactory;
+use php2rs_doctrine_orm::tools::ResolveTargetEntityListener;
+use php2rs_doctrine_orm::tools::attach_entity_listeners_listener::AttachEntityListenersListener;
+use php2rs_doctrine_persistence::mapping::ClassMetadata;
+use php2rs_doctrine_persistence::mapping::driver::{
     ClassLocator, ClassNames, FileDriver, FileDriverLocator, FileLocator, MappingDriver,
     MappingDriverChain, PHPDriver, StaticPHPDriver, StaticPHPDriverPaths, SymfonyFileLocator,
 };
@@ -960,7 +959,7 @@ impl AttachEntityListeners {
 impl EventListener for AttachEntityListeners {
     fn call(&self, event_name: &str, event_args: &dyn EventArgs) -> Result<(), ListenerError> {
         if event_name != "loadClassMetadata" {
-            return Err(php2rust_doctrine_event_manager::undefined_method(
+            return Err(php2rs_doctrine_event_manager::undefined_method(
                 self.class(),
                 event_name,
             ));
@@ -1053,7 +1052,7 @@ impl EventListener for ResolveTargetEntities {
                 }
                 Ok(())
             }
-            _ => Err(php2rust_doctrine_event_manager::undefined_method(
+            _ => Err(php2rs_doctrine_event_manager::undefined_method(
                 self.class(),
                 event_name,
             )),
@@ -1080,7 +1079,7 @@ pub fn is_uninitialized_lazy_object(object: &Value) -> bool {
 /// (`EntityManager::new_lazy_ghost()`). Its initializer runs the
 /// container's `initializer` on it.
 pub fn entity_manager_ghost(
-    connection: Arc<php2rust_doctrine_dbal::Connection>,
+    connection: Arc<php2rs_doctrine_dbal::Connection>,
     config: &Configuration,
     event_manager: Option<Arc<dyn EventManagerInterface>>,
     initializer: GhostInitializer,
@@ -1095,22 +1094,22 @@ pub fn entity_manager_ghost(
             let Some(em) = ghost.get().and_then(Weak::upgrade) else {
                 return Ok(());
             };
-            let manager: Arc<dyn php2rust_doctrine_persistence::ObjectManager> = em;
+            let manager: Arc<dyn php2rs_doctrine_persistence::ObjectManager> = em;
             initializer(&ObjectManagerObject::value(&manager)).map_err(to_thrown)
         }),
     )?;
     let _ = this.set(Arc::downgrade(&em));
-    let manager: Arc<dyn php2rust_doctrine_persistence::ObjectManager> = em;
+    let manager: Arc<dyn php2rs_doctrine_persistence::ObjectManager> = em;
     Ok(ObjectManagerObject::value(&manager))
 }
 
 /// `new EntityManager($conn, $config, $eventManager)`.
 pub fn entity_manager(
-    connection: Arc<php2rust_doctrine_dbal::Connection>,
+    connection: Arc<php2rs_doctrine_dbal::Connection>,
     config: &Configuration,
     event_manager: Option<Arc<dyn EventManagerInterface>>,
 ) -> Result<Value, Thrown> {
     let em = EntityManager::create(connection, config.clone(), event_manager)?;
-    let manager: Arc<dyn php2rust_doctrine_persistence::ObjectManager> = em;
+    let manager: Arc<dyn php2rs_doctrine_persistence::ObjectManager> = em;
     Ok(ObjectManagerObject::value(&manager))
 }

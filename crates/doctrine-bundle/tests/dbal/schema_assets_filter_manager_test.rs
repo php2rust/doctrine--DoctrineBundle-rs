@@ -2,7 +2,7 @@
 //!
 //! Upstream: doctrine/doctrine-bundle tests/Dbal/SchemaAssetsFilterManagerTest.php
 
-use doctrine_bundle::dbal::{RegexSchemaAssetFilter, SchemaAssetsFilterManager};
+use php2rs_doctrine_doctrinebundle::dbal::{RegexSchemaAssetFilter, SchemaAssetsFilterManager};
 
 #[test]
 fn testInvoke() {

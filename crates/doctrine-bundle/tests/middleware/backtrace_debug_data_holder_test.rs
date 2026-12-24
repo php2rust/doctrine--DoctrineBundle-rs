@@ -8,8 +8,8 @@
 
 use std::any::type_name;
 
-use doctrine_bundle::middleware::BacktraceDebugDataHolder;
-use php_value::{Key, PhpArray, Value};
+use php2rs_compatibility_tools::value::{Key, PhpArray, Value};
+use php2rs_doctrine_doctrinebundle::middleware::BacktraceDebugDataHolder;
 use symfony_doctrine_bridge::middleware::debug::Query;
 
 /// `$array[$key] ?? []` of an array.

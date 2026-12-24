@@ -25,11 +25,11 @@
 use std::fmt;
 use std::sync::Arc;
 
-use php_value::ops::to_int;
-use php_value::{Object, PhpArray, PhpObject, Thrown, Value};
-use php2rust_doctrine_orm::entity_repository::EntityRepository;
-use php2rust_doctrine_orm::run_now::run_now;
-use php2rust_doctrine_persistence::ObjectRepository;
+use php2rs_compatibility_tools::value::ops::to_int;
+use php2rs_compatibility_tools::value::{Object, PhpArray, PhpObject, Thrown, Value};
+use php2rs_doctrine_orm::entity_repository::EntityRepository;
+use php2rs_doctrine_orm::run_now::run_now;
+use php2rs_doctrine_persistence::ObjectRepository;
 use symfony_doctrine_bridge::form::values::{EntityRepositoryObject, ObjectRepositoryObject};
 
 /// The methods of `ObjectRepository`.

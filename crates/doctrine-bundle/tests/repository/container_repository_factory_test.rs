@@ -18,16 +18,16 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use doctrine_bundle::repository::{
+use php2rs_compatibility_tools::value::object::StdClass;
+use php2rs_compatibility_tools::value::{PhpArray, Thrown, Value};
+use php2rs_doctrine_doctrinebundle::repository::{
     ContainerRepositoryFactory, RepositoryObject, SERVICE_ENTITY_REPOSITORY_INTERFACE,
 };
-use php_value::object::StdClass;
-use php_value::{PhpArray, Thrown, Value};
-use php2rust_doctrine_orm::entity_manager_interface::EntityManagerInterface;
-use php2rust_doctrine_orm::entity_repository::EntityRepository;
-use php2rust_doctrine_orm::mapping::ClassMetadata;
-use php2rust_doctrine_orm::repository::RepositoryFactory;
-use php2rust_doctrine_persistence::php_reflection::{ClassInfo, register_class};
+use php2rs_doctrine_orm::entity_manager_interface::EntityManagerInterface;
+use php2rs_doctrine_orm::entity_repository::EntityRepository;
+use php2rs_doctrine_orm::mapping::ClassMetadata;
+use php2rs_doctrine_orm::repository::RepositoryFactory;
+use php2rs_doctrine_persistence::php_reflection::{ClassInfo, register_class};
 use symfony_dependency_injection::Container;
 
 use crate::stub_entity_manager::StubEntityManager;

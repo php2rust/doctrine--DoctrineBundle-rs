@@ -1,15 +1,19 @@
 [package]
-name = "php2rust-doctrine-bundle"
-version = "0.1.0"
+name = "php2rs-doctrine-doctrinebundle"
+# This crate's own version, then the version of doctrine/doctrine-bundle it ports.
+version = "0.1.0+3.4.2"
 edition = "2024"
 license = "MIT"
+# Not published before the owner's decision.
 publish = false
-description = "Port of doctrine/doctrine-bundle"
+description = "Port of doctrine/doctrine-bundle to Rust, with the behaviour of the PHP package"
+repository = "https://github.com/php2rust/doctrine--DoctrineBundle-rs"
+homepage = "https://www.php2rust.io/"
+readme = "README.md"
+keywords = ["php", "php2rust", "doctrine", "doctrine-bundle"]
+include = ["/build.rs", "/resources", "/src", "/README.md", "/LICENSE*"]
 # The integration tests build as one binary (tests/main.rs).
 autotests = false
-
-[lib]
-name = "doctrine_bundle"
 
 [[test]]
 name = "integration"
@@ -49,17 +53,16 @@ web-profiler = [
 
 [dependencies]
 backtrace = { workspace = true }
-php-value = { workspace = true }
-php2rust-doctrine-collections = { workspace = true }
+php2rs-compatibility-tools = { workspace = true, features = ["regex", "value"] }
+php2rs-doctrine-collections = { workspace = true }
 # `console`: `dbal:run-sql`.
-php2rust-doctrine-dbal = { workspace = true, features = ["console"] }
-php2rust-doctrine-deprecations = { workspace = true }
-php2rust-doctrine-event-manager = { workspace = true }
+php2rs-doctrine-dbal = { workspace = true, features = ["console"] }
+php2rs-doctrine-deprecations = { workspace = true }
+php2rs-doctrine-event-manager = { workspace = true }
 # The ORM console commands, `config/orm.php`'s `console.command` services.
-php2rust-doctrine-orm = { workspace = true, features = ["console"] }
-php2rust-doctrine-persistence = { workspace = true }
-php2rust-doctrine-sql-formatter = { workspace = true }
-php2rust-regex = { workspace = true }
+php2rs-doctrine-orm = { workspace = true, features = ["console"] }
+php2rs-doctrine-persistence = { workspace = true }
+php2rs-doctrine-sql-formatter = { workspace = true }
 psr-container = { workspace = true }
 # PhpArrayAdapter, for the metadata cache warmer; the DoctrineDbalAdapter
 # pools and their schema listener.
@@ -107,11 +110,10 @@ symfony-twig-bridge = { workspace = true, optional = true }
 symfony-web-profiler-bundle = { workspace = true, optional = true }
 
 [dev-dependencies]
-php-value = { workspace = true, features = ["vectors"] }
+php2rs-compatibility-tools = { workspace = true, features = ["dom", "value", "vectors"] }
 # ConnectionFactoryTest creates pdo_mysql connections (no query is run).
-php2rust-doctrine-dbal = { workspace = true, features = ["pdo_mysql"] }
+php2rs-doctrine-dbal = { workspace = true, features = ["pdo_mysql"] }
 # XMLSchemaTest's DOMDocument.
-php2rust-dom = { workspace = true }
 rstest = { workspace = true }
 serde_json = { workspace = true }
 # YamlReferenceDumper, for the recorded reference dumps.

@@ -25,16 +25,16 @@
 use std::fmt;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use php_value::{Key, PhpArray, PhpString, Value};
-use php2rust_doctrine_dbal::driver::api::ExceptionConverter;
-use php2rust_doctrine_dbal::driver::middleware::{
+use php2rs_compatibility_tools::value::{Key, PhpArray, PhpString, Value};
+use php2rs_doctrine_dbal::driver::api::ExceptionConverter;
+use php2rs_doctrine_dbal::driver::middleware::{
     AbstractConnectionMiddleware, AbstractDriverMiddleware, AbstractStatementMiddleware, Middleware,
 };
-use php2rust_doctrine_dbal::driver::{
+use php2rs_doctrine_dbal::driver::{
     BoxFuture, Connection as DriverConnection, Driver, NativeConnection, PlatformBox,
     Result as DriverResult, Statement as DriverStatement,
 };
-use php2rust_doctrine_dbal::{Exception, ParameterType, ServerVersionProvider};
+use php2rs_doctrine_dbal::{Exception, ParameterType, ServerVersionProvider};
 use symfony_doctrine_bridge::middleware::debug::Middleware as DebugDriverMiddleware;
 use symfony_stopwatch::Stopwatch;
 

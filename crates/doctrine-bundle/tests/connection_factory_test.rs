@@ -15,15 +15,15 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, Ordering};
 
-use doctrine_bundle::services::dbal::ConnectionFactory;
-use php_value::{Key, PhpArray, PhpString, Value, php_array};
-use php2rust_doctrine_dbal::platforms::AbstractPlatform;
-use php2rust_doctrine_dbal::schema::{DefaultSchemaManagerFactory, TypeObject};
-use php2rust_doctrine_dbal::types::{Type, get_type, has_type};
-use php2rust_doctrine_dbal::{
+use php2rs_compatibility_tools::value::{Key, PhpArray, PhpString, Value, php_array};
+use php2rs_doctrine_dbal::platforms::AbstractPlatform;
+use php2rs_doctrine_dbal::schema::{DefaultSchemaManagerFactory, TypeObject};
+use php2rs_doctrine_dbal::types::{Type, get_type, has_type};
+use php2rs_doctrine_dbal::{
     Configuration, Connection, Exception, WrapperClass, deprecations, register_wrapper_class,
 };
-use php2rust_doctrine_deprecations::Deprecation;
+use php2rs_doctrine_deprecations::Deprecation;
+use php2rs_doctrine_doctrinebundle::services::dbal::ConnectionFactory;
 use symfony_dependency_injection::service_locator::{LocatorEntry, ServiceLocator};
 
 /// `ConnectionFactoryConfigType::class`.

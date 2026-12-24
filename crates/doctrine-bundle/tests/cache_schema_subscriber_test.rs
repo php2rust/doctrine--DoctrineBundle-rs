@@ -6,8 +6,8 @@
 //!
 //! Upstream: doctrine/doctrine-bundle tests/CacheSchemaSubscriberTest.php
 
-use doctrine_bundle::dependency_injection::compiler::CacheSchemaSubscriberPass;
-use php_value::{PhpArray, Value, php_array};
+use php2rs_compatibility_tools::value::{PhpArray, Value, php_array};
+use php2rs_doctrine_doctrinebundle::dependency_injection::compiler::CacheSchemaSubscriberPass;
 use symfony_dependency_injection::Reference;
 use symfony_dependency_injection::alias::Alias;
 use symfony_dependency_injection::compiler::{Pass, PassType};

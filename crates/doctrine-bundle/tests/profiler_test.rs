@@ -13,12 +13,12 @@
 use std::rc::Rc;
 use std::sync::Arc;
 
-use doctrine_bundle::data_collector::DoctrineDataCollector;
-use doctrine_bundle::twig::doctrine_extension::DoctrineExtension;
-use doctrine_bundle::views;
-use php_value::html::html_entity_decode;
-use php_value::{Handle, PhpArray, PhpString, Value, php_array};
-use php2rust_doctrine_dbal::{Connection, DriverManager};
+use php2rs_compatibility_tools::value::html::html_entity_decode;
+use php2rs_compatibility_tools::value::{Handle, PhpArray, PhpString, Value, php_array};
+use php2rs_doctrine_dbal::{Connection, DriverManager};
+use php2rs_doctrine_doctrinebundle::data_collector::DoctrineDataCollector;
+use php2rs_doctrine_doctrinebundle::twig::doctrine_extension::DoctrineExtension;
+use php2rs_doctrine_doctrinebundle::views;
 use symfony_doctrine_bridge::middleware::debug::{DebugDataHolder, Query};
 use symfony_http_foundation::request::{Parameters, Request};
 use symfony_http_foundation::request_object::RequestObject;
