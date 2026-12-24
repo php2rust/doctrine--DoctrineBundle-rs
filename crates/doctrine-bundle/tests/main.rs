@@ -84,6 +84,7 @@ mod repository {
     mod service_entity_repository_test;
 }
 mod services {
+    mod application_test;
     mod expression_language_recorded;
     #[cfg(feature = "messenger")]
     mod messenger_test;

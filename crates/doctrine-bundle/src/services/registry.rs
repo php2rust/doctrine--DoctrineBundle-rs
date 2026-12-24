@@ -36,7 +36,7 @@ use std::any::Any;
 use std::fmt;
 use std::sync::Arc;
 
-use php2rs_compatibility_tools::value::{Thrown, Value};
+use php2rs_compatibility_tools::value::{PhpArray, Thrown, Value};
 use php2rs_doctrine_orm::entity_manager_interface::entity_manager_of;
 use php2rs_doctrine_persistence::mapping::driver::MappingDriver;
 use php2rs_doctrine_persistence::{
@@ -57,6 +57,8 @@ use symfony_doctrine_bridge::manager_registry_object::{ManagerRegistryObject, Me
 
 use super::dbal::ConnectionService;
 use super::object::ServiceObject;
+use super::repository::repository_value;
+use super::string;
 
 /// `Doctrine\Persistence\Proxy`.
 const PROXY: &str = "Doctrine\\Persistence\\Proxy";
@@ -393,12 +395,112 @@ impl ManagerRegistryInterface for RegistryService {
     }
 }
 
-/// The registry service: a `ManagerRegistryObject` with `reset()`.
+/// A method of the registry that PHP code calls.
+type RegistryMethod = fn(&RegistryService, &[Value]) -> Result<Value, Thrown>;
+
+/// `$name = null`.
+fn optional_name(arguments: &[Value], index: usize) -> Option<String> {
+    let name = arguments.get(index).filter(|name| !name.is_null());
+    name.map(string)
+}
+
+fn names(names: Vec<(String, String)>) -> Value {
+    names
+        .into_iter()
+        .map(|(name, id)| (name, Value::from(id)))
+        .collect::<PhpArray>()
+        .into()
+}
+
+impl RegistryService {
+    /// `getConnection($name)`: the container's connection object.
+    fn connection(&self, name: Option<&str>) -> Result<Value, Thrown> {
+        // the error for a name that does not exist
+        self.get_connection(name)?;
+        let name = name.map_or_else(|| self.get_default_connection_name(), str::to_owned);
+        let names = self.get_connection_names();
+        let id = names.into_iter().find(|(known, _)| *known == name);
+        let id = id.map_or_default(|(_, id)| id);
+        self.0
+            .container
+            .get(&id, InvalidBehavior::Exception)
+            .map(Option::unwrap_or_default)
+            .map_err(|e| Thrown::new(e.class(), e.message(), e.code()))
+    }
+}
+
+/// The methods of `ManagerRegistry` and `ConnectionRegistry`
+/// (`ManagerRegistryObject` has `getManagerForClass()`), and `reset()`.
+const METHODS: &[(&str, RegistryMethod)] = &[
+    ("reset", |registry, _| {
+        registry.0.reset().map(|()| Value::Null)
+    }),
+    ("getDefaultConnectionName", |registry, _| {
+        Ok(registry.get_default_connection_name().into())
+    }),
+    ("getConnection", |registry, arguments| {
+        registry.connection(optional_name(arguments, 0).as_deref())
+    }),
+    ("getConnections", |registry, _| {
+        let mut connections = PhpArray::new();
+        for (name, _) in registry.get_connection_names() {
+            let connection = registry.connection(Some(&name))?;
+            connections.insert(name, connection);
+        }
+        Ok(connections.into())
+    }),
+    ("getConnectionNames", |registry, _| {
+        Ok(names(registry.get_connection_names()))
+    }),
+    ("getDefaultManagerName", |registry, _| {
+        Ok(registry.get_default_manager_name().into())
+    }),
+    ("getManager", |registry, arguments| {
+        registry
+            .get_manager(optional_name(arguments, 0).as_deref())
+            .map(|manager| ObjectManagerObject::value(&manager))
+    }),
+    ("getManagers", |registry, _| {
+        let managers = registry.get_managers()?;
+        Ok(managers
+            .into_iter()
+            .map(|(name, manager)| (name, ObjectManagerObject::value(&manager)))
+            .collect::<PhpArray>()
+            .into())
+    }),
+    ("getManagerNames", |registry, _| {
+        Ok(names(registry.get_manager_names()))
+    }),
+    ("resetManager", |registry, arguments| {
+        registry
+            .reset_manager(optional_name(arguments, 0).as_deref())
+            .map(|manager| ObjectManagerObject::value(&manager))
+    }),
+    ("getRepository", |registry, arguments| {
+        let class = arguments.first().map_or_default(string);
+        let manager = match optional_name(arguments, 1) {
+            Some(name) => registry.get_manager(Some(&name))?,
+            // `$this->getManagerForClass($class) ?? $this->getManager()`
+            None => match registry.get_manager_for_class(&class)? {
+                Some(manager) => manager,
+                None => registry.get_manager(None)?,
+            },
+        };
+        repository_value(&manager, &class)
+    }),
+];
+
+/// The registry service: a `ManagerRegistryObject` with the methods that
+/// PHP code calls (the factory `[service('doctrine'), 'getManager']`).
 #[must_use]
 pub fn value(registry: Arc<RegistryService>) -> Value {
-    let reset = Arc::clone(&registry);
-    let reset: Method = Arc::new(move |_| reset.0.reset().map(|()| Value::Null));
-    ManagerRegistryObject::value(CLASS, INTERFACES, registry, vec![("reset", reset)])
+    let methods = METHODS.iter().map(|&(name, method)| {
+        let registry = Arc::clone(&registry);
+        let method: Method = Arc::new(move |arguments| method(&registry, arguments));
+        (name, method)
+    });
+    let methods = methods.collect();
+    ManagerRegistryObject::value(CLASS, INTERFACES, registry, methods)
 }
 
 /// The registry, as the `ManagerRegistry` the bridge's services take.

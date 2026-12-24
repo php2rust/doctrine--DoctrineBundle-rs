@@ -332,7 +332,12 @@ impl TestKernel {
 
     /// `$kernel->boot()`: the kernel, booted.
     pub fn boot(self) -> Arc<AppKernel<Self>> {
-        let kernel = Kernel::create("test", true, self).expect("new TestKernel()");
+        self.boot_with_debug(true)
+    }
+
+    /// The kernel with the debug mode `debug`, booted.
+    pub fn boot_with_debug(self, debug: bool) -> Arc<AppKernel<Self>> {
+        let kernel = Kernel::create("test", debug, self).expect("new TestKernel()");
         kernel.boot().expect("boot()");
         kernel
     }
