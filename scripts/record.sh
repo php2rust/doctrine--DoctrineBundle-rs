@@ -14,7 +14,7 @@
 # upstream/oracle-vendor-messenger/, and the functional target
 # oracle/functional/composer.json, in upstream/oracle-vendor-functional/.
 #
-# Targets: configuration, extension, functional, kernel, mappings-pass, messenger, orm-fixtures
+# Targets: configuration, extension, functional, kernel, mappings-pass, messenger, orm-fixtures, second-level-cache
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
@@ -68,5 +68,6 @@ case "$target" in
     mappings-pass) record mappings_pass mappings_pass.json ;;
     messenger) record messenger messenger.json ;;
     orm-fixtures) record orm_fixtures orm_fixtures.json ;;
+    second-level-cache) record second_level_cache second_level_cache.json ;;
     *) echo "unknown target: $target" >&2; exit 2 ;;
 esac

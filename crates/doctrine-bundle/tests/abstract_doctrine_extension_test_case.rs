@@ -494,11 +494,13 @@ pub trait AbstractDoctrineExtensionTestCase {
         assert_equals(ENTITY_MANAGER, class(&def), "");
 
         let arguments = def.arguments();
+        assert!(is_reference(&at(&arguments, 0)));
         assert_equals(
             "doctrine.dbal.conn1_connection",
             reference_id(&at(&arguments, 0)),
             "",
         );
+        assert!(is_reference(&at(&arguments, 1)));
         assert_equals(
             "doctrine.orm.em1_configuration",
             reference_id(&at(&arguments, 1)),
@@ -522,11 +524,13 @@ pub trait AbstractDoctrineExtensionTestCase {
         assert_equals(ENTITY_MANAGER, class(&def), "");
 
         let arguments = def.arguments();
+        assert!(is_reference(&at(&arguments, 0)));
         assert_equals(
             "doctrine.dbal.conn2_connection",
             reference_id(&at(&arguments, 0)),
             "",
         );
+        assert!(is_reference(&at(&arguments, 1)));
         assert_equals(
             "doctrine.orm.em2_configuration",
             reference_id(&at(&arguments, 1)),

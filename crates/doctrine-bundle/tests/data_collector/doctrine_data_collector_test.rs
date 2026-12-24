@@ -22,6 +22,7 @@
 
 use std::any::Any;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use doctrine_bundle::data_collector::DoctrineDataCollector;
 use php_value::clock::{mock_at, usleep};
@@ -165,6 +166,8 @@ fn create_collector_with(
 struct StubClassMetadataFactory {
     loaded_metadata: Vec<Arc<ClassMetadata>>,
     metadata_for: Option<String>,
+    /// The calls of `getLoadedMetadata()`.
+    calls: Arc<AtomicUsize>,
 }
 
 impl ClassMetadataFactorySubclass for StubClassMetadataFactory {
@@ -197,6 +200,7 @@ impl ClassMetadataFactorySubclass for StubClassMetadataFactory {
         &self,
         _this: &OrmClassMetadataFactory,
     ) -> Vec<(String, Arc<ClassMetadata>)> {
+        self.calls.fetch_add(1, Ordering::SeqCst);
         self.loaded_metadata
             .iter()
             .enumerate()
@@ -265,6 +269,19 @@ impl EntityManagerDecorator for StubbedEntityManager {
     }
 }
 
+/// An entity manager whose `getMetadataFactory()` must not be called.
+struct NoMetadataFactory(Arc<dyn EntityManagerInterface>);
+
+impl EntityManagerDecorator for NoMetadataFactory {
+    fn wrapped(&self) -> &Arc<dyn EntityManagerInterface> {
+        &self.0
+    }
+
+    fn get_metadata_factory(&self) -> &Arc<OrmClassMetadataFactory> {
+        panic!("getMetadataFactory() was not expected to be called.")
+    }
+}
+
 /// `new stdClass()`.
 fn std_class() -> Object {
     match StdClass::object(PhpArray::new()) {
@@ -309,7 +326,8 @@ fn list(array: &PhpArray, key: &str) -> Vec<Value> {
 
 #[test]
 fn testDoesNotCollectEntities() {
-    let manager: Arc<dyn ObjectManager> = entity_manager();
+    // $manager->expects($this->never())->method('getMetadataFactory')
+    let manager: Arc<dyn ObjectManager> = Arc::new(Decorated(NoMetadataFactory(entity_manager())));
     let mut collector = create_collector(
         vec![("default".to_owned(), manager)],
         false,
@@ -443,6 +461,7 @@ fn testGetGroupedQueriesExecutionPercent() {
 
 #[test]
 fn testCollectEntities() {
+    let calls = Arc::new(AtomicUsize::new(0));
     let manager = StubbedEntityManager::stub(
         StubClassMetadataFactory {
             loaded_metadata: vec![
@@ -451,6 +470,7 @@ fn testCollectEntities() {
                 Arc::new(create_entity_metadata(FIRST_ENTITY)),
             ],
             metadata_for: None,
+            calls: Arc::clone(&calls),
         },
         vec![
             (FIRST_ENTITY.to_owned(), vec![("0".to_owned(), std_class())]),
@@ -468,6 +488,8 @@ fn testCollectEntities() {
 
     collect(&mut collector);
 
+    // $factory->expects($this->once())->method('getLoadedMetadata')
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
     let entities = collector.get_entities();
     let Some(Value::Array(default)) = entities.get(&Key::from("default")) else {
         panic!("assertArrayHasKey('default', $entities)");
@@ -572,6 +594,7 @@ fn testLateCollectReportsMappingExceptions() {
         StubClassMetadataFactory {
             loaded_metadata: vec![Arc::new(metadata)],
             metadata_for: Some("Broken mapping.".to_owned()),
+            calls: Arc::default(),
         },
         Vec::new(),
     );
