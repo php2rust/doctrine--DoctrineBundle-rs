@@ -40,6 +40,13 @@ symfony-yaml = { git = "https://github.com/php2rust/symfony-rs", rev = "08de598a
 symfony-finder = { git = "https://github.com/php2rust/symfony-rs", rev = "08de598adbeb1d9e7fa1e36468bd7e28ea8624ef" }
 symfony-form = { git = "https://github.com/php2rust/symfony-rs", rev = "08de598adbeb1d9e7fa1e36468bd7e28ea8624ef" }
 symfony-doctrine-bridge = { git = "https://github.com/php2rust/symfony-rs", rev = "08de598adbeb1d9e7fa1e36468bd7e28ea8624ef" }
+# The messenger services (feature `messenger`).
+symfony-clock = { git = "https://github.com/php2rust/symfony-rs", rev = "08de598adbeb1d9e7fa1e36468bd7e28ea8624ef" }
+symfony-doctrine-messenger = { git = "https://github.com/php2rust/symfony-rs", rev = "08de598adbeb1d9e7fa1e36468bd7e28ea8624ef" }
+symfony-messenger = { git = "https://github.com/php2rust/symfony-rs", rev = "08de598adbeb1d9e7fa1e36468bd7e28ea8624ef" }
+# The `entity` user provider (feature `security-bundle`).
+symfony-security-bundle = { git = "https://github.com/php2rust/symfony-rs", rev = "08de598adbeb1d9e7fa1e36468bd7e28ea8624ef" }
+symfony-security-core = { git = "https://github.com/php2rust/symfony-rs", rev = "08de598adbeb1d9e7fa1e36468bd7e28ea8624ef" }
 # The profiler's panel (feature `web-profiler`).
 symfony-web-profiler-bundle = { git = "https://github.com/php2rust/symfony-rs", rev = "08de598adbeb1d9e7fa1e36468bd7e28ea8624ef" }
 # The test kernels (FrameworkBundle and DoctrineBundle booted).

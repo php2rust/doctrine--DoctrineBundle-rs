@@ -16,6 +16,22 @@ name = "integration"
 path = "tests/main.rs"
 
 [features]
+# `config/messenger.php`'s services: the bridge's messenger middleware and
+# the Doctrine transport (symfony/messenger and symfony/doctrine-messenger
+# are in upstream's require-dev only).
+messenger = [
+    "dep:symfony-clock",
+    "dep:symfony-doctrine-messenger",
+    "dep:symfony-messenger",
+    "symfony-doctrine-bridge/messenger",
+]
+# The security extension's `entity` user provider and the remember-me token
+# provider (symfony/security-bundle is in upstream's require-dev only).
+security-bundle = [
+    "dep:symfony-security-bundle",
+    "dep:symfony-security-core",
+    "symfony-doctrine-bridge/security-bundle",
+]
 # The profiler's panel, `Collector/db.html.twig`: its views extend
 # symfony/web-profiler-bundle's, which upstream's composer.json does not
 # require either.
@@ -47,6 +63,11 @@ symfony-console = { workspace = true }
 # The console entity value resolver's service object.
 symfony-console-dependency-injection = { workspace = true }
 symfony-dependency-injection = { workspace = true }
+symfony-clock = { workspace = true, optional = true }
+symfony-doctrine-messenger = { workspace = true, optional = true }
+symfony-messenger = { workspace = true, optional = true }
+symfony-security-bundle = { workspace = true, optional = true }
+symfony-security-core = { workspace = true, optional = true }
 # `console`: the console entity value resolver.
 # `security`: the remember-me token provider's schema listener
 # (`RememberMeTokenProviderDoctrineSchemaListener`).

@@ -85,6 +85,11 @@ mod repository {
 }
 mod services {
     mod expression_language_recorded;
+    #[cfg(feature = "messenger")]
+    mod messenger_test;
+    #[cfg(feature = "security-bundle")]
+    mod security_test;
+    mod strategies_test;
 }
 mod stub_entity_manager;
 mod test_case;
