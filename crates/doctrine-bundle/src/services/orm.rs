@@ -26,12 +26,16 @@ use std::any::Any;
 use std::ptr;
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
+use php_value::ops::to_int;
 use php_value::{PhpArray, PhpObject, Thrown, Value};
 use php2rust_doctrine_event_manager::{
     EventArgs, EventListener, EventManagerInterface, ListenerError,
 };
+use php2rust_doctrine_orm::cache::logging::{CacheLogger, CacheLoggerChain};
 use php2rust_doctrine_orm::cache::pool::{ArrayAdapter, CacheItemPool};
-use php2rust_doctrine_orm::cache::{CacheConfiguration, CacheFactory, RegionsConfiguration};
+use php2rust_doctrine_orm::cache::{
+    CacheConfiguration, CacheFactory, Region, RegionsConfiguration,
+};
 use php2rust_doctrine_orm::configuration::Configuration;
 use php2rust_doctrine_orm::entity_manager::EntityManager;
 use php2rust_doctrine_orm::entity_manager_interface::EntityManagerInterface;
@@ -543,8 +547,75 @@ pub const MANAGER_CONFIGURATOR_METHODS: &[Method<ManagerConfigurator>] = &[(
     },
 )];
 
+/// A cache logger a service holds: the chain, or any other.
+fn cache_logger(value: &Value) -> Option<Arc<dyn CacheLogger>> {
+    ServiceObject::<dyn CacheLogger>::of(value).or_else(|| {
+        let chain: Arc<dyn CacheLogger> = ServiceObject::<CacheLoggerChain>::of(value)?;
+        Some(chain)
+    })
+}
+
+/// `CacheLoggerChain::setLogger()`.
+pub const CACHE_LOGGER_CHAIN_METHODS: &[Method<CacheLoggerChain>] =
+    &[("setLogger", |chain, args| {
+        let logger = object(
+            args,
+            "Doctrine\\ORM\\Cache\\Logging\\CacheLoggerChain::setLogger",
+            1,
+            "logger",
+            "Doctrine\\ORM\\Cache\\Logging\\CacheLogger",
+            cache_logger,
+        )?;
+        chain.set_logger(&string(&arg(args, 0)), logger);
+        Ok(Value::Null)
+    })];
+
+/// The methods of the regions configuration the container calls: it calls
+/// `getLockLifetime()` with the lock lifetime, as upstream does, which
+/// sets nothing.
+pub const REGIONS_CONFIGURATION_METHODS: &[Method<RegionsConfiguration>] = &[
+    ("setLifetime", |regions, args| {
+        regions.set_lifetime(&string(&arg(args, 0)), to_int(&arg(args, 1)));
+        Ok(Value::Null)
+    }),
+    ("getLockLifetime", |regions, args| {
+        Ok(Value::Int(
+            regions.get_lock_lifetime(&string(&arg(args, 0))),
+        ))
+    }),
+];
+
+/// `DefaultCacheFactory::setRegion()`.
+pub const DEFAULT_CACHE_FACTORY_METHODS: &[Method<dyn CacheFactory>] =
+    &[("setRegion", |factory, args| {
+        let region = object(
+            args,
+            "Doctrine\\ORM\\Cache\\DefaultCacheFactory::setRegion",
+            0,
+            "region",
+            "Doctrine\\ORM\\Cache\\Region",
+            ServiceObject::<dyn Region>::of,
+        )?;
+        if let Some(factory) = factory.as_default_cache_factory() {
+            factory.set_region(region);
+        }
+        Ok(Value::Null)
+    })];
+
 /// The second level cache configuration's setters the container calls.
 pub const CACHE_CONFIGURATION_METHODS: &[Method<CacheConfiguration>] = &[
+    ("setCacheLogger", |config, args| {
+        let logger = object(
+            args,
+            "Doctrine\\ORM\\Cache\\CacheConfiguration::setCacheLogger",
+            0,
+            "logger",
+            "Doctrine\\ORM\\Cache\\Logging\\CacheLogger",
+            cache_logger,
+        )?;
+        config.set_cache_logger(logger);
+        Ok(Value::Null)
+    }),
     ("setCacheFactory", |config, args| {
         let factory = object(
             args,

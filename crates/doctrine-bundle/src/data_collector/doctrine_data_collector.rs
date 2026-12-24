@@ -8,10 +8,7 @@
 //! that is an uninitialized lazy ghost (the ORM's
 //! `EntityManager::is_uninitialized_lazy_object()`) is not inspected.
 //! A class has no source file, so `file` and `line` of an
-//! entity are `false`, as for a PHP internal class. The cache loggers of
-//! the ORM cannot be told apart (`CacheLogger` has no downcast), so the
-//! statistics logger is never found: `log_enabled` stays `false` and the
-//! counts and regions `0` and empty.
+//! entity are `false`, as for a PHP internal class.
 //!
 //! Upstream: doctrine/doctrine-bundle src/DataCollector/DoctrineDataCollector.php
 
@@ -27,6 +24,7 @@ use std::{fmt, mem};
 
 use php_value::ops::to_float;
 use php_value::{Key, PhpArray, Thrown, Value};
+use php2rust_doctrine_orm::cache::logging::{CacheLogger, CacheLoggerChain, StatisticsCacheLogger};
 use php2rust_doctrine_orm::entity_manager_interface::{EntityManagerInterface, entity_manager_of};
 use php2rust_doctrine_orm::mapping::ClassMetadata;
 use php2rust_doctrine_orm::tools::schema_validator::SchemaValidator;
@@ -85,6 +83,23 @@ fn regions() -> PhpArray {
         regions.insert(key, Value::Array(PhpArray::new()));
     }
     regions
+}
+
+/// `$counts[$key] += $count` (`0` when it is not set).
+fn add_count(counts: &mut PhpArray, key: &str, count: i64) {
+    let sum = int(counts.get(&Key::from(key))) + count;
+    counts.insert(key, Value::Int(sum));
+}
+
+/// The logger `statistics` of the manager's cache logger chain.
+fn statistics_logger(em: &Arc<dyn EntityManagerInterface>) -> Option<Arc<dyn CacheLogger>> {
+    let logger = em
+        .get_configuration()
+        .get_second_level_cache_configuration()?
+        .get_cache_logger()?;
+    (logger.as_ref() as &dyn Any)
+        .downcast_ref::<CacheLoggerChain>()?
+        .get_logger("statistics")
 }
 
 fn array(value: Option<&Value>) -> PhpArray {
@@ -326,6 +341,38 @@ impl DoctrineDataCollector {
     }
 }
 
+/// Adds what a logger counted, in total and by region.
+fn add_statistics(
+    statistics: &StatisticsCacheLogger,
+    cache_counts: &mut PhpArray,
+    cache_regions: &mut PhpArray,
+) {
+    for (key, count, by_region) in [
+        (
+            "puts",
+            statistics.get_put_count(),
+            statistics.get_regions_put(),
+        ),
+        (
+            "hits",
+            statistics.get_hit_count(),
+            statistics.get_regions_hit(),
+        ),
+        (
+            "misses",
+            statistics.get_miss_count(),
+            statistics.get_regions_miss(),
+        ),
+    ] {
+        add_count(cache_counts, key, count);
+        let mut counts = array(cache_regions.get(&Key::from(key)));
+        for (region, count) in by_region {
+            add_count(&mut counts, &region, count);
+        }
+        cache_regions.insert(key, Value::Array(counts));
+    }
+}
+
 impl DataCollectorInterface for DoctrineDataCollector {
     fn collect(&mut self, request: &Request, response: &Response, exception: Option<&Throwable>) {
         self.parent.collect(request, response, exception);
@@ -336,8 +383,8 @@ impl DataCollectorInterface for DoctrineDataCollector {
         let mut caches = PhpArray::new();
         caches.insert("enabled", Value::Bool(false));
         caches.insert("log_enabled", Value::Bool(false));
-        caches.insert("counts", Value::Array(counts()));
-        caches.insert("regions", Value::Array(regions()));
+        let mut cache_counts = counts();
+        let mut cache_regions = regions();
 
         // A registry that cannot give its managers has none to report.
         let managers = self.registry.get_managers().unwrap_or_default();
@@ -406,7 +453,21 @@ impl DataCollectorInterface for DoctrineDataCollector {
             }
 
             caches.insert("enabled", Value::Bool(true));
+
+            let Some(logger) = statistics_logger(&em) else {
+                continue;
+            };
+            let Some(statistics) =
+                (logger.as_ref() as &dyn Any).downcast_ref::<StatisticsCacheLogger>()
+            else {
+                continue;
+            };
+            caches.insert("log_enabled", Value::Bool(true));
+
+            add_statistics(statistics, &mut cache_counts, &mut cache_regions);
         }
+        caches.insert("counts", Value::Array(cache_counts));
+        caches.insert("regions", Value::Array(cache_regions));
 
         self.data = PhpArray::new();
         self.data.insert("entities", Value::Array(entities));

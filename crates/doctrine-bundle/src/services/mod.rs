@@ -45,8 +45,10 @@ use php2rust_doctrine_dbal::tools::console::ConnectionProvider;
 use php2rust_doctrine_dbal::tools::console::command::{RunSqlCommand, run_sql_command};
 use php2rust_doctrine_dbal::types::TypeProvider;
 use php2rust_doctrine_event_manager::{EventListener, EventManagerInterface, ListenerError};
+use php2rust_doctrine_orm::cache::logging::{CacheLogger, CacheLoggerChain, StatisticsCacheLogger};
 use php2rust_doctrine_orm::cache::{
-    CacheConfiguration, CacheFactory, DefaultCacheFactory, RegionsConfiguration,
+    CacheConfiguration, CacheFactory, DefaultCacheFactory, DefaultRegion, FileLockRegion, Region,
+    RegionsConfiguration,
 };
 use php2rust_doctrine_orm::configuration::Configuration as OrmConfiguration;
 use php2rust_doctrine_orm::mapping::driver::xml_driver::DEFAULT_FILE_EXTENSION;
@@ -124,6 +126,10 @@ const PHP_ARRAY_ADAPTER: &str = "Symfony\\Component\\Cache\\Adapter\\PhpArrayAda
 const CACHE_CONFIGURATION: &str = "Doctrine\\ORM\\Cache\\CacheConfiguration";
 const REGIONS_CONFIGURATION: &str = "Doctrine\\ORM\\Cache\\RegionsConfiguration";
 const DEFAULT_CACHE_FACTORY: &str = "Doctrine\\ORM\\Cache\\DefaultCacheFactory";
+const DEFAULT_REGION: &str = "Doctrine\\ORM\\Cache\\Region\\DefaultRegion";
+const FILE_LOCK_REGION: &str = "Doctrine\\ORM\\Cache\\Region\\FileLockRegion";
+const CACHE_LOGGER_CHAIN: &str = "Doctrine\\ORM\\Cache\\Logging\\CacheLoggerChain";
+const STATISTICS_CACHE_LOGGER: &str = "Doctrine\\ORM\\Cache\\Logging\\StatisticsCacheLogger";
 const NAMING_STRATEGY: &str = "Doctrine\\ORM\\Mapping\\DefaultNamingStrategy";
 const QUOTE_STRATEGY: &str = "Doctrine\\ORM\\Mapping\\DefaultQuoteStrategy";
 const UNDERSCORE_NAMING_STRATEGY: &str = "Doctrine\\ORM\\Mapping\\UnderscoreNamingStrategy";
@@ -853,9 +859,19 @@ const CONNECTION_FACTORY_METHODS: &[object::Method<ConnectionFactory>] = &[(
     },
 )];
 
+/// An integer argument, `default` when it is not given.
+fn int(arguments: &PhpArray, position: i64, name: &str, default: i64) -> i64 {
+    match argument(arguments, position, name) {
+        Value::Null => default,
+        value => to_int(&value),
+    }
+}
+
 /// The second level cache's configuration, regions configuration and
-/// default cache factory (without regions or loggers of their own).
+/// default cache factory.
 fn register_second_level_cache(registry: &mut ClassRegistry) {
+    register_cache_regions(registry);
+    register_cache_loggers(registry);
     add(registry, CACHE_CONFIGURATION, |_| {
         Ok(ServiceObject::with_methods(
             CACHE_CONFIGURATION,
@@ -865,19 +881,15 @@ fn register_second_level_cache(registry: &mut ClassRegistry) {
         ))
     });
     add(registry, REGIONS_CONFIGURATION, |arguments| {
-        let int = |position, name| match argument(arguments, position, name) {
-            Value::Int(value) => value,
-            other => other
-                .to_php_string()
-                .and_then(|s| s.to_string_lossy().parse().ok())
-                .unwrap_or_default(),
-        };
-        let regions =
-            RegionsConfiguration::new(int(0, "defaultLifetime"), int(1, "defaultLockLifetime"));
-        Ok(ServiceObject::value(
+        let regions = RegionsConfiguration::new(
+            int(arguments, 0, "defaultLifetime", 3600),
+            int(arguments, 1, "defaultLockLifetime", 60),
+        );
+        Ok(ServiceObject::with_methods(
             REGIONS_CONFIGURATION,
             &[],
             Arc::new(regions),
+            orm::REGIONS_CONFIGURATION_METHODS,
         ))
     });
     add(registry, DEFAULT_CACHE_FACTORY, |arguments| {
@@ -898,10 +910,81 @@ fn register_second_level_cache(registry: &mut ClassRegistry) {
             orm::cache_pool,
         )?;
         let factory: Arc<dyn CacheFactory> = Arc::new(DefaultCacheFactory::new(regions, pool));
-        Ok(ServiceObject::value(
+        Ok(ServiceObject::with_methods(
             DEFAULT_CACHE_FACTORY,
             &["Doctrine\\ORM\\Cache\\CacheFactory"],
             factory,
+            orm::DEFAULT_CACHE_FACTORY_METHODS,
+        ))
+    });
+}
+
+/// The regions of the second level cache.
+fn register_cache_regions(registry: &mut ClassRegistry) {
+    add(registry, DEFAULT_REGION, |arguments| {
+        let pool = required(
+            arguments,
+            DEFAULT_REGION,
+            1,
+            "cacheItemPool",
+            "Psr\\Cache\\CacheItemPoolInterface",
+            orm::cache_pool,
+        )?;
+        let region: Arc<dyn Region> = Arc::new(DefaultRegion::new(
+            string(&argument(arguments, 0, "name")),
+            pool,
+            int(arguments, 2, "lifetime", 0),
+        ));
+        Ok(ServiceObject::value(
+            DEFAULT_REGION,
+            &["Doctrine\\ORM\\Cache\\Region"],
+            region,
+        ))
+    });
+    add(registry, FILE_LOCK_REGION, |arguments| {
+        let region = required(
+            arguments,
+            FILE_LOCK_REGION,
+            0,
+            "region",
+            "Doctrine\\ORM\\Cache\\Region",
+            ServiceObject::<dyn Region>::of,
+        )?;
+        let region: Arc<dyn Region> = Arc::new(
+            FileLockRegion::new(
+                region,
+                string(&argument(arguments, 1, "directory")),
+                int(arguments, 2, "lockLifetime", 0),
+            )
+            .map_err(|e| error(&e))?,
+        );
+        Ok(ServiceObject::value(
+            FILE_LOCK_REGION,
+            &[
+                "Doctrine\\ORM\\Cache\\ConcurrentRegion",
+                "Doctrine\\ORM\\Cache\\Region",
+            ],
+            region,
+        ))
+    });
+}
+
+/// The loggers of the second level cache.
+fn register_cache_loggers(registry: &mut ClassRegistry) {
+    add(registry, CACHE_LOGGER_CHAIN, |_| {
+        Ok(ServiceObject::with_methods(
+            CACHE_LOGGER_CHAIN,
+            &["Doctrine\\ORM\\Cache\\Logging\\CacheLogger"],
+            Arc::new(CacheLoggerChain::new()),
+            orm::CACHE_LOGGER_CHAIN_METHODS,
+        ))
+    });
+    add(registry, STATISTICS_CACHE_LOGGER, |_| {
+        let logger: Arc<dyn CacheLogger> = Arc::new(StatisticsCacheLogger::new());
+        Ok(ServiceObject::value(
+            STATISTICS_CACHE_LOGGER,
+            &["Doctrine\\ORM\\Cache\\Logging\\CacheLogger"],
+            logger,
         ))
     });
 }
