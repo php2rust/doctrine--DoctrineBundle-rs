@@ -27,18 +27,18 @@ symfony-expression-language = { git = "https://github.com/php2rust/symfony--symf
 symfony-event-dispatcher = { git = "https://github.com/php2rust/symfony--symfony-rs", branch = "main" }
 symfony-validator = { git = "https://github.com/php2rust/symfony--symfony-rs", branch = "main" }
 symfony-property-info = { git = "https://github.com/php2rust/symfony--symfony-rs", branch = "main" }
-symfony-var-dumper = { git = "https://github.com/php2rust/symfony--symfony-rs", branch = "main" }
+symfony-var-dumper = { package = "php2rs-rustfony-var-dumper", version = "0.1.0", git = "https://github.com/php2rust/symfony--symfony-rs", branch = "main" }
 symfony-type-info = { git = "https://github.com/php2rust/symfony--symfony-rs", branch = "main" }
 symfony-twig-bridge = { git = "https://github.com/php2rust/symfony--symfony-rs", branch = "main" }
 twig = { package = "php2rust-twig", git = "https://github.com/php2rust/twigphp--Twig-rs", branch = "main" }
-symfony-console = { package = "php2rust-symfony-console", git = "https://github.com/php2rust/symfony--symfony-rs", branch = "main" }
-symfony-stopwatch = { git = "https://github.com/php2rust/symfony--symfony-rs", branch = "main" }
+symfony-console = { package = "php2rs-rustfony-console", version = "0.1.0", git = "https://github.com/php2rust/symfony--symfony-rs", branch = "main" }
+symfony-stopwatch = { package = "php2rs-rustfony-stopwatch", version = "0.1.0", git = "https://github.com/php2rust/symfony--symfony-rs", branch = "main" }
 symfony-yaml = { git = "https://github.com/php2rust/symfony--symfony-rs", branch = "main" }
-symfony-finder = { git = "https://github.com/php2rust/symfony--symfony-rs", branch = "main" }
+symfony-finder = { package = "php2rs-rustfony-finder", version = "0.1.0", git = "https://github.com/php2rust/symfony--symfony-rs", branch = "main" }
 symfony-form = { git = "https://github.com/php2rust/symfony--symfony-rs", branch = "main" }
 symfony-doctrine-bridge = { git = "https://github.com/php2rust/symfony--symfony-rs", branch = "main" }
 # The messenger services (feature `messenger`).
-symfony-clock = { git = "https://github.com/php2rust/symfony--symfony-rs", branch = "main" }
+symfony-clock = { package = "php2rs-rustfony-clock", version = "0.1.0", git = "https://github.com/php2rust/symfony--symfony-rs", branch = "main" }
 symfony-doctrine-messenger = { git = "https://github.com/php2rust/symfony--symfony-rs", branch = "main" }
 symfony-messenger = { git = "https://github.com/php2rust/symfony--symfony-rs", branch = "main" }
 # The `entity` user provider (feature `security-bundle`).
@@ -52,7 +52,7 @@ symfony-web-profiler-bundle = { git = "https://github.com/php2rust/symfony--symf
 # The test kernels (FrameworkBundle and DoctrineBundle booted).
 symfony-framework-bundle = { git = "https://github.com/php2rust/symfony--symfony-rs", branch = "main" }
 symfony-console-dependency-injection = { git = "https://github.com/php2rust/symfony--symfony-rs", branch = "main" }
-symfony-deprecation-contracts = { package = "php2rust-symfony-deprecation-contracts", git = "https://github.com/php2rust/symfony--symfony-rs", branch = "main" }
+symfony-deprecation-contracts = { package = "php2rs-rustfony-deprecation-contracts", version = "0.1.0", git = "https://github.com/php2rust/symfony--symfony-rs", branch = "main" }
 
 # The Doctrine libraries.
 php2rs-doctrine-collections = { version = "0.1.0", git = "https://github.com/php2rust/doctrine--collections-rs", branch = "main" }
