@@ -5,7 +5,7 @@ This is the complete list of the known differences between `php2rs-doctrine-bund
 of the port. "Types" in the last column means that the compiler enforces it.
 
 Review: tests and source compared with the PHP source on 2026-12-24
-(`parity/ported-test-audit.tsv`). Approved by the owner: not yet.
+(`parity/ported-test-audit.tsv`). Approved by the owner on 2026-12-25.
 
 | No. | In PHP | In this port | Reason | Test |
 |---|---|---|---|---|
