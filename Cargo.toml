@@ -37,6 +37,13 @@ symfony-yaml = { git = "https://github.com/php2rust/symfony--symfony-rs", branch
 symfony-finder = { git = "https://github.com/php2rust/symfony--symfony-rs", branch = "main" }
 symfony-form = { git = "https://github.com/php2rust/symfony--symfony-rs", branch = "main" }
 symfony-doctrine-bridge = { git = "https://github.com/php2rust/symfony--symfony-rs", branch = "main" }
+# The messenger services (feature `messenger`).
+symfony-clock = { git = "https://github.com/php2rust/symfony--symfony-rs", branch = "main" }
+symfony-doctrine-messenger = { git = "https://github.com/php2rust/symfony--symfony-rs", branch = "main" }
+symfony-messenger = { git = "https://github.com/php2rust/symfony--symfony-rs", branch = "main" }
+# The `entity` user provider (feature `security-bundle`).
+symfony-security-bundle = { git = "https://github.com/php2rust/symfony--symfony-rs", branch = "main" }
+symfony-security-core = { git = "https://github.com/php2rust/symfony--symfony-rs", branch = "main" }
 # The profiler's panel (feature `web-profiler`).
 symfony-web-profiler-bundle = { git = "https://github.com/php2rust/symfony--symfony-rs", branch = "main" }
 # The test kernels (FrameworkBundle and DoctrineBundle booted).
