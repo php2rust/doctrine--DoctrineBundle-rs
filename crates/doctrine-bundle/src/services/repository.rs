@@ -27,9 +27,10 @@ use std::sync::Arc;
 
 use php2rs_compatibility_tools::value::ops::to_int;
 use php2rs_compatibility_tools::value::{Object, PhpArray, PhpObject, Thrown, Value};
+use php2rs_doctrine_orm::entity_manager_interface::entity_manager_of;
 use php2rs_doctrine_orm::entity_repository::EntityRepository;
 use php2rs_doctrine_orm::run_now::run_now;
-use php2rs_doctrine_persistence::ObjectRepository;
+use php2rs_doctrine_persistence::{ObjectManager, ObjectRepository};
 use symfony_doctrine_bridge::form::values::{EntityRepositoryObject, ObjectRepositoryObject};
 
 /// The methods of `ObjectRepository`.
@@ -65,6 +66,18 @@ pub(super) fn with_repository(values: &PhpArray) -> Result<PhpArray, Thrown> {
         values.insert("repository", repository);
     }
     Ok(values)
+}
+
+/// `$manager->getRepository($class)` as the PHP object that code calls.
+pub(super) fn repository_value(
+    manager: &Arc<dyn ObjectManager>,
+    class: &str,
+) -> Result<Value, Thrown> {
+    let bridged = match entity_manager_of(Arc::clone(manager)) {
+        Some(entity_manager) => EntityRepositoryObject::value(entity_manager, class),
+        None => ObjectRepositoryObject::value(manager.get_repository(class)?),
+    };
+    Ok(repository_object(&bridged)?.unwrap_or(bridged))
 }
 
 /// The [`RepositoryObject`] for the bridge's object; none for another

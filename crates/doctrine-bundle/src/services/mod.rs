@@ -18,6 +18,7 @@
 )]
 
 pub mod bridge;
+pub mod cache_warmer;
 pub mod classes;
 pub mod dbal;
 pub mod expression_language;
@@ -64,6 +65,7 @@ use php2rs_doctrine_orm::repository::RepositoryFactory;
 use php2rs_doctrine_orm::tools::ResolveTargetEntityListener;
 use php2rs_doctrine_orm::tools::attach_entity_listeners_listener::AttachEntityListenersListener;
 use php2rs_doctrine_orm::tools::console::{EntityManagerProvider, command as orm_commands};
+use php2rs_doctrine_persistence::ManagerRegistry;
 use php2rs_doctrine_persistence::mapping::driver::{PHPDriver, StaticPHPDriver};
 use symfony_console::application::SharedCommand;
 use symfony_console::command::command::Command;
@@ -94,6 +96,10 @@ use self::dbal::{
 pub use self::object::ServiceObject;
 use self::orm::{AttachEntityListeners, DriverObject, ListenerObject, ManagerConfigurator};
 use self::registry::{Registry, RegistryService};
+use crate::command::{
+    CreateDatabaseDoctrineCommand, DropDatabaseDoctrineCommand, create_database_doctrine_command,
+    drop_database_doctrine_command,
+};
 use crate::container::psr_container_of;
 use crate::controller::ProfilerController;
 use crate::data_collector::DoctrineDataCollector;
@@ -342,6 +348,37 @@ fn register_orm_commands(registry: &mut ClassRegistry) {
     }
 }
 
+/// `doctrine:database:create` and `doctrine:database:drop`.
+fn register_database_commands(registry: &mut ClassRegistry) {
+    type NewCommand = fn(Arc<dyn ManagerRegistry>) -> symfony_console::Result<Command>;
+
+    let commands: [(&'static str, NewCommand); 2] = [
+        (
+            create_database_doctrine_command::CLASS,
+            CreateDatabaseDoctrineCommand::command,
+        ),
+        (
+            drop_database_doctrine_command::CLASS,
+            DropDatabaseDoctrineCommand::command,
+        ),
+    ];
+    for (class, new) in commands {
+        add(registry, class, move |arguments| {
+            let doctrine = required(
+                arguments,
+                class,
+                0,
+                "doctrine",
+                "Doctrine\\Persistence\\ManagerRegistry",
+                registry::registry_of,
+            )?;
+            let command = new(doctrine)
+                .map_err(|e| Error::new(ErrorKind::Other(e.class().to_owned()), e.message()))?;
+            Ok(SharedCommand::new(command).to_value())
+        });
+    }
+}
+
 /// The connection provider of `dbal:run-sql`, and the command.
 fn register_run_sql_command(registry: &mut ClassRegistry) {
     add(
@@ -444,9 +481,11 @@ const ENTITY_LISTENER_RESOLVER_METHODS: &[object::Method<ContainerEntityListener
 /// Adds the constructors of the services to `registry`.
 pub fn register_classes(registry: &mut ClassRegistry) {
     register_dbal(registry);
+    register_database_commands(registry);
     register_run_sql_command(registry);
     register_profiler_controller(registry);
     register_orm(registry);
+    cache_warmer::register_classes(registry);
     register_listeners(registry);
     bridge::register_classes(registry);
     #[cfg(feature = "messenger")]
@@ -1013,7 +1052,7 @@ fn register_cache_adapters(registry: &mut ClassRegistry) {
             1,
             "fallbackPool",
             "Symfony\\Component\\Cache\\Adapter\\AdapterInterface",
-            ServiceObject::<dyn CacheItemPool>::of,
+            orm::cache_pool,
         )?;
         Ok(ServiceObject::value(
             PHP_ARRAY_ADAPTER,
