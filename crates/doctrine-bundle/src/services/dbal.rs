@@ -42,7 +42,9 @@ use php2rust_doctrine_dbal::schema::{
     DefaultSchemaManagerFactory, SchemaManagerFactory, TypeObject,
 };
 use php2rust_doctrine_dbal::tools::DsnParser;
-use php2rust_doctrine_dbal::types::{ConversionError, PhpMappingType, Type, get_type_registry};
+use php2rust_doctrine_dbal::types::{
+    ConversionError, PhpMappingType, Type, TypeArgument, TypeProvider, TypesException,
+};
 use php2rust_doctrine_dbal::{
     Configuration, Connection, DriverManager, ParameterType, SchemaAssetsFilter,
     StaticServerVersionProvider, is_connection_class, new_connection,
@@ -307,16 +309,31 @@ impl ConnectionFactory {
             return Ok(());
         };
 
-        let registry = get_type_registry();
+        // A default Configuration exposes the global type registry as its type provider.
+        // Reading it that way does not trigger the deprecation of Type::getTypeRegistry().
+        let provider = Configuration::new().get_type_provider();
+        let Some(registry) = provider.as_type_registry() else {
+            return Err(Thrown::new(
+                "AssertionError",
+                "assert($registry instanceof TypeRegistry)",
+                1,
+            ));
+        };
 
         for (type_name, definition) in locator.get_provided_services() {
             let class = definition.trim_start_matches('?');
-            let dbal_type = registered_type(&locator, &type_name, class)?;
+            let dbal_type = TypeArgument::Instance(registered_type(&locator, &type_name, class)?);
 
             let registered = if registry.has(&type_name) {
                 registry.override_type(&type_name, dbal_type)
             } else {
-                registry.register(&type_name, dbal_type)
+                match registry.register(&type_name, dbal_type.clone()) {
+                    // Another thread registered the name after has().
+                    Err(TypesException::TypesAlreadyExists(_)) => {
+                        registry.override_type(&type_name, dbal_type)
+                    }
+                    registered => registered,
+                }
             };
             registered.map_err(|e| Thrown::new(e.class(), e.message(), 0))?;
         }
@@ -580,6 +597,20 @@ pub const CONFIGURATION_METHODS: &[Method<ConfigurationService>] = &[
                 |manager| Arc::new(move |asset_name: &str| manager.invoke(asset_name)),
             );
         lock(config).set_schema_assets_filter(filter);
+        Ok(Value::Null)
+    }),
+    ("setTypeProvider", |config, args| {
+        let provider = args
+            .first()
+            .and_then(ServiceObject::<dyn TypeProvider>::of)
+            .ok_or_else(|| {
+                Thrown::new(
+                    "TypeError",
+                    "Doctrine\\DBAL\\Configuration::setTypeProvider(): Argument #1 ($typeProvider) must be of type Doctrine\\DBAL\\Types\\TypeProvider",
+                    0,
+                )
+            })?;
+        lock(config).set_type_provider(provider);
         Ok(Value::Null)
     }),
     ("setMiddlewares", |config, args| {

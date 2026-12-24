@@ -28,6 +28,7 @@ use doctrine_bundle::services::object::ServiceObject;
 use doctrine_bundle::services::orm::pool_class;
 use php_value::{Key, PhpArray, Value, php_array};
 use php2rust_doctrine_orm::entity_manager_interface::EntityManagerInterface;
+use symfony_dependency_injection::class_metadata::{ClassMetadata, MethodMetadata};
 use symfony_dependency_injection::compiler::{
     CompilerPassInterface, Pass, PassType, ResolveChildDefinitionsPass,
 };
@@ -45,6 +46,8 @@ use crate::di_support::{
     classes, dir, instance_of, method_calls, reference,
 };
 
+const ORM_CONFIGURATION: &str = "Doctrine\\ORM\\Configuration";
+const SCHEMA: &str = "Doctrine\\DBAL\\Schema\\Schema";
 const ENTITY_MANAGER: &str = "Doctrine\\ORM\\EntityManager";
 const PRIMARY_READ_REPLICA_CONNECTION: &str =
     "Doctrine\\DBAL\\Connections\\PrimaryReadReplicaConnection";
@@ -1070,6 +1073,51 @@ pub trait AbstractDoctrineExtensionTestCase {
         );
     }
 
+    /// Upstream needs an ORM whose `Configuration` has
+    /// `setUseSchemaEditorApi()` (3.8): the class registry declares it.
+    fn testUseSchemaEditorApi(&self) {
+        let container = self
+            .load_container_of(ORM_CONFIGURATION, "orm_use_schema_editor_api", |class| {
+                class
+                    .methods
+                    .push(MethodMetadata::public("setUseSchemaEditorApi"));
+            })
+            .expect("loadContainer()");
+
+        let def1 = definition(&container, "doctrine.orm.em1_configuration");
+        let def2 = definition(&container, "doctrine.orm.em2_configuration");
+
+        assert_dic_definition_method_call_once(
+            &def1,
+            "setUseSchemaEditorApi",
+            Some(php_array![true]),
+        );
+        assert_dic_definition_method_call_once(
+            &def2,
+            "setUseSchemaEditorApi",
+            Some(php_array![false]),
+        );
+    }
+
+    /// Upstream needs DBAL before 4.5, whose `Schema` has no `edit()`.
+    fn testUseSchemaEditorApiRequiresDbal45(&self) {
+        let result = self.load_container_of(SCHEMA, "orm_use_schema_editor_api", |class| {
+            class.methods.retain(|method| method.name != "edit");
+        });
+
+        let Err(error) = result else {
+            panic!("an exception was expected");
+        };
+        assert_eq!(error.class(), INVALID_CONFIGURATION_EXCEPTION);
+        let message = error.message();
+        assert!(
+            message.contains(
+                "The setting \"use_schema_editor_api\" requires doctrine/dbal 4.5 or higher."
+            ),
+            "{message}"
+        );
+    }
+
     fn testAttachEntityListeners(&self) {
         let container = self.load_container("orm_attach_entity_listener");
 
@@ -1627,6 +1675,31 @@ pub trait AbstractDoctrineExtensionTestCase {
     ) -> ContainerBuilder {
         self.try_load_container(fixture, bundles, compiler_pass)
             .unwrap_or_else(|e| panic!("{fixture}: {}: {}", e.class(), e.message()))
+    }
+
+    /// `loadContainer($fixture)` where the class `class` is as `change`
+    /// makes it, or what it throws.
+    fn load_container_of(
+        &self,
+        class: &str,
+        fixture: &str,
+        change: impl FnOnce(&mut ClassMetadata),
+    ) -> Result<ContainerBuilder> {
+        let mut container = get_container(&["XmlBundle"]);
+        let mut classes = (*container.class_registry()).clone();
+        let mut metadata = classes.class(class).map_or_else(
+            || ClassMetadata::class(class),
+            |metadata| (*metadata).clone(),
+        );
+        change(&mut metadata);
+        classes.add_class(metadata);
+        container.set_class_registry(Arc::new(classes));
+        container.register_extension(Arc::new(DoctrineExtension::new()));
+
+        let mut container = self.load_from_file(container, fixture)?;
+        compile_container(&mut container)?;
+
+        Ok(container)
     }
 
     /// `loadContainer()`, or what it throws.

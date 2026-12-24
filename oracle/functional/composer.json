@@ -3,7 +3,7 @@
     "require": {
         "doctrine/doctrine-bundle": "3.4.2",
         "doctrine/orm": "3.7.5",
-        "doctrine/dbal": "4.5.0",
+        "doctrine/dbal": "4.6.0",
         "doctrine/persistence": "4.2.1",
         "doctrine/collections": "3.1.0",
         "doctrine/event-manager": "2.1.1",

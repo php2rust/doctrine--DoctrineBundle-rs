@@ -28,6 +28,7 @@ pub mod orm;
 pub mod property_info;
 pub mod registry;
 mod repository;
+pub mod schema_listeners;
 #[cfg(feature = "security-bundle")]
 pub mod security;
 
@@ -42,6 +43,7 @@ use php2rust_doctrine_dbal::schema::SchemaManagerFactory;
 use php2rust_doctrine_dbal::tools::DsnParser;
 use php2rust_doctrine_dbal::tools::console::ConnectionProvider;
 use php2rust_doctrine_dbal::tools::console::command::{RunSqlCommand, run_sql_command};
+use php2rust_doctrine_dbal::types::TypeProvider;
 use php2rust_doctrine_event_manager::{EventListener, EventManagerInterface, ListenerError};
 use php2rust_doctrine_orm::cache::{
     CacheConfiguration, CacheFactory, DefaultCacheFactory, RegionsConfiguration,
@@ -90,15 +92,14 @@ use self::dbal::{
     IdleConnectionMiddleware, MiddlewareService,
 };
 pub use self::object::ServiceObject;
-use self::orm::{
-    AttachEntityListeners, DriverObject, ListenerObject, ManagerConfigurator, SchemaListener,
-};
+use self::orm::{AttachEntityListeners, DriverObject, ListenerObject, ManagerConfigurator};
 use self::registry::{Registry, RegistryService};
 use crate::container::psr_container_of;
 use crate::controller::ProfilerController;
 use crate::data_collector::DoctrineDataCollector;
 use crate::dbal::{
     ManagerRegistryAwareConnectionProvider, RegexSchemaAssetFilter, SchemaAssetsFilterManager,
+    TypeProviderGlobalFallback,
 };
 use crate::mapping::{ContainerEntityListenerResolver, EntityListenerServiceResolver};
 use crate::middleware::{BacktraceDebugDataHolder, DebugMiddleware};
@@ -134,11 +135,6 @@ const REPOSITORY_FACTORY: &str =
     "Doctrine\\Bundle\\DoctrineBundle\\Repository\\ContainerRepositoryFactory";
 const MANAGER_CONFIGURATOR: &str = "Doctrine\\Bundle\\DoctrineBundle\\ManagerConfigurator";
 const ATTACH_ENTITY_LISTENERS: &str = "Doctrine\\ORM\\Tools\\AttachEntityListenersListener";
-const SCHEMA_LISTENERS: [&str; 3] = [
-    "Symfony\\Bridge\\Doctrine\\SchemaListener\\DoctrineDbalCacheAdapterSchemaListener",
-    "Symfony\\Bridge\\Doctrine\\SchemaListener\\RememberMeTokenProviderDoctrineSchemaListener",
-    "Symfony\\Bridge\\Doctrine\\SchemaListener\\LockStoreSchemaListener",
-];
 const ENTITY_MANAGER: &str = "Doctrine\\ORM\\EntityManager";
 const RESET_INTERFACE: &str = "Symfony\\Contracts\\Service\\ResetInterface";
 const EVENT_SUBSCRIBER_INTERFACE: &str =
@@ -532,6 +528,30 @@ fn register_data_collector(registry: &mut ClassRegistry) {
     });
 }
 
+/// `new TypeProviderGlobalFallback($services)`.
+fn register_type_provider(registry: &mut ClassRegistry) {
+    add(registry, TypeProviderGlobalFallback::CLASS, |arguments| {
+        let services = required(
+            arguments,
+            TypeProviderGlobalFallback::CLASS,
+            0,
+            "services",
+            "Symfony\\Contracts\\Service\\ServiceProviderInterface",
+            arc_of::<ServiceLocator>,
+        )?;
+        let provider: Arc<dyn TypeProvider> = Arc::new(TypeProviderGlobalFallback::new(services));
+        Ok(ServiceObject::value(
+            TypeProviderGlobalFallback::CLASS,
+            &[
+                "Doctrine\\DBAL\\Types\\TypeProvider",
+                "IteratorAggregate",
+                "Traversable",
+            ],
+            provider,
+        ))
+    });
+}
+
 fn register_dbal(registry: &mut ClassRegistry) {
     register_data_collector(registry);
     add(registry, registry::CLASS, |arguments| {
@@ -621,6 +641,7 @@ fn register_dbal(registry: &mut ClassRegistry) {
             factory,
         ))
     });
+    register_type_provider(registry);
     register_schema_filters(registry);
     register_middlewares(registry);
 }
@@ -1318,12 +1339,7 @@ fn register_listeners(registry: &mut ClassRegistry) {
         ))
     });
     register_resolve_target_entity_listener(registry);
-    for class in SCHEMA_LISTENERS {
-        add(registry, class, move |_| {
-            let listener: Arc<dyn EventListener> = Arc::new(SchemaListener(class));
-            Ok(ListenerObject::value(class, &[], listener))
-        });
-    }
+    schema_listeners::register_classes(registry);
     add(registry, dbal::IDLE_CONNECTION_LISTENER, |arguments| {
         let class = dbal::IDLE_CONNECTION_LISTENER;
         let expiries = required(

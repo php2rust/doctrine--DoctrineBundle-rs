@@ -73,14 +73,30 @@ type Root = ArrayNodeDefinition<TreeBuilder>;
 
 /// `final class Configuration implements ConfigurationInterface`.
 #[derive(Debug, Clone, Copy)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "upstream's $debug, and what it asks method_exists()"
+)]
 pub struct Configuration {
     debug: bool,
+    schema_editor: bool,
 }
 
 impl Configuration {
     /// `new Configuration($debug)`.
     pub const fn new(debug: bool) -> Self {
-        Self { debug }
+        Self {
+            debug,
+            schema_editor: true,
+        }
+    }
+
+    /// Whether `Doctrine\DBAL\Schema\Schema` has the method `edit()`
+    /// (DBAL 4.5), which upstream asks PHP.
+    #[must_use]
+    pub const fn with_schema_editor(mut self, schema_editor: bool) -> Self {
+        self.schema_editor = schema_editor;
+        self
     }
 }
 
@@ -399,6 +415,7 @@ impl Configuration {
     /// `getOrmEntityManagersNode()`: the `entity_managers` node.
     #[expect(clippy::too_many_lines, reason = "upstream's method, node by node")]
     fn get_orm_entity_managers_node(self) -> Result<Root, Error> {
+        let schema_editor = self.schema_editor;
         let tree_builder = TreeBuilder::new("entity_managers")?;
         let node = tree_builder.get_root_node();
 
@@ -454,8 +471,7 @@ impl Configuration {
             .default_null()?
             .info("Set to \"true\" or \"false\" to explicitly opt in or out of the schema editor API for schema generation. Requires doctrine/dbal 4.5 or higher and doctrine/orm 3.8 or higher.")
             .validate()
-            // The ported doctrine/dbal is 4.5: Schema::edit() exists.
-            .if_true_with(|_| false)
+            .if_true_with(move |v| !v.is_null() && !schema_editor)
             .then_invalid("The setting \"use_schema_editor_api\" requires doctrine/dbal 4.5 or higher.")
             .end()?
             .end();

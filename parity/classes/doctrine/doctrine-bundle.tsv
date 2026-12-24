@@ -18,7 +18,7 @@ src/DataCollector/DoctrineDataCollector.php	DoctrineDataCollector	275	ported	cra
 src/Dbal/ManagerRegistryAwareConnectionProvider.php	ManagerRegistryAwareConnectionProvider	25	ported	crates/doctrine-bundle/src/dbal/manager_registry_aware_connection_provider.rs
 src/Dbal/RegexSchemaAssetFilter.php	RegexSchemaAssetFilter	19	ported	crates/doctrine-bundle/src/dbal/regex_schema_asset_filter.rs
 src/Dbal/SchemaAssetsFilterManager.php	SchemaAssetsFilterManager	20	ported	crates/doctrine-bundle/src/dbal/schema_assets_filter_manager.rs
-src/Dbal/TypeProviderGlobalFallback.php	TypeProviderGlobalFallback	42	pending	
+src/Dbal/TypeProviderGlobalFallback.php	TypeProviderGlobalFallback	42	ported	crates/doctrine-bundle/src/dbal/type_provider_global_fallback.rs
 src/DependencyInjection/Compiler/CacheSchemaSubscriberPass.php	CacheSchemaSubscriberPass	27	ported	crates/doctrine-bundle/src/dependency_injection/compiler/cache_schema_subscriber_pass.rs
 src/DependencyInjection/Compiler/DbalSchemaFilterPass.php	DbalSchemaFilterPass	36	ported	crates/doctrine-bundle/src/dependency_injection/compiler/dbal_schema_filter_pass.rs
 src/DependencyInjection/Compiler/DecoratedEntityManagersPass.php	DecoratedEntityManagersPass	50	ported	crates/doctrine-bundle/src/dependency_injection/compiler/decorated_entity_managers_pass.rs

@@ -18,11 +18,8 @@ use std::sync::Arc;
 use php_value::{PhpArray, Thrown, Value, php_array};
 use php2rust_doctrine_dbal::Connection;
 use php2rust_doctrine_dbal::schema::Schema;
-use php2rust_doctrine_event_manager::{EventArgs, EventListener, ListenerError, undefined_method};
-use php2rust_doctrine_orm::tools::event::GenerateSchemaEventArgs;
 use php2rust_doctrine_persistence::ManagerRegistry;
 use symfony_clock::object::clock_of;
-use symfony_dependency_injection::argument::rewindable_generator::RewindableGenerator;
 use symfony_dependency_injection::class_metadata::{ClassMetadata, ClassRegistry, MethodMetadata};
 use symfony_dependency_injection::logger_object::logger_of;
 use symfony_doctrine_bridge::messenger::{
@@ -41,7 +38,6 @@ use symfony_doctrine_messenger::transport::{
 };
 use symfony_event_dispatcher::EventSubscriber;
 use symfony_event_dispatcher::dependency_injection::{CallableObject, callable_of};
-use symfony_http_kernel::services::arc_of;
 use symfony_messenger::dependency_injection::services::{
     MiddlewareObject, TransportFactoryObject, TransportObject,
 };
@@ -51,11 +47,10 @@ use symfony_messenger::event::{
 use symfony_messenger::exception;
 use symfony_messenger::middleware::MiddlewareInterface;
 
-use super::orm::ListenerObject;
 use super::registry::registry_of;
 use super::{
-    EVENT_SUBSCRIBER_INTERFACE, Result, StdResult, add, argument, dbal, required, string,
-    type_error,
+    EVENT_SUBSCRIBER_INTERFACE, Result, StdResult, add, argument, dbal, required, schema_listeners,
+    string, type_error,
 };
 
 /// The `$managerRegistry` argument.
@@ -216,65 +211,19 @@ impl SchemaConfigurable for TransportTable {
     }
 }
 
-/// `MessengerTransportDoctrineSchemaListener` over the container's
-/// `iterable $transports`, whose transports are made when the event asks
-/// for them.
-struct TransportSchemaListener(Value);
-
-impl TransportSchemaListener {
-    const CLASS: &'static str = MessengerTransportDoctrineSchemaListener::CLASS;
-
-    /// The transports that are a `DoctrineTransport`.
-    fn transports(&self) -> StdResult<Vec<Arc<dyn SchemaConfigurable>>, Thrown> {
-        let values = match &self.0 {
-            Value::Array(transports) => transports.values().cloned().collect(),
-            transports => arc_of::<RewindableGenerator>(transports)
-                .map_or_else(
-                    || Ok(Vec::new()),
-                    |transports| {
-                        transports
-                            .get_iterator()
-                            .map(|transport| transport.map(|(_, value)| value))
-                            .collect::<Result<Vec<_>>>()
-                    },
-                )
-                .map_err(|e| Thrown::new(e.class(), e.message(), e.code()))?,
-        };
-        let mut transports: Vec<Arc<dyn SchemaConfigurable>> = Vec::new();
-        for value in &values {
-            let Some(transport) = value
-                .as_object()
-                .and_then(|object| object.downcast_ref::<TransportObject>())
-            else {
-                continue;
-            };
-            let transport: Arc<dyn Any + Send + Sync> = transport.transport()?;
-            if let Ok(transport) = transport.downcast::<DoctrineTransport>() {
-                transports.push(Arc::new(TransportTable(transport)));
-            }
-        }
-        Ok(transports)
-    }
-}
-
-impl EventListener for TransportSchemaListener {
-    fn call(&self, event_name: &str, args: &dyn EventArgs) -> StdResult<(), ListenerError> {
-        if event_name != "postGenerateSchema" {
-            return Err(undefined_method(Self::CLASS, event_name));
-        }
-        let Some(args) = (args as &dyn Any).downcast_ref::<GenerateSchemaEventArgs>() else {
-            return Ok(());
-        };
-        self.transports()
-            .and_then(|transports| {
-                MessengerTransportDoctrineSchemaListener::new(transports).post_generate_schema(args)
-            })
-            .map_err(|e| Box::new(e) as ListenerError)
-    }
-
-    fn class(&self) -> &'static str {
-        Self::CLASS
-    }
+/// The table of a transport service that is a `DoctrineTransport`.
+fn transport_table(value: &Value) -> StdResult<Option<Arc<dyn SchemaConfigurable>>, Thrown> {
+    let Some(transport) = value
+        .as_object()
+        .and_then(|object| object.downcast_ref::<TransportObject>())
+    else {
+        return Ok(None);
+    };
+    let transport: Arc<dyn Any + Send + Sync> = transport.transport()?;
+    Ok(transport
+        .downcast::<DoctrineTransport>()
+        .ok()
+        .map(|transport| Arc::new(TransportTable(transport)) as Arc<dyn SchemaConfigurable>))
 }
 
 /// Gives `class` its static `getSubscribedEvents()`, which
@@ -375,22 +324,13 @@ pub fn register_classes(registry: &mut ClassRegistry) {
             )),
         ))
     });
-    add(registry, TransportSchemaListener::CLASS, |arguments| {
-        let transports = argument(arguments, 0, "transports");
-        if transports.as_array().is_none() && arc_of::<RewindableGenerator>(&transports).is_none() {
-            return Err(type_error(
-                TransportSchemaListener::CLASS,
-                0,
-                "transports",
-                "iterable",
-                &transports,
-            ));
-        }
-        let listener: Arc<dyn EventListener> = Arc::new(TransportSchemaListener(transports));
-        Ok(ListenerObject::value(
-            TransportSchemaListener::CLASS,
-            &[],
-            listener,
-        ))
-    });
+    schema_listeners::register(
+        registry,
+        MessengerTransportDoctrineSchemaListener::CLASS,
+        "transports",
+        transport_table,
+        |transports, event| {
+            MessengerTransportDoctrineSchemaListener::new(transports).post_generate_schema(event)
+        },
+    );
 }
