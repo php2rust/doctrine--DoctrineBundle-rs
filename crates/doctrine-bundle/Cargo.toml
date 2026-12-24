@@ -116,6 +116,7 @@ rstest = { workspace = true }
 serde_json = { workspace = true }
 # YamlReferenceDumper, for the recorded reference dumps.
 symfony-config = { workspace = true, features = ["yaml"] }
+symfony-clock = { workspace = true }
 symfony-deprecation-contracts = { workspace = true }
 # YamlDoctrineExtensionTest's loader environment (`!php/const`).
 symfony-yaml = { workspace = true }

@@ -25,7 +25,8 @@ use std::sync::Arc;
 use php_value::{PhpArray, Thrown, Value};
 use php2rust_doctrine_event_manager::{EventArgs, EventListener, ListenerError, undefined_method};
 use php2rust_doctrine_orm::tools::event::GenerateSchemaEventArgs;
-use symfony_cache::doctrine_dbal_adapter::DoctrineDbalAdapterObject;
+use symfony_cache::dependency_injection::doctrine_dbal_services;
+use symfony_cache::doctrine_dbal_adapter::{self, DoctrineDbalAdapterObject};
 use symfony_dependency_injection::argument::rewindable_generator::RewindableGenerator;
 use symfony_dependency_injection::class_metadata::ClassRegistry;
 use symfony_doctrine_bridge::schema_listener::{
@@ -33,8 +34,18 @@ use symfony_doctrine_bridge::schema_listener::{
     PdoSessionHandlerSchemaListener, RememberMeTokenProviderDoctrineSchemaListener,
     SchemaConfigurable, SchemaConfigurator,
 };
+#[cfg(feature = "session")]
+use symfony_http_foundation::session::storage::handler::{
+    SessionHandlerInterface, pdo_session_handler::PdoSessionHandler,
+};
 use symfony_http_foundation::session_object::{SESSION_HANDLER_INTERFACE, SessionHandlerObject};
 use symfony_http_kernel::services::arc_of;
+#[cfg(feature = "lock")]
+use symfony_lock::{dependency_injection::store_of, lock::Store, store::DoctrineDbalStore};
+#[cfg(feature = "security-bundle")]
+use symfony_security_bundle::remember_me::firewall_aware_remember_me_handler::remember_me_handler_of;
+#[cfg(feature = "security-bundle")]
+use symfony_security_http::remember_me::{PersistentRememberMeHandler, RememberMeHandlerInterface};
 
 use super::object::ServiceObject;
 use super::orm::ListenerObject;
@@ -67,8 +78,7 @@ impl<T: ?Sized> SchemaListener<T> {
         } else {
             self.items
                 .as_array()
-                .map(|items| items.values().cloned().collect())
-                .unwrap_or_default()
+                .map_or_else(Vec::new, |items| items.values().cloned().collect())
         };
         values
             .iter()
@@ -144,14 +154,14 @@ fn cache_adapter(value: &Value) -> StdResult<Option<Arc<dyn SchemaConfigurator>>
 
 /// A lock store: `$store instanceof DoctrineDbalStore`.
 #[cfg(feature = "lock")]
-struct LockStore(symfony_lock::lock::Store);
+struct LockStore(Store);
 
 #[cfg(feature = "lock")]
 impl SchemaConfigurable for LockStore {
     fn schema_configurator(&self) -> Option<&dyn SchemaConfigurator> {
         self.0
             .as_any()?
-            .downcast_ref::<symfony_lock::store::DoctrineDbalStore>()?
+            .downcast_ref::<DoctrineDbalStore>()?
             .schema_configurator()
     }
 }
@@ -159,21 +169,16 @@ impl SchemaConfigurable for LockStore {
 #[cfg(feature = "lock")]
 #[expect(clippy::unnecessary_wraps, reason = "the shape every listener shares")]
 fn lock_store(value: &Value) -> StdResult<Option<Arc<dyn SchemaConfigurable>>, Thrown> {
-    Ok(symfony_lock::dependency_injection::store_of(value)
-        .map(|store| Arc::new(LockStore(store)) as Arc<dyn SchemaConfigurable>))
+    Ok(store_of(value).map(|store| Arc::new(LockStore(store)) as Arc<dyn SchemaConfigurable>))
 }
 
 /// A session handler: `$sessionHandler instanceof PdoSessionHandler`.
 #[cfg(feature = "session")]
-struct SessionHandler(
-    Arc<dyn symfony_http_foundation::session::storage::handler::SessionHandlerInterface>,
-);
+struct SessionHandler(Arc<dyn SessionHandlerInterface>);
 
 #[cfg(feature = "session")]
 impl SchemaConfigurable for SessionHandler {
     fn schema_configurator(&self) -> Option<&dyn SchemaConfigurator> {
-        use symfony_http_foundation::session::storage::handler::pdo_session_handler::PdoSessionHandler;
-
         self.0
             .as_any()?
             .downcast_ref::<PdoSessionHandler>()?
@@ -191,14 +196,14 @@ fn session_handler(value: &Value) -> StdResult<Option<Arc<dyn SchemaConfigurable
 /// A remember-me handler: `$handler instanceof PersistentRememberMeHandler`
 /// with a `DoctrineTokenProvider`.
 #[cfg(feature = "security-bundle")]
-struct RememberMeHandler(Arc<dyn symfony_security_http::remember_me::RememberMeHandlerInterface>);
+struct RememberMeHandler(Arc<dyn RememberMeHandlerInterface>);
 
 #[cfg(feature = "security-bundle")]
 impl SchemaConfigurable for RememberMeHandler {
     fn schema_configurator(&self) -> Option<&dyn SchemaConfigurator> {
         self.0
             .as_any()?
-            .downcast_ref::<symfony_security_http::remember_me::PersistentRememberMeHandler>()?
+            .downcast_ref::<PersistentRememberMeHandler>()?
             .schema_configurator()
     }
 }
@@ -206,8 +211,6 @@ impl SchemaConfigurable for RememberMeHandler {
 #[cfg(feature = "security-bundle")]
 #[expect(clippy::unnecessary_wraps, reason = "the shape every listener shares")]
 fn remember_me_handler(value: &Value) -> StdResult<Option<Arc<dyn SchemaConfigurable>>, Thrown> {
-    use symfony_security_bundle::remember_me::firewall_aware_remember_me_handler::remember_me_handler_of;
-
     Ok(remember_me_handler_of(value)
         .map(|handler| Arc::new(RememberMeHandler(handler)) as Arc<dyn SchemaConfigurable>))
 }
@@ -287,11 +290,8 @@ pub fn register_classes(registry: &mut ClassRegistry) {
 /// `FrameworkBundle` gives these classes constructors that know no
 /// connection object, so this replaces them.
 pub fn replace_connection_classes(registry: &mut ClassRegistry) {
-    if registry
-        .class(symfony_cache::doctrine_dbal_adapter::CLASS)
-        .is_some()
-    {
-        symfony_cache::dependency_injection::doctrine_dbal_services::register_classes(
+    if registry.class(doctrine_dbal_adapter::CLASS).is_some() {
+        doctrine_dbal_services::register_classes(
             registry,
             ServiceObject::<dbal::ConnectionService>::of,
         );

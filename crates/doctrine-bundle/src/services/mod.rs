@@ -43,6 +43,7 @@ use php2rust_doctrine_dbal::schema::SchemaManagerFactory;
 use php2rust_doctrine_dbal::tools::DsnParser;
 use php2rust_doctrine_dbal::tools::console::ConnectionProvider;
 use php2rust_doctrine_dbal::tools::console::command::{RunSqlCommand, run_sql_command};
+use php2rust_doctrine_dbal::types::TypeProvider;
 use php2rust_doctrine_event_manager::{EventListener, EventManagerInterface, ListenerError};
 use php2rust_doctrine_orm::cache::{
     CacheConfiguration, CacheFactory, DefaultCacheFactory, RegionsConfiguration,
@@ -98,6 +99,7 @@ use crate::controller::ProfilerController;
 use crate::data_collector::DoctrineDataCollector;
 use crate::dbal::{
     ManagerRegistryAwareConnectionProvider, RegexSchemaAssetFilter, SchemaAssetsFilterManager,
+    TypeProviderGlobalFallback,
 };
 use crate::mapping::{ContainerEntityListenerResolver, EntityListenerServiceResolver};
 use crate::middleware::{BacktraceDebugDataHolder, DebugMiddleware};
@@ -526,6 +528,30 @@ fn register_data_collector(registry: &mut ClassRegistry) {
     });
 }
 
+/// `new TypeProviderGlobalFallback($services)`.
+fn register_type_provider(registry: &mut ClassRegistry) {
+    add(registry, TypeProviderGlobalFallback::CLASS, |arguments| {
+        let services = required(
+            arguments,
+            TypeProviderGlobalFallback::CLASS,
+            0,
+            "services",
+            "Symfony\\Contracts\\Service\\ServiceProviderInterface",
+            arc_of::<ServiceLocator>,
+        )?;
+        let provider: Arc<dyn TypeProvider> = Arc::new(TypeProviderGlobalFallback::new(services));
+        Ok(ServiceObject::value(
+            TypeProviderGlobalFallback::CLASS,
+            &[
+                "Doctrine\\DBAL\\Types\\TypeProvider",
+                "IteratorAggregate",
+                "Traversable",
+            ],
+            provider,
+        ))
+    });
+}
+
 fn register_dbal(registry: &mut ClassRegistry) {
     register_data_collector(registry);
     add(registry, registry::CLASS, |arguments| {
@@ -615,6 +641,7 @@ fn register_dbal(registry: &mut ClassRegistry) {
             factory,
         ))
     });
+    register_type_provider(registry);
     register_schema_filters(registry);
     register_middlewares(registry);
 }

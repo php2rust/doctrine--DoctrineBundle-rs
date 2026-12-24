@@ -64,7 +64,6 @@ fn config_with(dom: &Document, element: NodeId) -> Document {
 }
 
 #[test]
-#[ignore = "php2rust-dom has no xsd:all and no complexContent extension with content, which the schema uses"]
 fn testValidateSchema() {
     let Some(dir) = dir() else {
         return;

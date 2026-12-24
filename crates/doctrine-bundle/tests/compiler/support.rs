@@ -13,6 +13,7 @@
 use std::sync::{Arc, LazyLock};
 
 use doctrine_bundle::dependency_injection::DoctrineExtension;
+use doctrine_bundle::services;
 use php_value::{PhpArray, Value, php_array};
 use serde_json::Value as Json;
 use symfony_config::composer::set_installed_versions;
@@ -20,7 +21,7 @@ use symfony_dependency_injection::class_metadata::{
     AttributeMetadata, ClassMetadata, ClassRegistry,
 };
 use symfony_dependency_injection::recorded_classes::registry;
-use symfony_dependency_injection::{ContainerBuilder, Definition};
+use symfony_dependency_injection::{ContainerBuilder, Definition, service_locator};
 
 static DATA: LazyLock<Json> = LazyLock::new(|| {
     serde_json::from_str(include_str!("../data/extension.json")).expect("extension.json")
@@ -59,6 +60,24 @@ pub fn container(parameters: &PhpArray, fixtures: Vec<ClassMetadata>) -> Contain
             .unwrap();
     }
     container
+}
+
+/// The recorded classes that `keep` keeps (each as recorded, in JSON),
+/// with the constructors of the bundle's services and `fixtures`: another
+/// install than the recorded one.
+pub fn install(
+    keep: impl Fn(&mut Json) -> bool,
+    fixtures: Vec<ClassMetadata>,
+) -> Arc<ClassRegistry> {
+    let mut recorded = DATA["classes"].clone();
+    recorded.as_array_mut().expect("classes").retain_mut(keep);
+    let mut classes = registry(&recorded, "vendor:/");
+    service_locator::register_classes(&mut classes);
+    services::register_classes(&mut classes);
+    for fixture in fixtures {
+        classes.add_class(fixture);
+    }
+    Arc::new(classes)
 }
 
 /// `$container->registerExtension(new DoctrineExtension())`.

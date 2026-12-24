@@ -223,6 +223,13 @@ fn method_exists(registry: &ClassRegistry, class: &str, method: &str) -> bool {
         .is_some_and(|c| registry.find_method(&c, method).is_some())
 }
 
+/// `method_exists(Schema::class, 'edit')`; the ported DBAL has it when the
+/// registry does not declare the class.
+fn has_schema_editor(registry: &ClassRegistry) -> bool {
+    const SCHEMA: &str = "Doctrine\\DBAL\\Schema\\Schema";
+    registry.class(SCHEMA).is_none() || method_exists(registry, SCHEMA, "edit")
+}
+
 /// `getObjectManagerElementName($name)`.
 fn element_name(name: &str) -> String {
     format!("doctrine.orm.{name}")
@@ -312,8 +319,11 @@ impl DoctrineExtension {
 
     /// `load()` on the shared container.
     fn load_shared(&self, configs: &[PhpArray], shared: &SharedContainer) -> Result<()> {
-        let debug = lock(shared).get_parameter("kernel.debug")?.is_truthy();
-        let configuration = Configuration::new(debug);
+        let container = lock(shared);
+        let debug = container.get_parameter("kernel.debug")?.is_truthy();
+        let configuration = Configuration::new(debug)
+            .with_schema_editor(has_schema_editor(&container.class_registry()));
+        drop(container);
         let config = self.process_configuration_prepending_defaults(configuration, configs)?;
 
         let ctx = Ctx::new(shared);
@@ -2430,6 +2440,8 @@ impl ExtensionInterface for DoctrineExtension {
         let debug = container
             .get_parameter("kernel.debug")
             .is_ok_and(|d| d.is_truthy());
-        Some(Box::new(Configuration::new(debug)))
+        Some(Box::new(Configuration::new(debug).with_schema_editor(
+            has_schema_editor(&container.class_registry()),
+        )))
     }
 }

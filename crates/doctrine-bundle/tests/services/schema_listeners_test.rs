@@ -4,17 +4,10 @@
 //!
 //! Upstream: none
 
-#![expect(
-    clippy::disallowed_types,
-    reason = "the kernel and its services are shared (Arc)"
-)]
-
-use std::sync::Arc;
-
-use php_value::{PhpArray, Value, php_array};
+use php_value::php_array;
 use php2rust_doctrine_orm::entity_manager_interface::entity_manager_of;
 use php2rust_doctrine_orm::tools::SchemaTool;
-use symfony_dependency_injection::class_metadata::{ClassMetadata, ClassRegistry};
+use symfony_dependency_injection::class_metadata::ClassMetadata;
 use symfony_dependency_injection::exception::Result;
 use symfony_dependency_injection::kernel::KernelInterface as _;
 use symfony_dependency_injection::service_object::initialize_lazy_object;
@@ -120,6 +113,8 @@ fn cache_pool_on_the_connection_has_its_table() {
 #[cfg(feature = "lock")]
 #[test]
 fn lock_store_on_the_connection_has_its_table() {
+    use php_value::{PhpArray, Value};
+
     let tables = tables(|container| {
         for (id, connection) in [
             (
@@ -140,7 +135,14 @@ fn lock_store_on_the_connection_has_its_table() {
 }
 
 #[cfg(feature = "session")]
+#[expect(
+    clippy::disallowed_types,
+    reason = "the kernel and its services are shared (Arc)"
+)]
 mod session {
+    use std::sync::Arc;
+
+    use php_value::Value;
     use symfony_http_foundation::php_session::SessionHandler;
     use symfony_http_foundation::session::storage::handler::pdo_session_handler::{
         self, Options, PdoOrDsn, PdoSessionHandler,
@@ -178,7 +180,7 @@ mod session {
             let handler = PdoSessionHandler::new(dsn, Options::default()).unwrap();
             SessionHandlerObject::value(Arc::new(handler))
         });
-        assert!(tables.is_empty());
+        assert_eq!(tables, Vec::<String>::new());
     }
 
     #[test]
@@ -187,36 +189,51 @@ mod session {
             let handler = StrictSessionHandler::new(Arc::new(SessionHandler)).unwrap();
             SessionHandlerObject::value(Arc::new(handler))
         });
-        assert!(tables.is_empty());
+        assert_eq!(tables, Vec::<String>::new());
     }
 }
 
 #[cfg(feature = "security-bundle")]
-#[test]
-fn remember_me_token_provider_has_its_table() {
-    let tables = tables(|container| {
-        let mut constructors = ClassRegistry::new();
-        symfony_security_bundle::services::register_classes(&mut constructors);
-        let mut classes = (*container.class_registry()).clone();
-        classes.adopt_implementations(&constructors);
-        container.set_class_registry(Arc::new(classes));
+#[expect(
+    clippy::disallowed_types,
+    reason = "the kernel and its services are shared (Arc)"
+)]
+mod security {
+    use std::sync::Arc;
 
-        container
-            .register("test.tokens", Some(TOKEN_PROVIDER))?
-            .set_arguments(php_array![Reference::new("database_connection")]);
-        container
-            .register("test.users", Some(USER_PROVIDER))?
-            .set_arguments(php_array![Reference::new("doctrine"), "App\\User", "name"]);
-        container
-            .register("test.remember_me", Some(REMEMBER_ME_HANDLER))?
-            .set_arguments(php_array![
-                Reference::new("test.tokens"),
-                Reference::new("test.users"),
-                Reference::new("request_stack"),
-                PhpArray::new()
-            ])
-            .add_tag("security.remember_me_handler", PhpArray::new());
-        Ok(())
-    });
-    assert_eq!(tables, ["rememberme_token"]);
+    use php_value::{PhpArray, php_array};
+    use symfony_dependency_injection::Reference;
+    use symfony_dependency_injection::class_metadata::ClassRegistry;
+    use symfony_security_bundle::services;
+
+    use super::{REMEMBER_ME_HANDLER, TOKEN_PROVIDER, USER_PROVIDER, tables};
+
+    #[test]
+    fn remember_me_token_provider_has_its_table() {
+        let tables = tables(|container| {
+            let mut constructors = ClassRegistry::new();
+            services::register_classes(&mut constructors);
+            let mut classes = (*container.class_registry()).clone();
+            classes.adopt_implementations(&constructors);
+            container.set_class_registry(Arc::new(classes));
+
+            container
+                .register("test.tokens", Some(TOKEN_PROVIDER))?
+                .set_arguments(php_array![Reference::new("database_connection")]);
+            container
+                .register("test.users", Some(USER_PROVIDER))?
+                .set_arguments(php_array![Reference::new("doctrine"), "App\\User", "name"]);
+            container
+                .register("test.remember_me", Some(REMEMBER_ME_HANDLER))?
+                .set_arguments(php_array![
+                    Reference::new("test.tokens"),
+                    Reference::new("test.users"),
+                    Reference::new("request_stack"),
+                    PhpArray::new()
+                ])
+                .add_tag("security.remember_me_handler", PhpArray::new());
+            Ok(())
+        });
+        assert_eq!(tables, ["rememberme_token"]);
+    }
 }

@@ -213,6 +213,16 @@ fn testFetchModeSubselectBatchSize() {
 }
 
 #[test]
+fn testUseSchemaEditorApi() {
+    run(YamlDoctrineExtensionTest::testUseSchemaEditorApi);
+}
+
+#[test]
+fn testUseSchemaEditorApiRequiresDbal45() {
+    run(YamlDoctrineExtensionTest::testUseSchemaEditorApiRequiresDbal45);
+}
+
+#[test]
 fn testAttachEntityListeners() {
     run(YamlDoctrineExtensionTest::testAttachEntityListeners);
 }
