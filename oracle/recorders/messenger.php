@@ -24,6 +24,9 @@ require __DIR__.'/lib/typed.php';
 require __DIR__.'/lib/dump.php';
 require __DIR__.'/lib/extension.php';
 
+use Symfony\Bridge\Doctrine\Types\DatePointType;
+use Symfony\Bridge\Doctrine\Types\DayPointType;
+use Symfony\Bridge\Doctrine\Types\TimePointType;
 use Symfony\Component\Messenger\MessageBusInterface;
 
 $url = ['url' => 'sqlite:///%kernel.project_dir%/var/data.db'];
@@ -58,8 +61,9 @@ $declaredIn = static function (\ReflectionClass $r, array $packages): bool {
 };
 
 // symfony/messenger installs symfony/clock: the bridge's
-// RegisterDatePointTypePass looks for its DatePoint.
-$names = class_names([MessageBusInterface::class, 'Symfony\Component\Clock\DatePoint']);
+// RegisterDatePointTypePass looks for its DatePoint, and RegisterDbalTypePass
+// for the classes of the types.
+$names = class_names([MessageBusInterface::class, 'Symfony\Component\Clock\DatePoint', DatePointType::class, DayPointType::class, TimePointType::class]);
 
 echo json_encode([
     'versions' => versions(['doctrine/doctrine-bundle', 'symfony/doctrine-bridge', 'symfony/messenger', 'symfony/doctrine-messenger']),

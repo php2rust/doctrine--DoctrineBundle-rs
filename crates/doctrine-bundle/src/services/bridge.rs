@@ -18,7 +18,9 @@ use php_value::{PhpArray, Thrown, Value};
 use php2rust_doctrine_dbal::schema::TypeObject;
 use php2rust_doctrine_persistence::ManagerRegistry;
 use symfony_console_dependency_injection::services::ValueResolverObject as ConsoleValueResolverObject;
-use symfony_dependency_injection::class_metadata::ClassRegistry;
+use symfony_dependency_injection::class_metadata::{
+    ClassMetadata as DiClassMetadata, ClassRegistry,
+};
 use symfony_dependency_injection::service_object::initialize_lazy_object;
 use symfony_doctrine_bridge::argument_resolver::console::entity_value_resolver::{
     CONSOLE_ENTITY_VALUE_RESOLVER, EntityValueResolver as ConsoleEntityValueResolver,
@@ -127,21 +129,32 @@ const DOCTRINE_ORM_TYPE_GUESSER: &str = "Symfony\\Bridge\\Doctrine\\Form\\Doctri
 
 /// `new DatePointType()`, `new DayPointType()` and `new TimePointType()`,
 /// whose services the bridge's `RegisterDatePointTypePass` defines.
+///
+/// The compiler pass for the DBAL types asks whether each class is a type,
+/// so the classes also have their parents.
 fn register_date_point_types(registry: &mut ClassRegistry) {
-    for (class, construct) in [
+    for (class, parent, construct) in [
         (
             date_point_type::DATE_POINT_TYPE_CLASS,
+            "Doctrine\\DBAL\\Types\\DateTimeImmutableType",
             date_point_type::date_point_type as fn() -> DatePointDbalType,
         ),
         (
             date_point_type::DAY_POINT_TYPE_CLASS,
+            "Doctrine\\DBAL\\Types\\DateImmutableType",
             date_point_type::day_point_type,
         ),
         (
             date_point_type::TIME_POINT_TYPE_CLASS,
+            "Doctrine\\DBAL\\Types\\TimeImmutableType",
             date_point_type::time_point_type,
         ),
     ] {
+        for (class, parent) in [(parent, "Doctrine\\DBAL\\Types\\Type"), (class, parent)] {
+            if registry.class(class).is_none() {
+                registry.add_class(DiClassMetadata::class(class).with_parent(parent));
+            }
+        }
         add(registry, class, move |_| {
             Ok(TypeObject::value(Arc::new(construct())))
         });
