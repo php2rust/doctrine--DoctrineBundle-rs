@@ -239,6 +239,10 @@ impl EntityManagerInterface for StubEntityManager {
         Ok(())
     }
 
+    fn persist_async<'a>(&'a self, _: &'a Object) -> BoxFuture<'a, Result<(), Thrown>> {
+        Box::pin(async { Ok(()) })
+    }
+
     fn remove<'a>(&'a self, _: &'a Object) -> BoxFuture<'a, Result<(), Thrown>> {
         Box::pin(async { Ok(()) })
     }

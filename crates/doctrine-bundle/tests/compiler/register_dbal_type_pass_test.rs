@@ -30,6 +30,7 @@ use php2rs_doctrine_orm::entity_manager_interface::{EntityManagerInterface, enti
 use php2rs_doctrine_orm::object::{EntityObject, construct};
 use php2rs_doctrine_orm::run_now::run_now;
 use php2rs_doctrine_orm::tools::SchemaTool;
+use serde_json::Value as Json;
 use symfony_clock::DatePoint;
 use symfony_clock::php::DateTimeZone;
 use symfony_dependency_injection::argument::ServiceClosureArgument;
@@ -52,13 +53,15 @@ use super::support::{
 };
 use crate::orm_fixtures;
 use crate::test_case_all_public_compiler_pass::TestCaseAllPublicCompilerPass;
-use crate::test_kernel::{TestKernel, get};
+use crate::test_kernel::{FUNCTIONAL, TestKernel, get};
 
 const NAMESPACE: &str = "Doctrine\\Bundle\\DoctrineBundle\\Tests\\DependencyInjection\\Compiler\\";
 
 /// `Doctrine\DBAL\Types\Type`.
 const TYPE: &str = "Doctrine\\DBAL\\Types\\Type";
 /// `ConnectionFactory::class`.
+/// Doctrine ORM 3.8 and later has it.
+const TYPE_PROVIDER_LOCATOR: &str = "Doctrine\\ORM\\Internal\\TypeProviderLocator";
 const CONNECTION_FACTORY: &str = "Doctrine\\Bundle\\DoctrineBundle\\ConnectionFactory";
 
 /// `"Doctrine\Bundle\DoctrineBundle\Tests\DependencyInjection\Compiler\\$name"`.
@@ -71,24 +74,19 @@ fn fixture(name: &str) -> String {
 enum Install {
     /// DBAL before 4.6: `Configuration` has no `setTypeProvider()`.
     DbalBefore46,
-    /// The recorded install: DBAL 4.6 and an ORM before 3.8, which reads the
-    /// global type registry.
+    /// DBAL 4.6 and an ORM before 3.8, which has no `TypeProviderLocator` and
+    /// reads the global type registry.
     OrmBefore38,
     /// DBAL 4.6 without the ORM.
     WithoutOrm,
-    /// DBAL 4.6 and an ORM that has `TypeProviderLocator`.
+    /// The recorded install: DBAL 4.6 and an ORM that has
+    /// `TypeProviderLocator`.
     Orm38,
 }
 
 impl Install {
     /// The classes of this install, with the fixture classes.
     fn classes(self) -> Arc<ClassRegistry> {
-        let mut classes = fixtures();
-        if self == Self::Orm38 {
-            classes.push(ClassMetadata::class(
-                "Doctrine\\ORM\\Internal\\TypeProviderLocator",
-            ));
-        }
         install(
             |class| {
                 if self == Self::DbalBefore46 && class["name"] == "Doctrine\\DBAL\\Configuration" {
@@ -97,12 +95,14 @@ impl Install {
                         .expect("methods")
                         .retain(|method| method["name"] != "setTypeProvider");
                 }
-                self != Self::WithoutOrm
-                    || !class["name"]
-                        .as_str()
-                        .is_some_and(|name| name.starts_with("Doctrine\\ORM\\"))
+                let name = class["name"].as_str().unwrap_or_default();
+                match self {
+                    Self::WithoutOrm => !name.starts_with("Doctrine\\ORM\\"),
+                    Self::OrmBefore38 => name != TYPE_PROVIDER_LOCATOR,
+                    Self::DbalBefore46 | Self::Orm38 => true,
+                }
             },
-            classes,
+            fixtures(),
         )
     }
 }
@@ -607,7 +607,13 @@ impl Type for FixtureType {
 
 /// `new RegisterDbalTypePassTestKernel()`, booted.
 fn boot_test_kernel() -> Arc<AppKernel<TestKernel>> {
-    TestKernel::functional_kernel(
+    boot_test_kernel_on(&FUNCTIONAL)
+}
+
+/// The kernel on the install `data`.
+fn boot_test_kernel_on(data: &Json) -> Arc<AppKernel<TestKernel>> {
+    TestKernel::own_kernel(
+        data,
         |registry| {
             for (class, sql_declaration) in [
                 (MONEY_TYPE_FIXTURE.to_owned(), "NUMERIC(10,2)"),
@@ -1224,7 +1230,12 @@ fn testConfigTypeIsRegisteredInTheGlobalRegistry() {
 
 #[test]
 fn testTaggedTypeIsRegisteredInTheGlobalRegistryForOrmBefore38() {
-    let kernel = boot_test_kernel();
+    let mut data = FUNCTIONAL.clone();
+    data["classes"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|class| class["name"] != TYPE_PROVIDER_LOCATOR);
+    let kernel = boot_test_kernel_on(&data);
 
     // Creating the connection registers the tagged types in the global registry, which is
     // where ORM before 3.8 resolves types from.

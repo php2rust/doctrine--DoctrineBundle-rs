@@ -102,7 +102,7 @@ pub fn install() {
         versions
             .iter()
             .map(|(n, v)| (n.as_str(), v.as_deref()))
-            .chain([("symfony/expression-language", Some("8.1.9.0"))]),
+            .chain([("symfony/expression-language", Some("8.1.15.0"))]),
     );
     let dev = DATA["dev"].as_array().expect("dev");
     composer::set_dev_requirements(dev.iter().filter_map(Json::as_str));
@@ -244,14 +244,23 @@ impl TestKernel {
         }
     }
 
-    /// Another kernel with the same bundles, on the functional install:
-    /// `classes` adds the constructors of its classes, and its
-    /// `registerContainerConfiguration()` loads only `configure`.
+    /// [`TestKernel::own_kernel`] on the functional install.
     pub fn functional_kernel(
         classes: impl FnOnce(&mut ClassRegistry),
         configure: impl Fn(&mut ContainerBuilder) -> Result<()> + Send + Sync + 'static,
     ) -> Self {
-        let mut kernel = Self::on(&FUNCTIONAL);
+        Self::own_kernel(&FUNCTIONAL, classes, configure)
+    }
+
+    /// Another kernel with the same bundles, on the install `data`:
+    /// `classes` adds the constructors of its classes, and its
+    /// `registerContainerConfiguration()` loads only `configure`.
+    pub fn own_kernel(
+        data: &Json,
+        classes: impl FnOnce(&mut ClassRegistry),
+        configure: impl Fn(&mut ContainerBuilder) -> Result<()> + Send + Sync + 'static,
+    ) -> Self {
+        let mut kernel = Self::on(data);
         let mut registry = (*kernel.classes).clone();
         classes(&mut registry);
         kernel.classes = Arc::new(registry);
