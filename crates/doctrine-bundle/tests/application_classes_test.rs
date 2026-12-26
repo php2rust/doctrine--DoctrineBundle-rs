@@ -12,6 +12,7 @@
     reason = "the ORM and the container share their objects (Arc)"
 )]
 
+use std::any::Any;
 use std::sync::Arc;
 
 use php2rs_compatibility_tools::value::{PhpArray, Value};
@@ -19,8 +20,8 @@ use php2rs_doctrine_doctrinebundle::repository::{
     ContainerRepositoryFactory, SERVICE_ENTITY_REPOSITORY_INTERFACE,
 };
 use php2rs_doctrine_doctrinebundle::services::classes::declare_class;
-use php2rs_doctrine_doctrinebundle::services::orm::AttachEntityListeners;
-use php2rs_doctrine_doctrinebundle::services::{ServiceObject, register_classes};
+use php2rs_doctrine_doctrinebundle::services::orm::{AttachEntityListeners, ListenerObject};
+use php2rs_doctrine_doctrinebundle::services::register_classes;
 use php2rs_doctrine_orm::entity_manager_interface::EntityManagerInterface;
 use php2rs_doctrine_orm::mapping::ClassMetadata;
 use php2rs_doctrine_orm::repository::RepositoryFactory;
@@ -38,7 +39,10 @@ const ATTACH_ENTITY_LISTENERS: &str = "Doctrine\\ORM\\Tools\\AttachEntityListene
 /// `new ClassMetadata($entity)` after the `loadClassMetadata` event of
 /// the service `listener`.
 fn loaded(listener: &Value, entity: &str) -> Arc<ClassMetadata> {
-    let listener = ServiceObject::<AttachEntityListeners>::of(listener).unwrap();
+    let listener = ListenerObject::of(listener).unwrap();
+    let listener = (&*listener as &dyn Any)
+        .downcast_ref::<AttachEntityListeners>()
+        .unwrap();
     let metadata = Arc::new(ClassMetadata::new(entity, None, None));
     listener.listener.hook()(&metadata).unwrap();
     metadata
