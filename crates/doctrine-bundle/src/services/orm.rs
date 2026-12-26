@@ -54,7 +54,7 @@ use php2rs_doctrine_orm::tools::attach_entity_listeners_listener::AttachEntityLi
 use php2rs_doctrine_persistence::mapping::ClassMetadata;
 use php2rs_doctrine_persistence::mapping::driver::{
     ClassLocator, ClassNames, FileDriver, FileDriverLocator, FileLocator, MappingDriver,
-    MappingDriverChain, PHPDriver, StaticPHPDriver, StaticPHPDriverPaths, SymfonyFileLocator,
+    MappingDriverObject, PHPDriver, StaticPHPDriver, StaticPHPDriverPaths, SymfonyFileLocator,
 };
 use symfony_dependency_injection::class_metadata::{ClassRegistry, GhostInitializer};
 use symfony_dependency_injection::exception::to_thrown;
@@ -140,7 +140,7 @@ fn string_map(array: &PhpArray) -> Vec<(String, String)> {
 }
 
 /// A mapping driver service.
-pub type DriverObject = ServiceObject<dyn MappingDriver>;
+pub type DriverObject = MappingDriverObject;
 
 /// The interfaces of a mapping driver.
 pub const DRIVER_INTERFACES: &[&str] = &["Doctrine\\Persistence\\Mapping\\Driver\\MappingDriver"];
@@ -329,50 +329,8 @@ const XML_DRIVER_METHODS: &[Method<dyn MappingDriver>] =
 /// `new MappingDriverChain()`.
 #[must_use]
 pub fn mapping_driver_chain() -> Value {
-    let chain: Arc<dyn MappingDriver> = Arc::new(MappingDriverChain::new());
-    DriverObject::with_methods(
-        MAPPING_DRIVER_CHAIN,
-        DRIVER_INTERFACES,
-        chain,
-        CHAIN_METHODS,
-    )
+    MappingDriverObject::chain()
 }
-
-const CHAIN_METHODS: &[Method<dyn MappingDriver>] = &[
-    ("addDriver", |chain, args| {
-        const METHOD: &str =
-            "Doctrine\\Persistence\\Mapping\\Driver\\MappingDriverChain::addDriver";
-        let driver = object(
-            args,
-            METHOD,
-            0,
-            "nestedDriver",
-            "Doctrine\\Persistence\\Mapping\\Driver\\MappingDriver",
-            DriverObject::of,
-        )?;
-        let namespace = string_arg(args, METHOD, 1, "namespace")?;
-        if let Some(chain) = chain.downcast_ref::<MappingDriverChain>() {
-            chain.add_driver(driver, &namespace);
-        }
-        Ok(Value::Null)
-    }),
-    ("setDefaultDriver", |chain, args| {
-        const METHOD: &str =
-            "Doctrine\\Persistence\\Mapping\\Driver\\MappingDriverChain::setDefaultDriver";
-        let driver = object(
-            args,
-            METHOD,
-            0,
-            "driver",
-            "Doctrine\\Persistence\\Mapping\\Driver\\MappingDriver",
-            DriverObject::of,
-        )?;
-        if let Some(chain) = chain.downcast_ref::<MappingDriverChain>() {
-            chain.set_default_driver(driver);
-        }
-        Ok(Value::Null)
-    }),
-];
 
 /// `Doctrine\Bundle\DoctrineBundle\Mapping\MappingDriver`: the driver,
 /// which gives a custom id generator class the service of that id.

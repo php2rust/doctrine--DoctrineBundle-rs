@@ -38,7 +38,6 @@ use std::sync::Arc;
 
 use php2rs_compatibility_tools::value::{PhpArray, Thrown, Value};
 use php2rs_doctrine_orm::entity_manager_interface::entity_manager_of;
-use php2rs_doctrine_persistence::mapping::driver::MappingDriver;
 use php2rs_doctrine_persistence::{
     AbstractManagerRegistry, ConnectionRegistry, ManagerRegistry as ManagerRegistryInterface,
     ManagerRegistryState, Managers, ObjectManager, ObjectRepository, Service, php_reflection,
@@ -57,6 +56,7 @@ use symfony_doctrine_bridge::manager_registry_object::{ManagerRegistryObject, Me
 
 use super::dbal::ConnectionService;
 use super::object::ServiceObject;
+use super::orm::DriverObject;
 use super::repository::repository_value;
 use super::string;
 
@@ -231,7 +231,7 @@ impl Registry {
             let driver = drivers
                 .get(name)
                 .map_err(|e| Thrown::new(e.class(), e.message(), e.code()))?;
-            let Some(driver) = ServiceObject::<dyn MappingDriver>::of(&driver) else {
+            let Some(driver) = DriverObject::of(&driver) else {
                 return Err(Thrown::new(
                     "AssertionError",
                     "assert($driver instanceof MappingDriver)",
