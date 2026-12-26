@@ -33,6 +33,7 @@ pub mod schema_listeners;
 #[cfg(feature = "security-bundle")]
 pub mod security;
 
+use std::any::Any;
 use std::result::Result as StdResult;
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -66,6 +67,7 @@ use php2rs_doctrine_orm::tools::ResolveTargetEntityListener;
 use php2rs_doctrine_orm::tools::attach_entity_listeners_listener::AttachEntityListenersListener;
 use php2rs_doctrine_orm::tools::console::{EntityManagerProvider, command as orm_commands};
 use php2rs_doctrine_persistence::ManagerRegistry;
+use php2rs_doctrine_persistence::event::EventManagerObject;
 use php2rs_doctrine_persistence::mapping::driver::{PHPDriver, StaticPHPDriver};
 use symfony_console::application::SharedCommand;
 use symfony_console::command::command::Command;
@@ -1236,17 +1238,15 @@ fn entity_manager_arguments(arguments: &PhpArray) -> Result<EntityManagerArgumen
     let event_manager = if event_manager.is_null() {
         None
     } else {
-        Some(
-            ServiceObject::<ContainerAwareEventManager>::of(&event_manager).ok_or_else(|| {
-                type_error(
-                    ENTITY_MANAGER,
-                    2,
-                    "eventManager",
-                    "?Doctrine\\Common\\EventManager",
-                    &event_manager,
-                )
-            })? as Arc<dyn EventManagerInterface>,
-        )
+        Some(EventManagerObject::of(&event_manager).ok_or_else(|| {
+            type_error(
+                ENTITY_MANAGER,
+                2,
+                "eventManager",
+                "?Doctrine\\Common\\EventManager",
+                &event_manager,
+            )
+        })?)
     };
     Ok((connection, config, event_manager))
 }
@@ -1379,16 +1379,19 @@ fn listener_container(container: &Value, class: &str) -> Result<GetService> {
 /// `ResolveTargetEntityListener`, which `addResolveTargetEntity()` fills.
 fn register_resolve_target_entity_listener(registry: &mut ClassRegistry) {
     add(registry, orm::RESOLVE_TARGET_ENTITY_LISTENER, |_| {
-        Ok(ServiceObject::with_methods(
+        Ok(ListenerObject::with_methods(
             orm::RESOLVE_TARGET_ENTITY_LISTENER,
             &["Doctrine\\Common\\EventSubscriber"],
             Arc::new(orm::ResolveTargetEntities(
                 ResolveTargetEntityListener::new(),
             )),
-            &[(
-                "addResolveTargetEntity",
-                orm::ResolveTargetEntities::add_resolve_target_entity,
-            )],
+            &[("addResolveTargetEntity", |listener, arguments| {
+                (listener as &dyn Any)
+                    .downcast_ref::<orm::ResolveTargetEntities>()
+                    .map_or(Ok(Value::Null), |listener| {
+                        listener.add_resolve_target_entity(arguments)
+                    })
+            })],
         ))
     });
 }
@@ -1417,45 +1420,38 @@ fn register_listeners(registry: &mut ClassRegistry) {
         }
         let locate = move |id: &str| -> StdResult<Arc<dyn EventListener>, ListenerError> {
             let value = locator(id)?;
-            ListenerObject::of(&value)
-                .or_else(|| {
-                    ServiceObject::<orm::ResolveTargetEntities>::of(&value)
-                        .map(|listener| listener as Arc<dyn EventListener>)
-                })
-                .or_else(|| {
-                    ServiceObject::<AttachEntityListeners>::of(&value)
-                        .map(|listener| listener as Arc<dyn EventListener>)
-                })
-                .ok_or_else(|| {
-                    Box::new(Thrown::new(
-                        "TypeError",
-                        format!(
-                            "The listener \"{id}\" is a {}, not an event listener",
-                            value.debug_type()
-                        ),
-                        0,
-                    )) as ListenerError
-                })
+            ListenerObject::of(&value).ok_or_else(|| {
+                Box::new(Thrown::new(
+                    "TypeError",
+                    format!(
+                        "The listener \"{id}\" is a {}, not an event listener",
+                        value.debug_type()
+                    ),
+                    0,
+                )) as ListenerError
+            })
         };
         let locate: ListenerLocator = Arc::new(locate);
-        Ok(ServiceObject::value(
+        Ok(EventManagerObject::value(
             class,
-            &["Doctrine\\Common\\EventManager"],
             Arc::new(ContainerAwareEventManager::new(locate, listeners)),
         ))
     });
     add(registry, ATTACH_ENTITY_LISTENERS, |_| {
-        Ok(ServiceObject::with_methods(
+        Ok(ListenerObject::with_methods(
             ATTACH_ENTITY_LISTENERS,
             &[],
             Arc::new(AttachEntityListeners {
                 listener: Arc::new(AttachEntityListenersListener::new()),
                 classes: current_class_registry(),
             }),
-            &[(
-                "addEntityListener",
-                AttachEntityListeners::add_entity_listener,
-            )],
+            &[("addEntityListener", |listener, arguments| {
+                (listener as &dyn Any)
+                    .downcast_ref::<AttachEntityListeners>()
+                    .map_or(Ok(Value::Null), |listener| {
+                        listener.add_entity_listener(arguments)
+                    })
+            })],
         ))
     });
     register_resolve_target_entity_listener(registry);

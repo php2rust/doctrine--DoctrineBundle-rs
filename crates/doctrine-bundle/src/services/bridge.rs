@@ -17,6 +17,7 @@ use std::sync::{Arc, OnceLock};
 use php2rs_compatibility_tools::value::{PhpArray, Thrown, Value};
 use php2rs_doctrine_dbal::schema::TypeObject;
 use php2rs_doctrine_persistence::ManagerRegistry;
+use php2rs_doctrine_persistence::event::EventManagerObject;
 use symfony_console_dependency_injection::services::ValueResolverObject as ConsoleValueResolverObject;
 use symfony_dependency_injection::class_metadata::{
     ClassMetadata as DiClassMetadata, ClassRegistry,
@@ -207,7 +208,7 @@ pub fn register_classes(registry: &mut ClassRegistry) {
             1,
             "eventManager",
             "Doctrine\\Common\\EventManager",
-            ServiceObject::<ContainerAwareEventManager>::of,
+            EventManagerObject::downcast::<ContainerAwareEventManager>,
         )?;
         let driver = argument(arguments, 2, "metadataDriver");
         let driver = if driver.is_null() {

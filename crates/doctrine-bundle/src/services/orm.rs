@@ -51,6 +51,7 @@ use php2rs_doctrine_orm::query::SqlFilter;
 use php2rs_doctrine_orm::repository::RepositoryFactory;
 use php2rs_doctrine_orm::tools::ResolveTargetEntityListener;
 use php2rs_doctrine_orm::tools::attach_entity_listeners_listener::AttachEntityListenersListener;
+use php2rs_doctrine_persistence::event::EventListenerObject;
 use php2rs_doctrine_persistence::mapping::ClassMetadata;
 use php2rs_doctrine_persistence::mapping::driver::{
     ClassLocator, ClassNames, FileDriver, FileDriverLocator, FileLocator, MappingDriver,
@@ -867,7 +868,7 @@ fn symfony_array_pool(value: &Value) -> Option<Arc<dyn CacheItemPool>> {
 }
 
 /// An event listener service of the event manager.
-pub type ListenerObject = ServiceObject<dyn EventListener>;
+pub type ListenerObject = EventListenerObject;
 
 /// `Doctrine\ORM\Tools\AttachEntityListenersListener` as a
 /// `loadClassMetadata` listener.
