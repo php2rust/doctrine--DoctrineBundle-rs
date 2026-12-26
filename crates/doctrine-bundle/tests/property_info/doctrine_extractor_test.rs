@@ -93,33 +93,33 @@ fn testUnmappedClassesDoNotInitializeTheEntityManager() {
     let context = Context::default();
     assert_eq!(
         list.get_properties(TEST_CUSTOM_CLASS_REPO_REPOSITORY, &context),
-        None
+        Ok(None)
     );
     assert_eq!(
         access.is_writable(TEST_CUSTOM_CLASS_REPO_REPOSITORY, "id", &context),
-        None
+        Ok(None)
     );
     assert_eq!(
         list.get_properties(
             "Fixtures\\Bundles\\RepositoryServiceBundle\\Entity\\Missing",
             &context
         ),
-        None
+        Ok(None)
     );
     assert!(is_uninitialized(&em));
 
     assert_eq!(
         list.get_properties(TEST_DEFAULT_REPO_ENTITY, &context),
-        Some(vec!["id".to_owned()])
+        Ok(Some(vec!["id".to_owned()]))
     );
     assert_eq!(
         access.is_writable(TEST_DEFAULT_REPO_ENTITY, "id", &context),
-        Some(false)
+        Ok(Some(false))
     );
     assert!(!is_uninitialized(&em));
     assert_eq!(
         list.get_properties(TEST_CUSTOM_CLASS_REPO_REPOSITORY, &context),
-        None
+        Ok(None)
     );
 }
 
@@ -249,6 +249,6 @@ fn testClassesTheEntityManagerResolves(
             .as_ref()
             .unwrap()
             .get_properties(&class, &Context::default()),
-        Some(properties.iter().map(|&p| p.to_owned()).collect())
+        Ok(Some(properties.iter().map(|&p| p.to_owned()).collect()))
     );
 }

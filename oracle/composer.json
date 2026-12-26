@@ -11,7 +11,7 @@
         "doctrine/lexer": "3.0.3",
         "doctrine/inflector": "2.1.1",
         "symfony/cache": "8.1.15",
-        "symfony/config": "8.1.15",
+        "symfony/config": "8.2.2",
         "symfony/console": "8.1.15",
         "symfony/dependency-injection": "8.1.15",
         "symfony/doctrine-bridge": "8.1.14",

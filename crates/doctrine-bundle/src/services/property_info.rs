@@ -106,11 +106,16 @@ impl DoctrineExtractor {
 }
 
 impl PropertyListExtractor for DoctrineExtractor {
-    fn get_properties(&self, class: &str, context: &Context) -> Option<Vec<String>> {
+    fn get_properties(
+        &self,
+        class: &str,
+        context: &Context,
+    ) -> Result<Option<Vec<String>>, Exception> {
         if self.is_unmapped(class) {
-            return None;
+            return Ok(None);
         }
-        self.parent()?.get_properties(class, context)
+        self.parent()
+            .map_or(Ok(None), |parent| parent.get_properties(class, context))
     }
 }
 
@@ -130,14 +135,21 @@ impl PropertyTypeExtractor for DoctrineExtractor {
 }
 
 impl PropertyAccessExtractor for DoctrineExtractor {
-    fn is_readable(&self, _: &str, _: &str, _: &Context) -> Option<bool> {
-        None
+    fn is_readable(&self, _: &str, _: &str, _: &Context) -> Result<Option<bool>, Exception> {
+        Ok(None)
     }
 
-    fn is_writable(&self, class: &str, property: &str, context: &Context) -> Option<bool> {
+    fn is_writable(
+        &self,
+        class: &str,
+        property: &str,
+        context: &Context,
+    ) -> Result<Option<bool>, Exception> {
         if self.is_unmapped(class) {
-            return None;
+            return Ok(None);
         }
-        self.parent()?.is_writable(class, property, context)
+        self.parent().map_or(Ok(None), |parent| {
+            parent.is_writable(class, property, context)
+        })
     }
 }

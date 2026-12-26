@@ -235,6 +235,7 @@ pub fn register_classes(registry: &mut ClassRegistry) {
             types: Some(Arc::clone(&extractor) as _),
             access: Some(extractor as _),
             initializable: None,
+            names: None,
         }
         .into_value())
     });

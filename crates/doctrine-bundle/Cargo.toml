@@ -104,6 +104,9 @@ twig = { workspace = true }
 [build-dependencies]
 # Compiles the views.
 twig = { workspace = true }
+# symfony-twig-bundle, which symfony-web-profiler-bundle builds with, needs
+# the feature and does not name it.
+symfony-form = { workspace = true, features = ["dependency-injection"] }
 # The extensions of the profiler's panel.
 symfony-routing = { workspace = true, optional = true }
 symfony-twig-bridge = { workspace = true, optional = true }
