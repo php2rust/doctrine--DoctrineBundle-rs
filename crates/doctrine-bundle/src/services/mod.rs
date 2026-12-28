@@ -84,6 +84,8 @@ use symfony_dependency_injection::service_locator::ServiceLocator;
 use symfony_doctrine_bridge::container_aware_event_manager::{
     ContainerAwareEventManager, InitialListener, ListenerLocator, ListenerRef,
 };
+#[cfg(feature = "serializer")]
+use symfony_doctrine_bridge::serializer;
 use symfony_doctrine_bridge::{id_generator, types as bridge_types};
 use symfony_event_dispatcher::EventSubscriber;
 use symfony_event_dispatcher::dependency_injection::CallableObject;
@@ -498,6 +500,8 @@ pub fn register_classes(registry: &mut ClassRegistry) {
     messenger::register_classes(registry);
     #[cfg(feature = "security-bundle")]
     security::register_classes(registry);
+    #[cfg(feature = "serializer")]
+    serializer::register_classes(registry);
     expression_language::register(registry);
     bridge_types::register_classes(registry);
     id_generator::register_classes(registry);

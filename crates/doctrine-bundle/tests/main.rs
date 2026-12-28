@@ -92,6 +92,8 @@ mod services {
     mod second_level_cache_test;
     #[cfg(feature = "security-bundle")]
     mod security_test;
+    #[cfg(feature = "serializer")]
+    mod serializer_test;
     mod strategies_test;
 }
 mod stub_entity_manager;

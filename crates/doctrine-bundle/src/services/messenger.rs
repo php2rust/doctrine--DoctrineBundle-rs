@@ -2,8 +2,9 @@
 //! `messenger`).
 //!
 //! They are the bridge's middleware and worker subscriber, the Doctrine
-//! transport's factory and its PostgreSQL listener, and the schema
-//! listener that adds the transports' tables.
+//! transport's factory and its PostgreSQL listener, the Doctrine inbox,
+//! and the schema listeners that add the tables of the transports and the
+//! inboxes.
 //!
 //! Upstream: none
 
@@ -15,6 +16,7 @@
 use std::any::Any;
 use std::sync::Arc;
 
+use php2rs_compatibility_tools::value::ops::to_float;
 use php2rs_compatibility_tools::value::{PhpArray, Thrown, Value, php_array};
 use php2rs_doctrine_dbal::Connection;
 use php2rs_doctrine_dbal::schema::Schema;
@@ -28,10 +30,12 @@ use symfony_doctrine_bridge::messenger::{
     DoctrineTransactionMiddleware, EntityManagers, OrmEntityManagers,
 };
 use symfony_doctrine_bridge::schema_listener::{
-    IsSameDatabaseChecker, MessengerTransportDoctrineSchemaListener, SchemaConfigurable,
-    SchemaConfigurator,
+    IsSameDatabaseChecker, MessengerInboxDoctrineSchemaListener,
+    MessengerTransportDoctrineSchemaListener, SchemaConfigurable, SchemaConfigurator,
 };
 use symfony_doctrine_messenger::event_listener::PostgreSqlNotifyOnIdleListener;
+use symfony_doctrine_messenger::inbox::DoctrineInbox;
+use symfony_doctrine_messenger::transport::connection::ExecuteStatement;
 use symfony_doctrine_messenger::transport::doctrine_transport_factory::NotifyOnIdleListener;
 use symfony_doctrine_messenger::transport::{
     ConnectionRegistry, DbalConnection, DoctrineTransport, DoctrineTransportFactory,
@@ -39,18 +43,20 @@ use symfony_doctrine_messenger::transport::{
 use symfony_event_dispatcher::EventSubscriber;
 use symfony_event_dispatcher::dependency_injection::{CallableObject, callable_of};
 use symfony_messenger::dependency_injection::services::{
-    MiddlewareObject, TransportFactoryObject, TransportObject,
+    MiddlewareObject, TransportFactoryObject, TransportObject, inbox_of, inbox_value,
 };
 use symfony_messenger::event::{
     WorkerMessageFailedEvent, WorkerMessageHandledEvent, WorkerRunningEvent, WorkerStartedEvent,
 };
 use symfony_messenger::exception;
+use symfony_messenger::inbox::InboxInterface;
 use symfony_messenger::middleware::MiddlewareInterface;
 
+use super::object::ServiceObject;
 use super::registry::registry_of;
 use super::{
-    EVENT_SUBSCRIBER_INTERFACE, Result, StdResult, add, argument, dbal, required, schema_listeners,
-    string, type_error,
+    EVENT_SUBSCRIBER_INTERFACE, Result, StdResult, add, argument, dbal, int, required,
+    schema_listeners, string, type_error,
 };
 
 /// The `$managerRegistry` argument.
@@ -183,6 +189,24 @@ fn subscriber(subscriber: Arc<dyn EventSubscriber>) -> Value {
 /// A `DoctrineTransport` as the bridge's schema listener takes it.
 struct TransportTable(Arc<DoctrineTransport>);
 
+/// Runs `configure`, a `configureSchema()` of symfony/doctrine-messenger,
+/// with the `$isSameDatabase` of `checker`.
+fn with_checker(
+    checker: &IsSameDatabaseChecker,
+    configure: impl FnOnce(&mut dyn FnMut(&ExecuteStatement<'_>) -> bool) -> exception::Result<Schema>,
+) -> StdResult<Schema, Thrown> {
+    // What the checker throws leaves configureSchema(), as in PHP.
+    let mut failure = None;
+    let schema = configure(&mut |exec| {
+        checker.check(exec).unwrap_or_else(|thrown| {
+            failure.get_or_insert(thrown);
+            false
+        })
+    })
+    .map_err(|e| exception::to_thrown(&e));
+    failure.map_or(schema, Err)
+}
+
 impl SchemaConfigurator for TransportTable {
     fn configure_schema(
         &self,
@@ -190,18 +214,9 @@ impl SchemaConfigurator for TransportTable {
         connection: &Arc<Connection>,
         is_same_database: &IsSameDatabaseChecker,
     ) -> StdResult<Schema, Thrown> {
-        // What the checker throws leaves configureSchema(), as in PHP.
-        let mut failure = None;
-        let schema = self
-            .0
-            .configure_schema(schema, &**connection, &mut |exec| {
-                is_same_database.check(exec).unwrap_or_else(|thrown| {
-                    failure.get_or_insert(thrown);
-                    false
-                })
-            })
-            .map_err(|e| exception::to_thrown(&e));
-        failure.map_or(schema, Err)
+        with_checker(is_same_database, |check| {
+            self.0.configure_schema(schema, &**connection, check)
+        })
     }
 }
 
@@ -226,6 +241,86 @@ fn transport_table(value: &Value) -> StdResult<Option<Arc<dyn SchemaConfigurable
         .map(|transport| Arc::new(TransportTable(transport)) as Arc<dyn SchemaConfigurable>))
 }
 
+/// An inbox as the bridge's schema listener takes it.
+struct InboxTable(Arc<dyn InboxInterface>);
+
+impl InboxTable {
+    /// `$inbox instanceof DoctrineInbox`.
+    fn doctrine_inbox(&self) -> Option<&DoctrineInbox> {
+        self.0.as_any()?.downcast_ref()
+    }
+}
+
+impl SchemaConfigurator for InboxTable {
+    fn configure_schema(
+        &self,
+        schema: Schema,
+        connection: &Arc<Connection>,
+        is_same_database: &IsSameDatabaseChecker,
+    ) -> StdResult<Schema, Thrown> {
+        let Some(inbox) = self.doctrine_inbox() else {
+            return Ok(schema);
+        };
+        with_checker(is_same_database, |check| {
+            inbox.configure_schema(schema, &**connection, check)
+        })
+    }
+}
+
+impl SchemaConfigurable for InboxTable {
+    fn schema_configurator(&self) -> Option<&dyn SchemaConfigurator> {
+        self.doctrine_inbox().map(|_| self as _)
+    }
+}
+
+/// The table of an inbox service that is a `DoctrineInbox`.
+#[expect(clippy::unnecessary_wraps, reason = "the shape every listener shares")]
+fn inbox_table(value: &Value) -> StdResult<Option<Arc<dyn SchemaConfigurable>>, Thrown> {
+    Ok(inbox_of(value).map(|inbox| Arc::new(InboxTable(inbox)) as Arc<dyn SchemaConfigurable>))
+}
+
+/// Declares the inbox of `framework.messenger`'s `inbox` option and the
+/// schema listener that adds its table.
+fn register_inbox(registry: &mut ClassRegistry) {
+    add(registry, DoctrineInbox::CLASS, |arguments| {
+        let class = DoctrineInbox::CLASS;
+        let connection = required(
+            arguments,
+            class,
+            0,
+            "connection",
+            dbal::CONNECTION,
+            ServiceObject::<dbal::ConnectionService>::of,
+        )?;
+        let table_name = match argument(arguments, 1, "tableName") {
+            Value::Null => DoctrineInbox::TABLE_NAME.to_owned(),
+            name => string(&name),
+        };
+        let gc_probability = match argument(arguments, 3, "gcProbability") {
+            Value::Null => DoctrineInbox::GC_PROBABILITY,
+            probability => to_float(&probability),
+        };
+        Ok(inbox_value(
+            class,
+            Arc::new(DoctrineInbox::new(
+                connection,
+                table_name,
+                int(arguments, 2, "retention", DoctrineInbox::RETENTION),
+                gc_probability,
+            )),
+        ))
+    });
+    schema_listeners::register(
+        registry,
+        MessengerInboxDoctrineSchemaListener::CLASS,
+        "inboxes",
+        inbox_table,
+        |inboxes, event| {
+            MessengerInboxDoctrineSchemaListener::new(inboxes).post_generate_schema(event)
+        },
+    );
+}
+
 /// Gives `class` its static `getSubscribedEvents()`, which
 /// `RegisterListenersPass` calls while it builds the container.
 fn add_subscribed_events(registry: &mut ClassRegistry, class: &str, events: PhpArray) {
@@ -243,6 +338,7 @@ fn add_subscribed_events(registry: &mut ClassRegistry, class: &str, events: PhpA
 /// Adds the constructors of the messenger services to `registry`.
 pub fn register_classes(registry: &mut ClassRegistry) {
     register_middleware(registry);
+    register_inbox(registry);
     add_subscribed_events(
         registry,
         DoctrineClearEntityManagerWorkerSubscriber::CLASS,
