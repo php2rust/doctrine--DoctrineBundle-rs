@@ -40,6 +40,9 @@ security-bundle = [
     "dep:symfony-security-http",
     "symfony-doctrine-bridge/security-bundle",
 ]
+# The denormalizer of Doctrine collections, a service of the serializer
+# (symfony/serializer is not in upstream's composer.json).
+serializer = ["symfony-doctrine-bridge/serializer"]
 # The table of a `PdoSessionHandler` in the ORM's schema.
 session = ["symfony-doctrine-bridge/session"]
 # The profiler's panel, `Collector/db.html.twig`: its views extend
@@ -131,6 +134,7 @@ symfony-dependency-injection = { workspace = true, features = ["vectors"] }
 symfony-framework-bundle = { workspace = true }
 # LockBundle, for LockStoreSchemaListenerTest.
 symfony-lock = { workspace = true, features = ["dependency-injection"] }
+symfony-serializer = { workspace = true }
 # The routes of EntityValueResolverFunctionalKernel.
 symfony-routing = { workspace = true }
 
