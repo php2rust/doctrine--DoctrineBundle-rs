@@ -118,6 +118,10 @@ $em->find(MoneyEntity::class, 1);
 $kernel->shutdown();
 restore_exception_handler();
 
+// RegisterDbalTypePassTest and the tests of the bridge's services: with
+// symfony/clock, RegisterDatePointTypePass chains the mappers.
+class_exists(Doctrine\ORM\Mapping\ChainTypedFieldMapper::class);
+
 $versions = [];
 $dev = [];
 foreach (InstalledVersions::getAllRawData() as $data) {
@@ -131,13 +135,7 @@ foreach (InstalledVersions::getAllRawData() as $data) {
 ksort($versions);
 sort($dev);
 
-$ciphers = [];
-foreach (get_defined_constants() as $constant => $value) {
-    if (str_starts_with($constant, 'OPENSSL_CIPHER_')) {
-        $ciphers[$constant] = $value;
-    }
-}
-$platform = ['extensions' => get_loaded_extensions(), 'openssl_ciphers' => $ciphers];
+$platform = ['extensions' => get_loaded_extensions()];
 
 $json = static fn (mixed $value): string => json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
 echo '{"versions": ', $json($versions), ",\n", '"dev": ', $json($dev), ",\n", '"platform": ', $json($platform), ",\n", '"responses": ', $json($responses), ",\n", '"classes": [', "\n";

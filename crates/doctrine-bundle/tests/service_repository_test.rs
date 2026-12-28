@@ -82,11 +82,8 @@ fn testRepositoryServiceWiring() {
         php_array!["RepositoryServiceBundle" => "Fixtures\\Bundles\\RepositoryServiceBundle\\RepositoryServiceBundle"],
         true,
         declare_test_custom_service_repo_repository,
-        php_array![
-            "http_method_override" => false,
-            "php_errors" => php_array!["log" => true],
-            "handle_all_throwables" => true,
-        ],
+        &[],
+        &[],
         php_array![
             "dbal" => php_array![
                 "driver" => "pdo_sqlite",

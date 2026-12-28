@@ -15,7 +15,7 @@
 //   normalized version, null for a package only provided or replaced)
 //   and "dev": the packages only the root's require-dev reaches;
 // - "platform": what FrameworkExtension asks of PHP: the loaded
-//   extensions and the OPENSSL_CIPHER_* constants;
+//   extensions;
 // - "classes": every class PHP declared once the containers were
 //   compiled (lib/declared_classes.php).
 //
@@ -47,6 +47,7 @@ use Fixtures\Bundles\RepositoryServiceBundle\Entity\TestDefaultRepoEntity;
 use Fixtures\Bundles\RepositoryServiceBundle\Repository\TestCustomServiceRepoRepository;
 use Fixtures\Bundles\RepositoryServiceBundle\RepositoryServiceBundle;
 use Symfony\Bundle\FrameworkBundle\DependencyInjection\FrameworkExtension;
+use Symfony\Component\Cache\CacheBundle;
 use Symfony\Component\Config\Loader\LoaderInterface;
 use Symfony\Component\DependencyInjection\Alias;
 use Symfony\Component\DependencyInjection\Compiler\PassConfig;
@@ -192,13 +193,14 @@ function parameters(array $bundles): array
     ];
 }
 
-/** FrameworkExtension and DoctrineExtension loaded with these configs. */
-function extensions(array $bundles, array $framework, array $doctrine): ContainerBuilder
+/** CacheBundle, FrameworkExtension and DoctrineExtension loaded, the first and the last with these configs. */
+function extensions(array $bundles, array $doctrine, array $cache = []): ContainerBuilder
 {
     $container = new ContainerBuilder(new ParameterBag(parameters($bundles)));
+    (new CacheBundle())->getContainerExtension()?->load($cache, $container);
     $extension = new FrameworkExtension();
     $container->registerExtension($extension);
-    $extension->load(['framework' => ['http_method_override' => false, 'php_errors' => ['log' => true], 'handle_all_throwables' => true] + $framework], $container);
+    $extension->load(['framework' => ['http_method_override' => false, 'php_errors' => ['log' => true], 'handle_all_throwables' => true]], $container);
     $extension = new DoctrineExtension();
     $container->registerExtension($extension);
     $extension->load([$doctrine], $container);
@@ -209,19 +211,19 @@ function extensions(array $bundles, array $framework, array $doctrine): Containe
 $sqlite = ['driver' => 'pdo_sqlite', 'charset' => 'UTF8', 'schema_manager_factory' => 'doctrine.dbal.default_schema_manager_factory'];
 
 // CacheSchemaSubscriberTest
-$container = extensions([], ['cache' => ['pools' => ['my_cache_adapter' => ['adapter' => 'cache.adapter.doctrine_dbal']]]], ['dbal' => [], 'orm' => []]);
+$container = extensions([], ['dbal' => [], 'orm' => []], [['pools' => ['my_cache_adapter' => ['adapter' => 'cache.adapter.doctrine_dbal']]]]);
 $container->setAlias('test_subscriber_alias', new Alias('doctrine.orm.listeners.doctrine_dbal_cache_adapter_schema_listener', true));
 $container->register('uses_my_cache_adapter', 'stdClass')->addArgument(new Reference('my_cache_adapter'))->setPublic(true);
 $container->addCompilerPass(new CacheSchemaSubscriberPass(), PassConfig::TYPE_BEFORE_REMOVING, -10);
 $container->compile();
 
 // LockStoreSchemaListenerTest, without a lock store
-$container = extensions([], [], ['dbal' => [], 'orm' => []]);
+$container = extensions([], ['dbal' => [], 'orm' => []]);
 $container->setAlias('test_subscriber_lock_alias', new Alias('doctrine.orm.listeners.lock_store_schema_listener', true));
 $container->compile();
 
 // IdGeneratorPassTest
-$container = extensions(['AttributesBundle' => AttributesBundle::class], [], ['dbal' => $sqlite, 'orm' => ['mappings' => ['AttributesBundle' => [
+$container = extensions(['AttributesBundle' => AttributesBundle::class], ['dbal' => $sqlite, 'orm' => ['mappings' => ['AttributesBundle' => [
     'type' => 'attribute',
     'dir' => UPSTREAM.'/tests/DependencyInjection/Compiler/../Fixtures/Bundles/AttributesBundle/Entity',
     'prefix' => 'Fixtures\Bundles\AttributesBundle\Entity',
@@ -233,7 +235,7 @@ $container->compile();
 $container->get('doctrine.orm.default_entity_manager')->getClassMetadata(Fixtures\Bundles\AttributesBundle\Entity\TestCustomIdGeneratorEntity::class);
 
 // ServiceRepositoryTest
-$container = extensions(['RepositoryServiceBundle' => RepositoryServiceBundle::class], [], ['dbal' => $sqlite, 'orm' => ['mappings' => ['RepositoryServiceBundle' => [
+$container = extensions(['RepositoryServiceBundle' => RepositoryServiceBundle::class], ['dbal' => $sqlite, 'orm' => ['mappings' => ['RepositoryServiceBundle' => [
     'type' => 'attribute',
     'dir' => UPSTREAM.'/tests/DependencyInjection/Fixtures/Bundles/RepositoryServiceBundle/Entity',
     'prefix' => 'Fixtures\Bundles\RepositoryServiceBundle\Entity',
@@ -250,6 +252,10 @@ foreach (['TestCustomClassRepoEntity', 'TestDefaultRepoEntity', 'TestCustomServi
     $em->getRepository('Fixtures\Bundles\RepositoryServiceBundle\Entity\\'.$entity)->createQueryBuilder('tc');
 }
 
+// RegisterDbalTypePassTest and the tests of the bridge's services: with
+// symfony/clock, RegisterDatePointTypePass chains the mappers.
+class_exists(Doctrine\ORM\Mapping\ChainTypedFieldMapper::class);
+
 $versions = [];
 $dev = [];
 foreach (InstalledVersions::getAllRawData() as $data) {
@@ -263,13 +269,7 @@ foreach (InstalledVersions::getAllRawData() as $data) {
 ksort($versions);
 sort($dev);
 
-$ciphers = [];
-foreach (get_defined_constants() as $constant => $value) {
-    if (str_starts_with($constant, 'OPENSSL_CIPHER_')) {
-        $ciphers[$constant] = $value;
-    }
-}
-$platform = ['extensions' => get_loaded_extensions(), 'openssl_ciphers' => $ciphers];
+$platform = ['extensions' => get_loaded_extensions()];
 
 $json = static fn (mixed $value): string => json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
 echo '{"versions": ', $json($versions), ",\n", '"dev": ', $json($dev), ",\n", '"platform": ', $json($platform), ",\n", '"classes": [', "\n";

@@ -13,7 +13,7 @@
 use std::env;
 use std::sync::Arc;
 
-use php2rs_compatibility_tools::value::{PhpArray, php_array};
+use php2rs_compatibility_tools::value::{PhpArray, Value, php_array};
 use php2rs_doctrine_doctrinebundle::dependency_injection::DoctrineExtension;
 use php2rs_doctrine_doctrinebundle::dependency_injection::compiler::RegisterDbalTypePass;
 use symfony_dependency_injection::compiler::{Pass, PassType, ResolveChildDefinitionsPass};
@@ -59,7 +59,7 @@ pub fn create_xml_bundle_test_container(
     container.register_extension(extension.clone());
     extension
         .load(
-            &[php_array![
+            &[Value::from(php_array![
                 "dbal" => php_array![
                     "connections" => php_array![
                         "default" => php_array![
@@ -91,7 +91,7 @@ pub fn create_xml_bundle_test_container(
                     ],
                     "resolve_target_entities" => php_array![USER_INTERFACE => "stdClass"],
                 ],
-            ]],
+            ])],
             &mut container,
         )
         .unwrap_or_else(|e| panic!("{}: {}", e.class(), e.message()));

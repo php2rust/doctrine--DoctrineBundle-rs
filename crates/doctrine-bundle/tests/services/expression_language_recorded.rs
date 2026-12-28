@@ -10,14 +10,16 @@
 
 use std::sync::Arc;
 
-use php2rs_compatibility_tools::value::{PhpArray, PhpObject as _, PhpString, Value, php_array};
+use php2rs_compatibility_tools::value::{PhpArray, PhpString, Thrown, Value, php_array};
 use php2rs_doctrine_doctrinebundle::services::expression_language::{
-    EXPRESSION_LANGUAGE, ExpressionLanguageService, SharedProvider, expression_function_provider,
+    EXPRESSION_LANGUAGE, SharedProvider, evaluator, expression_function_provider,
 };
 use symfony_expression_language::expression_function::{
     ExpressionFunction, ExpressionFunctionProvider,
 };
+use symfony_expression_language::expression_language::ExpressionLanguage;
 use symfony_expression_language::syntax_error::Error;
+use symfony_http_kernel::expression_services::ExpressionLanguageObject;
 
 struct AnswerProvider;
 
@@ -31,29 +33,36 @@ impl ExpressionFunctionProvider for AnswerProvider {
     }
 }
 
+/// `new ExpressionLanguage()`.
+fn expression_language() -> Value {
+    ExpressionLanguageObject::value(EXPRESSION_LANGUAGE, Arc::new(ExpressionLanguage::new()))
+}
+
+/// `$service->$method(...$arguments)`.
+fn call(service: &Value, method: &str, arguments: &[Value]) -> Result<Value, Thrown> {
+    let object = service.as_object().unwrap();
+    object.call_method(method, arguments).unwrap()
+}
+
 #[test]
 fn a_registered_provider_s_functions_are_evaluated() {
-    let service = ExpressionLanguageService::new(Value::Null);
+    let service = expression_language();
     let provider: Arc<SharedProvider> = Arc::new(AnswerProvider);
     let provider = expression_function_provider("App\\AnswerProvider", provider);
-    service
-        .call_method("registerProvider", &[provider])
-        .unwrap()
-        .unwrap();
+    call(&service, "registerProvider", &[provider]).unwrap();
 
-    let result = service
-        .call_method(
-            "evaluate",
-            &[
-                Value::from("answer() + number"),
-                Value::Array(php_array! { "number" => 1 }),
-            ],
-        )
-        .unwrap()
-        .unwrap();
+    let result = call(
+        &service,
+        "evaluate",
+        &[
+            Value::from("answer() + number"),
+            Value::Array(php_array! { "number" => 1 }),
+        ],
+    )
+    .unwrap();
     assert_eq!(Value::Int(43), result);
 
-    let evaluator = service.evaluator();
+    let evaluator = evaluator(ExpressionLanguageObject::of(&service).unwrap());
     assert_eq!(
         Value::Int(42),
         evaluator("answer()", &PhpArray::new()).unwrap()
@@ -62,8 +71,8 @@ fn a_registered_provider_s_functions_are_evaluated() {
 
 #[test]
 fn what_is_not_a_provider_is_a_type_error() {
-    let service = ExpressionLanguageService::new(Value::Null);
-    let e = service.register_provider(&Value::Int(1)).unwrap_err();
+    let service = expression_language();
+    let e = call(&service, "registerProvider", &[Value::Int(1)]).unwrap_err();
     assert_eq!("TypeError", e.class);
     assert!(
         e.message.to_string_lossy().starts_with(&format!(
@@ -75,8 +84,9 @@ fn what_is_not_a_provider_is_a_type_error() {
 
 #[test]
 fn a_syntax_error_is_the_component_s_exception() {
-    let service = ExpressionLanguageService::new(Value::Null);
-    let e = service.evaluator()("1 +", &PhpArray::new()).unwrap_err();
+    let service = expression_language();
+    let e = evaluator(ExpressionLanguageObject::of(&service).unwrap())("1 +", &PhpArray::new())
+        .unwrap_err();
     assert_eq!(
         "Symfony\\Component\\ExpressionLanguage\\SyntaxError",
         e.class

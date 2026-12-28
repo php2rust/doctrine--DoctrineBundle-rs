@@ -2,12 +2,6 @@
 //! the connections when the kernel resets and shuts down ([`TestKernel`],
 //! and `DbalTestKernel`: [`TestKernel::dbal()`]).
 //!
-//! Symfony 8.2's container shutdown (`kernel.reset` tags with
-//! `on_shutdown`) is not in symfony-rs's `ServicesResetter` (Symfony
-//! 8.1): `DoctrineBundle::shutdown()` clears the managers and closes the
-//! connections, and `testBundleShutdownDefersClosingConnectionsToTheContainer`,
-//! which PHP skips below Symfony 8.2, is not ported.
-//!
 //! Upstream: doctrine/doctrine-bundle tests/BundleTest.php
 
 #![expect(
@@ -177,4 +171,25 @@ fn testShutdownClosesConnectionsWithoutInitializingUnusedConnections() {
 
     assert!(!connection.is_connected());
     assert!(!container.initialized("doctrine.dbal.unused_connection"));
+}
+
+#[test]
+fn testBundleShutdownDefersClosingConnectionsToTheContainer() {
+    let kernel = TestKernel::dbal(php_array!["driver" => "pdo_sqlite"]).boot();
+
+    let container = kernel.get_container().unwrap();
+    let connection = connection(&container, "doctrine.dbal.default_connection");
+    select_1(&connection);
+
+    kernel
+        .get_bundle("DoctrineBundle")
+        .unwrap()
+        .shutdown()
+        .unwrap();
+
+    assert!(connection.is_connected());
+
+    kernel.shutdown().unwrap();
+
+    assert!(!connection.is_connected());
 }

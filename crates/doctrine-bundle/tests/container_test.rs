@@ -11,14 +11,17 @@
     reason = "the builder is shared as a kernel shares it (Arc)"
 )]
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use php2rs_compatibility_tools::value::{Value, php_array};
 use php2rs_doctrine_dbal::types::has_type;
-use php2rs_doctrine_doctrinebundle::services::expression_language::ExpressionLanguageService;
-use symfony_dependency_injection::InvalidBehavior;
+use symfony_dependency_injection::compiler::{CompilerPassInterface, Pass, PassType};
 use symfony_dependency_injection::kernel::KernelInterface as _;
 use symfony_dependency_injection::loader::{self, SharedContainer};
+use symfony_dependency_injection::{ContainerBuilder, InvalidBehavior, Reference, Result};
+use symfony_http_kernel::expression_services::{
+    COMPILED_EXPRESSION_LANGUAGE, ExpressionLanguageObject,
+};
 
 use crate::di_support::classes;
 use crate::test_case::create_xml_bundle_test_container;
@@ -205,11 +208,42 @@ fn testContainer() {
     );
 }
 
+/// Finds the class of the pool that the resolver's expression language gets.
+#[derive(Debug, Clone)]
+struct CachePass(Arc<Mutex<Option<String>>>);
+
+impl CompilerPassInterface for CachePass {
+    fn class(&self) -> &'static str {
+        "CompilerPassInterface@anonymous"
+    }
+
+    fn process(&mut self, container: &mut ContainerBuilder) -> Result<()> {
+        // `CompiledExpressionLanguage` decorates the service.
+        let decorator =
+            container.find_definition("doctrine.orm.entity_value_resolver.expression_language")?;
+        assert_eq!(
+            decorator.class().as_deref(),
+            Some(COMPILED_EXPRESSION_LANGUAGE)
+        );
+        let referenced = |argument: Value| {
+            let id = Reference::from_value(&argument).expect("a reference");
+            container.find_definition(&id.to_string())
+        };
+        let language = referenced(decorator.argument(0)?)?;
+        let pool = referenced(language.argument(0)?)?;
+        *self.0.lock().unwrap() = pool.class();
+        Ok(())
+    }
+}
+
 #[test]
 fn testEntityValueResolverExpressionLanguageUsesTheSystemCache() {
-    let kernel = TestKernel::functional_with(|container| {
+    let cache = Arc::new(Mutex::new(None));
+    let pass = CachePass(Arc::clone(&cache));
+    let kernel = TestKernel::functional_with(move |container| {
         // Enable framework.test so that test.service_container exposes private services.
         container.load_from_extension("framework", Some(php_array!["test" => true]))?;
+        container.add_compiler_pass(Pass::new(pass.clone()), PassType::BeforeRemoving, 0)?;
         Ok(())
     })
     .boot();
@@ -232,15 +266,15 @@ fn testEntityValueResolverExpressionLanguageUsesTheSystemCache() {
         )
         .expect("get()")
         .unwrap();
-    let expression_language = ExpressionLanguageService::of(&expression_language)
-        .expect("assertInstanceOf(ExpressionLanguage::class)");
-
-    // `null` is the component's own ArrayAdapter.
-    let cache = expression_language.cache();
-    assert!(!cache.is_null());
     assert!(
-        !cache
-            .as_object()
-            .is_some_and(|cache| cache.instance_of(ARRAY_ADAPTER))
+        ExpressionLanguageObject::of(&expression_language).is_some(),
+        "assertInstanceOf(ExpressionLanguage::class)"
     );
+
+    // The language keeps no `$cache` here (docs/differences.md, 11), so this
+    // is the pool that the container gives it; without one, the component
+    // makes its own ArrayAdapter.
+    let class = cache.lock().unwrap().clone();
+    let class = class.expect("the service gets a cache pool");
+    assert_ne!(class, ARRAY_ADAPTER);
 }

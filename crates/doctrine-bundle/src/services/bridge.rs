@@ -35,12 +35,15 @@ use symfony_doctrine_bridge::form::doctrine_orm_type_guesser::DoctrineOrmTypeGue
 use symfony_doctrine_bridge::form::types::entity_type::{self, EntityType};
 use symfony_doctrine_bridge::form::values::ObjectManagerObject;
 use symfony_doctrine_bridge::types::date_point_type::{self, DatePointDbalType};
-use symfony_doctrine_bridge::validator::constraints::UniqueEntityValidator;
+use symfony_doctrine_bridge::validator::constraints::{
+    EntityExistsValidator, UniqueEntityValidator,
+};
 use symfony_doctrine_bridge::validator::{DoctrineInitializer, DoctrineLoader};
 use symfony_form::dependency_injection::services::{
     Method as FormMethod, form_type_guesser_value, form_type_value_with_methods,
 };
 use symfony_form::form_type_interface::FormTypeInterface;
+use symfony_http_kernel::expression_services::ExpressionLanguageObject;
 use symfony_http_kernel::services::ValueResolverObject;
 use symfony_property_info::dependency_injection::extractor_service::ExtractorService;
 use symfony_twig_bridge::service::ExtensionObject;
@@ -52,7 +55,7 @@ use symfony_validator::mapping::loader::LoaderInterface;
 use symfony_validator::object_initializer_interface::ObjectInitializerInterface;
 use twig::extension::Extension;
 
-use super::expression_language::{EXPRESSION_LANGUAGE, ExpressionLanguageService};
+use super::expression_language::{EXPRESSION_LANGUAGE, evaluator};
 use super::object::{Method, ServiceObject};
 use super::orm::DriverObject;
 use super::registry::registry_of;
@@ -262,6 +265,20 @@ pub fn register_classes(registry: &mut ClassRegistry) {
             ConsoleEntityValueResolver::new(registry, evaluator, defaults, type_aliases),
         ))
     });
+    add(registry, EntityExistsValidator::CLASS, |arguments| {
+        let registry = required(
+            arguments,
+            EntityExistsValidator::CLASS,
+            0,
+            "registry",
+            "Doctrine\\Persistence\\ManagerRegistry",
+            registry_of,
+        )?;
+        Ok(ConstraintValidatorObject::value(
+            EntityExistsValidator::CLASS,
+            Arc::new(EntityExistsValidator::new(registry)),
+        ))
+    });
     add(registry, UniqueEntityValidator::CLASS, |arguments| {
         let registry = required(
             arguments,
@@ -368,19 +385,20 @@ fn entity_value_resolver_arguments(
         registry_of,
     )?;
     let expression_language = argument(arguments, 1, "expressionLanguage");
-    let evaluator = if expression_language.is_null() {
+    let expression_evaluator = if expression_language.is_null() {
         None
     } else {
-        let language = ExpressionLanguageService::of(&expression_language).ok_or_else(|| {
-            super::type_error(
-                class,
-                1,
-                "expressionLanguage",
-                &format!("?{EXPRESSION_LANGUAGE}"),
-                &expression_language,
-            )
-        })?;
-        Some(language.evaluator())
+        let language =
+            ExpressionLanguageObject::created(&expression_language)?.ok_or_else(|| {
+                super::type_error(
+                    class,
+                    1,
+                    "expressionLanguage",
+                    &format!("?{EXPRESSION_LANGUAGE}"),
+                    &expression_language,
+                )
+            })?;
+        Some(evaluator(language))
     };
     let defaults = argument(arguments, 2, "defaults");
     let defaults = if defaults.is_null() {
@@ -391,5 +409,5 @@ fn entity_value_resolver_arguments(
             .ok_or_else(|| super::type_error(class, 2, "defaults", MAP_ENTITY, &defaults))?
     };
     let type_aliases = super::string_map(&super::array(arguments, class, 3, "typeAliases")?);
-    Ok((registry, evaluator, defaults, type_aliases))
+    Ok((registry, expression_evaluator, defaults, type_aliases))
 }

@@ -1,6 +1,6 @@
 //! The `doctrine` tree against PHP: the processed configuration (or the
 //! exception) and the deprecations for each recorded case, and the
-//! YAML and XML reference dumps (`scripts/record.sh configuration`,
+//! YAML, XML and JSON schema dumps (`scripts/record.sh configuration`,
 //! `tests/data/configuration.json`).
 //! Each case and each dump is built with the recorded `$debug`.
 //!
@@ -8,13 +8,16 @@
 
 use std::sync::LazyLock;
 
-use php2rs_compatibility_tools::value::Value;
+use php2rs_compatibility_tools::value::json::{JSON_UNESCAPED_SLASHES, encode};
 use php2rs_compatibility_tools::value::vectors::{Outcome, base64, decode, outcome};
+use php2rs_compatibility_tools::value::{PhpArray, Value};
 use php2rs_doctrine_doctrinebundle::dependency_injection::configuration::Configuration;
 use rstest::rstest;
 use serde_json::Value as Json;
-use symfony_config::Processor;
-use symfony_config::definition::dumper::{XmlReferenceDumper, YamlReferenceDumper};
+use symfony_config::definition::dumper::{
+    JsonSchemaDumper, XmlReferenceDumper, YamlReferenceDumper,
+};
+use symfony_config::{ConfigurationInterface as _, Processor};
 
 static DATA: LazyLock<Json> = LazyLock::new(|| {
     serde_json::from_str(include_str!("data/configuration.json")).expect("configuration.json")
@@ -120,4 +123,25 @@ fn xml_reference_dump(#[case] index: usize) {
         .expect("dump");
 
     assert_eq!(expected, String::from_utf8_lossy(&dump));
+}
+
+/// The single connection and the single entity manager are accepted in the
+/// parent nodes (`acceptElementsAtParentLevel()`).
+#[rstest]
+#[case::no_debug(0)]
+#[case::debug(1)]
+fn json_schema_dump(#[case] index: usize) {
+    let dump = &DATA["dumps"][index];
+    let debug = dump["debug"].as_bool().expect("debug");
+    let tree = Configuration::new(debug)
+        .get_config_tree_builder()
+        .and_then(|builder| builder.build_tree())
+        .expect("tree");
+    let schema = JsonSchemaDumper::new(Vec::new(), None)
+        .dump(&tree, &PhpArray::new())
+        .expect("dump");
+    let schema = encode(&Value::Array(schema), JSON_UNESCAPED_SLASHES, 512).expect("JSON");
+
+    let expected = dump["json_schema"].as_str().expect("json_schema");
+    assert_eq!(Some(expected), schema.json.as_deref());
 }

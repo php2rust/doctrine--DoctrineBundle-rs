@@ -24,4 +24,3 @@ Review: tests and source compared with the PHP source on 2026-12-24
 | 13 | The database commands run their queries at once | They wait for the asynchronous DBAL on the thread of the command | A console command is a synchronous function | `create_database_doctrine_test.rs`, `drop_database_doctrine_test.rs` |
 | 14 | The factories of `DoctrineOrmMappingsPass` take a deprecated map of aliases | They do not have this argument | It is deprecated and has no effect with ORM 3 | Types |
 | 15 | `Mapping\ClassMetadataFactory` asserts that the generator is an `AbstractIdGenerator` | Not checked | Assertions are off, as in PHP in production | No test |
-| 16 | `shutdown()` leaves closing the connections to the container from Symfony 8.2 | It always closes them itself | The Symfony ports are of version 8.1, where PHP does the same | `bundle_test.rs` |
