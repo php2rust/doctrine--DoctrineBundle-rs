@@ -318,7 +318,7 @@ impl DoctrineExtension {
     }
 
     /// `load()` on the shared container.
-    fn load_shared(&self, configs: &[PhpArray], shared: &SharedContainer) -> Result<()> {
+    fn load_shared(&self, configs: &[Value], shared: &SharedContainer) -> Result<()> {
         let container = lock(shared);
         let debug = container.get_parameter("kernel.debug")?.is_truthy();
         let configuration = Configuration::new(debug)
@@ -352,7 +352,7 @@ impl DoctrineExtension {
     fn process_configuration_prepending_defaults(
         &self,
         configuration: Configuration,
-        configs: &[PhpArray],
+        configs: &[Value],
     ) -> Result<PhpArray> {
         let config = self.base.process_configuration(&configuration, configs)?;
         let mut config_to_add = PhpArray::new();
@@ -392,7 +392,7 @@ impl DoctrineExtension {
             return Ok(config);
         }
 
-        let mut configs_with_defaults = vec![config_to_add];
+        let mut configs_with_defaults = vec![Value::from(config_to_add)];
         configs_with_defaults.extend(configs.iter().cloned());
         self.base
             .process_configuration(&configuration, &configs_with_defaults)
@@ -2405,7 +2405,7 @@ impl ExtensionInterface for DoctrineExtension {
     }
 
     /// `load($configs, $container)`.
-    fn load(&self, configs: &[PhpArray], container: &mut ContainerBuilder) -> Result<()> {
+    fn load(&self, configs: &[Value], container: &mut ContainerBuilder) -> Result<()> {
         with_shared(container, |shared| self.load_shared(configs, shared))
     }
 
@@ -2424,7 +2424,7 @@ impl ExtensionInterface for DoctrineExtension {
 
     fn get_configuration_class(
         &self,
-        _config: &[PhpArray],
+        _config: &[Value],
         _container: &mut ContainerBuilder,
     ) -> Option<String> {
         Some(super::configuration::CLASS.to_owned())
@@ -2434,7 +2434,7 @@ impl ExtensionInterface for DoctrineExtension {
     /// Configuration((bool) $container->getParameter('kernel.debug'))`.
     fn get_configuration(
         &self,
-        _config: &[PhpArray],
+        _config: &[Value],
         container: &ContainerBuilder,
     ) -> Option<Box<dyn ConfigurationInterface>> {
         let debug = container

@@ -303,9 +303,14 @@ pub fn replace_connection_classes(registry: &mut ClassRegistry) {
 
         if registry.class(STORE_FACTORY).is_some() {
             with_create_store(registry, |arguments| {
-                create_store(arguments, |connection| {
+                create_store(arguments, |connection, advisory| {
                     ServiceObject::<dbal::ConnectionService>::of(connection).map(|connection| {
-                        StoreFactory::create_store_for(Connection::Dbal(connection))
+                        let connection = Connection::Dbal(connection);
+                        if advisory {
+                            StoreFactory::create_advisory_store_for(connection)
+                        } else {
+                            StoreFactory::create_store_for(connection)
+                        }
                     })
                 })
             });

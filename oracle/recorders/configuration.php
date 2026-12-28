@@ -3,7 +3,8 @@
 // (scripts/record.sh configuration).
 //
 // Records:
-// - "yaml" and "xml": YamlReferenceDumper's and XmlReferenceDumper's output
+// - "yaml", "xml" and "json_schema": YamlReferenceDumper's,
+//   XmlReferenceDumper's and JsonSchemaDumper's (as JSON) output
 //   for the tree (debug false and true);
 // - "cases": [name, debug, configs, outcome, deprecations] where the
 //   outcome is the processed configuration (lib/typed.php) or ["throws",
@@ -17,6 +18,7 @@ require '/oracle/vendor/autoload.php';
 require __DIR__.'/lib/typed.php';
 
 use Doctrine\Bundle\DoctrineBundle\DependencyInjection\Configuration;
+use Symfony\Component\Config\Definition\Dumper\JsonSchemaDumper;
 use Symfony\Component\Config\Definition\Dumper\XmlReferenceDumper;
 use Symfony\Component\Config\Definition\Dumper\YamlReferenceDumper;
 use Symfony\Component\Config\Definition\Processor;
@@ -105,8 +107,10 @@ restore_error_handler();
 
 $dumps = [];
 foreach ([false, true] as $debug) {
+    $schema = (new JsonSchemaDumper())->dump((new Configuration($debug))->getConfigTreeBuilder()->buildTree());
     $dumps[] = [
         'debug' => $debug,
+        'json_schema' => json_encode($schema, \JSON_UNESCAPED_SLASHES),
         'yaml' => base64_encode((new YamlReferenceDumper())->dump(new Configuration($debug))),
         'xml' => base64_encode((new XmlReferenceDumper())->dump(new Configuration($debug))),
     ];

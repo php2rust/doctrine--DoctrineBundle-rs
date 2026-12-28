@@ -16,25 +16,18 @@ use crate::test_kernel::extensions_container;
 
 #[test]
 fn testSchemaSubscriberWiring() {
-    let mut framework_config = php_array![
-        "http_method_override" => false,
-        "handle_all_throwables" => true,
-        "php_errors" => php_array!["log" => true],
-    ];
-
     let cache_config = php_array![
         "pools" => php_array![
             "my_cache_adapter" => php_array!["adapter" => "cache.adapter.doctrine_dbal"],
         ],
     ];
 
-    framework_config.insert("cache", Value::Array(cache_config));
-
     let mut container = extensions_container(
         PhpArray::new(),
         false,
         |_| {},
-        framework_config,
+        &[Value::from(cache_config)],
+        &[],
         php_array![
             "dbal" => PhpArray::new(),
             "orm" => PhpArray::new(),

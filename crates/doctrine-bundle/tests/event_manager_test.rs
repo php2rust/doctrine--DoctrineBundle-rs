@@ -150,7 +150,8 @@ fn one_listener_is_removed_by_its_class() {
     assert_eq!(taken(&log), ["App\\B::prePersist", "App\\B::onFlush"]);
 }
 
-/// `removeEventListener()` finds the service object before any event.
+/// `removeEventListener()` before any event: the removal waits until the
+/// event makes the services (Symfony 8.2).
 #[test]
 fn a_listener_is_removed_by_its_service() {
     let log = Log::default();
@@ -163,7 +164,10 @@ fn a_listener_is_removed_by_its_service() {
 
     shared.dispatch_event("prePersist", None).unwrap();
     shared.dispatch_event("onFlush", None).unwrap();
-    assert_eq!(taken(&log), ["App\\B::prePersist", "App\\B::onFlush"]);
+    assert_eq!(
+        taken(&log),
+        ["new B", "App\\B::prePersist", "App\\B::onFlush"]
+    );
 }
 
 #[test]

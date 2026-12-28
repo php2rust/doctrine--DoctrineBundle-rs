@@ -127,7 +127,7 @@ fn container(debug: bool, classes: &Arc<ClassRegistry>) -> Result<ContainerBuild
 fn build(
     mode: &str,
     debug: bool,
-    configs: &[PhpArray],
+    configs: &[Value],
     classes: &Arc<ClassRegistry>,
 ) -> Result<ContainerBuilder> {
     let mut container = container(debug, classes)?;
@@ -167,10 +167,7 @@ fn replay(data: &Json, classes: &Arc<ClassRegistry>) {
         let Value::Array(configs) = decode(&case[3]).expect("configs") else {
             panic!("{name}: configs");
         };
-        let configs: Vec<PhpArray> = configs
-            .values()
-            .map(|c| c.as_array().cloned().expect("a config array"))
-            .collect();
+        let configs: Vec<Value> = configs.values().cloned().collect();
         let actual = outcome(build(mode, debug, &configs, classes));
         if let Some(d) = difference(name, &case[4], &actual) {
             failures.push(d);

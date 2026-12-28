@@ -25,6 +25,7 @@ use php2rs_compatibility_tools::value::{PhpArray, Value, php_array};
 use php2rs_doctrine_doctrinebundle::dependency_injection::DoctrineExtension;
 use php2rs_doctrine_doctrinebundle::{DoctrineBundle, services};
 use serde_json::Value as Json;
+use symfony_cache::bundle::CacheBundle;
 use symfony_config::composer;
 use symfony_config::loader::LoaderInterface;
 use symfony_dependency_injection::class_metadata::ClassRegistry;
@@ -43,6 +44,7 @@ use symfony_framework_bundle::FrameworkBundle;
 use symfony_framework_bundle::dependency_injection::FrameworkExtension;
 use symfony_framework_bundle::dependency_injection::configuration::Platform;
 use symfony_http_kernel::kernel::{AppKernel, Kernel, KernelSubclass};
+use symfony_lock::bundle::LockBundle;
 
 use crate::orm_fixtures;
 use crate::test_case_all_public_compiler_pass::TestCaseAllPublicCompilerPass;
@@ -102,13 +104,13 @@ pub fn install() {
         versions
             .iter()
             .map(|(n, v)| (n.as_str(), v.as_deref()))
-            .chain([("symfony/expression-language", Some("8.1.15.0"))]),
+            .chain([("symfony/expression-language", Some("8.2.2.0"))]),
     );
     let dev = DATA["dev"].as_array().expect("dev");
     composer::set_dev_requirements(dev.iter().filter_map(Json::as_str));
 }
 
-/// The PHP extensions and `OPENSSL_CIPHER_*` constants of the recording.
+/// The PHP extensions of the recording.
 pub fn platform() -> Platform {
     Platform {
         extensions: DATA["platform"]["extensions"]
@@ -117,13 +119,6 @@ pub fn platform() -> Platform {
             .iter()
             .filter_map(|e| e.as_str().map(str::to_owned))
             .collect(),
-        openssl_ciphers: DATA["platform"]["openssl_ciphers"]
-            .as_object()
-            .expect("openssl_ciphers")
-            .iter()
-            .map(|(name, value)| (name.clone(), value.as_i64().expect("cipher")))
-            .collect(),
-        ..Platform::default()
     }
 }
 
@@ -153,9 +148,10 @@ fn write_validator_files() {
     }
 }
 
-/// The bundles `required_bundles()` names: symfony/console is installed.
-pub fn bundle_classes() -> BundleClasses {
-    BundleClasses::new()
+/// The bundles `required_bundles()` names: `FrameworkBundle`'s components
+/// that are installed (`classes`).
+pub fn bundle_classes(classes: &ClassRegistry) -> BundleClasses {
+    let bundles = BundleClasses::new()
         .with(SERVICES_BUNDLE, Vec::new(), || {
             Arc::new(ServicesBundle::bundle())
         })
@@ -168,7 +164,8 @@ pub fn bundle_classes() -> BundleClasses {
             FrameworkBundle::CLASS,
             FrameworkBundle::required_bundles(),
             || Arc::new(FrameworkBundle::new(platform())),
-        )
+        );
+    FrameworkBundle::installed_component_bundles(bundles, classes)
 }
 
 /// What a test's subclass adds to `registerContainerConfiguration()`.
@@ -199,9 +196,10 @@ impl TestKernel {
         install();
         orm_fixtures::declare();
         validator_files();
+        let classes = Arc::new(classes(data));
         Self {
-            classes: Arc::new(classes(data)),
-            bundle_classes: bundle_classes(),
+            bundle_classes: bundle_classes(&classes),
+            classes,
             project_dir: format!(
                 "{}/sf_kernel_{}",
                 *ROOT,
@@ -407,15 +405,16 @@ pub fn doctrine_orm(container: &mut ContainerBuilder, orm: PhpArray) -> Result<(
 /// The container that `ServiceRepositoryTest`, `CacheSchemaSubscriberTest`
 /// and `LockStoreSchemaListenerTest` build: `new ContainerBuilder(new
 /// ParameterBag([...]))` (`container.build_id` when `build_id`) on the
-/// recorded classes and `fixtures`, with `FrameworkExtension` loaded with
-/// `framework` (after the services symfony-rs splits out of it, its
-/// `ServicesBundle`) and `DoctrineExtension` with `doctrine`. symfony/cache
-/// has no `CacheBundle` in the recorded install.
+/// recorded classes and `fixtures`, with the extension of `CacheBundle`
+/// loaded with `cache`, the one of `LockBundle` with `lock` (if it is not
+/// empty), `FrameworkExtension` with the tests' configuration (after the
+/// services of `ServicesBundle`) and `DoctrineExtension` with `doctrine`.
 pub fn extensions_container(
     bundles: PhpArray,
     build_id: bool,
     fixtures: impl FnOnce(&mut ClassRegistry),
-    framework: PhpArray,
+    cache: &[Value],
+    lock: &[Value],
     doctrine: PhpArray,
 ) -> ContainerBuilder {
     install();
@@ -481,17 +480,37 @@ pub fn extensions_container(
         .expect("its extension")
         .load(&[], &mut container)
         .expect("ServicesBundle's services");
+    CacheBundle::bundle()
+        .get_container_extension()
+        .expect("CacheBundle")
+        .expect("its extension")
+        .load(cache, &mut container)
+        .expect("CacheBundle's services");
+    if !lock.is_empty() {
+        LockBundle::bundle()
+            .get_container_extension()
+            .expect("LockBundle")
+            .expect("its extension")
+            .load(lock, &mut container)
+            .expect("LockBundle's services");
+    }
+
+    let framework = php_array![
+        "http_method_override" => false,
+        "php_errors" => php_array!["log" => true],
+        "handle_all_throwables" => true,
+    ];
 
     let extension = Arc::new(FrameworkExtension::new(platform()));
     container.register_extension(extension.clone());
     extension
-        .load(&[framework], &mut container)
+        .load(&[Value::from(framework)], &mut container)
         .expect("FrameworkExtension::load()");
 
     let extension = Arc::new(DoctrineExtension::new());
     container.register_extension(extension.clone());
     extension
-        .load(&[doctrine], &mut container)
+        .load(&[Value::from(doctrine)], &mut container)
         .expect("DoctrineExtension::load()");
 
     container

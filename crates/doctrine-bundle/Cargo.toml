@@ -129,6 +129,8 @@ symfony-yaml = { workspace = true }
 symfony-dependency-injection = { workspace = true, features = ["vectors"] }
 # The test kernel (tests/test_kernel.rs): FrameworkBundle and DoctrineBundle.
 symfony-framework-bundle = { workspace = true }
+# LockBundle, for LockStoreSchemaListenerTest.
+symfony-lock = { workspace = true, features = ["dependency-injection"] }
 # The routes of EntityValueResolverFunctionalKernel.
 symfony-routing = { workspace = true }
 

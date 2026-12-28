@@ -31,7 +31,7 @@ use symfony_dependency_injection::kernel::{BundleClasses, BundleInterface};
 use symfony_dependency_injection::loader::configurator::ContainerConfigurator;
 use symfony_dependency_injection::loader::{self, SharedContainer};
 use symfony_dependency_injection::service_object::ServiceObject;
-use symfony_doctrine_bridge::attribute::map_entity::MapEntity;
+use symfony_doctrine_bridge::attribute::map_entity::{MapEntity, MapEntityExpr};
 use symfony_expression_language::expression_function::{
     ExpressionFunction, ExpressionFunctionProvider,
 };
@@ -128,7 +128,9 @@ fn program() -> Program {
         post_response,
     );
     let map_entity = MapEntity {
-        expr: Some("repository.findOneBy({\"title\": current_title()})".to_owned()),
+        expr: Some(MapEntityExpr::Expression(
+            "repository.findOneBy({\"title\": current_title()})".to_owned(),
+        )),
         ..MapEntity::default()
     };
     controller(
@@ -151,6 +153,9 @@ fn program() -> Program {
 /// `class TitleExpressionLanguageProvider implements
 /// ExpressionFunctionProviderInterface`.
 struct TitleExpressionLanguageProvider;
+
+/// `TitleExpressionLanguageProvider::class`.
+const TITLE_PROVIDER: &str = "Doctrine\\Bundle\\DoctrineBundle\\Tests\\ArgumentResolver\\Fixtures\\TitleExpressionLanguageProvider";
 
 impl ExpressionFunctionProvider for TitleExpressionLanguageProvider {
     fn functions(&self) -> StdResult<Vec<ExpressionFunction>, Error> {
@@ -181,10 +186,9 @@ fn classes() -> ClassRegistry {
                 .with_constructor(move |_| Ok(ServiceObject::new(&class).into_value())),
         );
     }
-    let class = class("TitleExpressionLanguageProvider");
-    registry.add_implementation(ClassMetadata::class(&class).with_constructor(move |_| {
+    registry.add_implementation(ClassMetadata::class(TITLE_PROVIDER).with_constructor(|_| {
         let provider: Arc<SharedProvider> = Arc::new(TitleExpressionLanguageProvider);
-        Ok(expression_function_provider(&class, provider))
+        Ok(expression_function_provider(TITLE_PROVIDER, provider))
     }));
     registry
 }
@@ -237,7 +241,7 @@ impl MicroKernelSubclass for EntityValueResolverFunctionalKernel {
     }
 
     fn bundle_classes(&self) -> BundleClasses {
-        test_kernel::bundle_classes()
+        test_kernel::bundle_classes(&self.classes)
     }
 
     fn class_registry(&self) -> Option<Arc<ClassRegistry>> {
@@ -304,8 +308,8 @@ impl MicroKernelSubclass for EntityValueResolverFunctionalKernel {
                 .set_public(true)
                 .add_tag("controller.service_arguments", PhpArray::new());
         }
-        let provider = class("TitleExpressionLanguageProvider");
-        container.register(&provider, Some(&provider))?.add_tag(
+        let provider = TITLE_PROVIDER;
+        container.register(provider, Some(provider))?.add_tag(
             "doctrine.orm.entity_value_resolver.expression_language_provider",
             PhpArray::new(),
         );

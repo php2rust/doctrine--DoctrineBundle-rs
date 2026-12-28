@@ -86,11 +86,8 @@ fn testRepositoryServiceWiring() {
                     }),
             );
         },
-        php_array![
-            "http_method_override" => false,
-            "php_errors" => php_array!["log" => true],
-            "handle_all_throwables" => true,
-        ],
+        &[],
+        &[],
         php_array![
             "dbal" => php_array![
                 "driver" => "pdo_sqlite",

@@ -61,7 +61,9 @@ use php2rs_doctrine_orm::mapping::naming_strategy::{
 use php2rs_doctrine_orm::mapping::quote_strategy::{
     AnsiQuoteStrategy, DefaultQuoteStrategy, QuoteStrategy,
 };
-use php2rs_doctrine_orm::mapping::typed_field_mapper::{DefaultTypedFieldMapper, TypedFieldMapper};
+use php2rs_doctrine_orm::mapping::typed_field_mapper::{
+    ChainTypedFieldMapper, DefaultTypedFieldMapper, TypedFieldMapper,
+};
 use php2rs_doctrine_orm::repository::RepositoryFactory;
 use php2rs_doctrine_orm::tools::ResolveTargetEntityListener;
 use php2rs_doctrine_orm::tools::attach_entity_listeners_listener::AttachEntityListenersListener;
@@ -141,6 +143,8 @@ const QUOTE_STRATEGY: &str = "Doctrine\\ORM\\Mapping\\DefaultQuoteStrategy";
 const UNDERSCORE_NAMING_STRATEGY: &str = "Doctrine\\ORM\\Mapping\\UnderscoreNamingStrategy";
 const ANSI_QUOTE_STRATEGY: &str = "Doctrine\\ORM\\Mapping\\AnsiQuoteStrategy";
 const TYPED_FIELD_MAPPER: &str = "Doctrine\\ORM\\Mapping\\DefaultTypedFieldMapper";
+const CHAIN_TYPED_FIELD_MAPPER: &str = "Doctrine\\ORM\\Mapping\\ChainTypedFieldMapper";
+const TYPED_FIELD_MAPPER_INTERFACE: &str = "Doctrine\\ORM\\Mapping\\TypedFieldMapper";
 const ENTITY_LISTENER_RESOLVER: &str =
     "Doctrine\\Bundle\\DoctrineBundle\\Mapping\\ContainerEntityListenerResolver";
 const REPOSITORY_FACTORY: &str =
@@ -887,13 +891,14 @@ const CONNECTION_FACTORY_METHODS: &[object::Method<ConnectionFactory>] = &[(
             _ => PhpArray::new(),
         };
         let connection = factory.create_connection(params.clone(), config, &mapping_types)?;
-        Ok(ServiceObject::value(
+        Ok(ServiceObject::with_methods(
             dbal::CONNECTION,
             &[
                 "Doctrine\\DBAL\\Connection",
                 "Doctrine\\DBAL\\Driver\\Connection",
             ],
             Arc::new(connection),
+            dbal::CONNECTION_METHODS,
         ))
     },
 )];
@@ -1127,7 +1132,30 @@ fn register_orm(registry: &mut ClassRegistry) {
         let mapper: Arc<dyn TypedFieldMapper> = Arc::new(DefaultTypedFieldMapper::new(mappings));
         Ok(ServiceObject::value(
             TYPED_FIELD_MAPPER,
-            &["Doctrine\\ORM\\Mapping\\TypedFieldMapper"],
+            &[TYPED_FIELD_MAPPER_INTERFACE],
+            mapper,
+        ))
+    });
+    // the mapper of the application, then the one of the date point types
+    add(registry, CHAIN_TYPED_FIELD_MAPPER, |arguments| {
+        let mappers = (0..)
+            .zip(arguments.values())
+            .map(|(position, mapper)| {
+                ServiceObject::<dyn TypedFieldMapper>::of(mapper).ok_or_else(|| {
+                    type_error(
+                        CHAIN_TYPED_FIELD_MAPPER,
+                        position,
+                        "typedFieldMappers",
+                        TYPED_FIELD_MAPPER_INTERFACE,
+                        mapper,
+                    )
+                })
+            })
+            .collect::<Result<Vec<_>>>()?;
+        let mapper: Arc<dyn TypedFieldMapper> = Arc::new(ChainTypedFieldMapper::new(mappers));
+        Ok(ServiceObject::value(
+            CHAIN_TYPED_FIELD_MAPPER,
+            &[TYPED_FIELD_MAPPER_INTERFACE],
             mapper,
         ))
     });

@@ -10,8 +10,6 @@
 //! symfony/expression-language's `ExpressionLanguage` installed. The
 //! messenger tests run on the classes of an install with symfony/messenger
 //! (`data/messenger.json`), with symfony/doctrine-messenger or without it.
-//! symfony/doctrine-bridge 8.1.9 has no DBAL middlewares
-//! (`hasDbalMiddlewares` is false: version 8.2 is where they come).
 //!
 //! `DoctrineBundle` source copyright (c) Fabien Potencier, Doctrine Project; distributed under MIT.
 //!
@@ -175,7 +173,7 @@ fn run(test: impl FnOnce()) {
 }
 
 /// `$extension->load($configs, $container)`.
-fn load(extension: &DoctrineExtension, configs: &[PhpArray], container: &mut ContainerBuilder) {
+fn load(extension: &DoctrineExtension, configs: &[Value], container: &mut ContainerBuilder) {
     extension
         .load(configs, container)
         .unwrap_or_else(|e| panic!("{}: {}", e.class(), e.message()));
@@ -342,9 +340,11 @@ fn testConnectionFactoryWithoutTheDbalTypePass() {
 
         load(
             &extension,
-            &[BundleConfigurationBuilder::create_builder()
-                .add_base_connection()
-                .build()],
+            &[Value::from(
+                BundleConfigurationBuilder::create_builder()
+                    .add_base_connection()
+                    .build(),
+            )],
             &mut container,
         );
 
@@ -366,7 +366,7 @@ fn testAutowiringAlias() {
         let extension = DoctrineExtension::new();
         let config = BundleConfigurationBuilder::create_builder_with_base_values().build();
 
-        load(&extension, &[config], &mut container);
+        load(&extension, &[Value::from(config)], &mut container);
 
         assert_autowiring_aliases(
             &container,
@@ -396,7 +396,7 @@ fn testConnectionAutowiringAlias() {
             ])
             .build();
 
-        load(&extension, &[config], &mut container);
+        load(&extension, &[Value::from(config)], &mut container);
 
         assert_autowiring_aliases(
             &container,
@@ -434,7 +434,7 @@ fn testEntityManagerAutowiringAlias() {
             ])
             .build();
 
-        load(&extension, &[config], &mut container);
+        load(&extension, &[Value::from(config)], &mut container);
 
         assert_autowiring_aliases(
             &container,
@@ -459,7 +459,7 @@ fn testPublicServicesAndAliases() {
         let extension = DoctrineExtension::new();
         let config = BundleConfigurationBuilder::create_builder_with_base_values().build();
 
-        load(&extension, &[config], &mut container);
+        load(&extension, &[Value::from(config)], &mut container);
 
         assert!(definition(&container, "doctrine").is_public());
         assert!(
@@ -487,7 +487,7 @@ fn testDbalGenerateDefaultConnectionConfiguration() {
 
         load(
             &extension,
-            &[php_array!["dbal" => php_array![]]],
+            &[Value::from(php_array!["dbal" => php_array![]])],
             &mut container,
         );
 
@@ -526,9 +526,9 @@ fn testDbalOverrideDefaultConnection() {
         load(
             &extension,
             &[
-                php_array![],
-                php_array!["dbal" => php_array!["default_connection" => "foo"]],
-                php_array![],
+                Value::from(php_array![]),
+                Value::from(php_array!["dbal" => php_array!["default_connection" => "foo"]]),
+                Value::from(php_array![]),
             ],
             &mut container,
         );
@@ -558,10 +558,10 @@ fn testDbalOverrideDefaultConnectionWithAdditionalConfiguration() {
         load(
             &extension,
             &[
-                php_array!["dbal" => php_array!["default_connection" => "foo"]],
-                php_array!["dbal" => php_array![
+                Value::from(php_array!["dbal" => php_array!["default_connection" => "foo"]]),
+                Value::from(php_array!["dbal" => php_array![
                     "types" => php_array!["foo" => "App\\Doctrine\\FooType"],
-                ]],
+                ]]),
             ],
             &mut container,
         );
@@ -587,13 +587,13 @@ fn testDbalInvalidDriverScheme() {
 
         assert_throws(
             extension.load(
-                &[php_array!["dbal" => php_array![
+                &[Value::from(php_array!["dbal" => php_array![
                     "driver_schemes" => php_array![
                         "pdo-mysql" => "sqlite3",
                         "pgsql" => "pgsql",
                         "other" => "mysqli",
                     ],
-                ]]],
+                ]])],
                 &mut get_container(&["XmlBundle"]),
             ),
             INVALID_CONFIGURATION_EXCEPTION,
@@ -611,7 +611,9 @@ fn testOrmRequiresDbal() {
 
         assert_throws(
             extension.load(
-                &[php_array!["orm" => php_array!["auto_mapping" => true]]],
+                &[Value::from(
+                    php_array!["orm" => php_array!["auto_mapping" => true]],
+                )],
                 &mut get_container(&["XmlBundle"]),
             ),
             "LogicException",
@@ -647,7 +649,7 @@ fn testAutoDiscoverEntities() {
 
         if !supports_auto_discovery() {
             assert_throws(
-                extension.load(&[config], &mut container),
+                extension.load(&[Value::from(config)], &mut container),
                 "LogicException",
                 Some("The \"auto_discover_entities\" option requires"),
             );
@@ -655,7 +657,7 @@ fn testAutoDiscoverEntities() {
             return;
         }
 
-        load(&extension, &[config], &mut container);
+        load(&extension, &[Value::from(config)], &mut container);
 
         let locator_id = "doctrine.orm.default_auto_discover_class_locator";
         assert!(definition(&container, locator_id).has_tag(entity_auto_discovery_pass::TAG));
@@ -687,7 +689,9 @@ fn testAutoDiscoverEntitiesIsEnabledWhenNoMappingIsConfigured() {
         let mut container = get_container(&["XmlBundle"]);
         load(
             &DoctrineExtension::new(),
-            &[php_array!["dbal" => php_array![], "orm" => php_array![]]],
+            &[Value::from(
+                php_array!["dbal" => php_array![], "orm" => php_array![]],
+            )],
             &mut container,
         );
 
@@ -707,7 +711,9 @@ fn testAutoDiscoverEntitiesStaysOff(#[case] orm_config: PhpArray) {
         let mut container = get_container(&["XmlBundle"]);
         load(
             &DoctrineExtension::new(),
-            &[php_array!["dbal" => php_array![], "orm" => orm_config]],
+            &[Value::from(
+                php_array!["dbal" => php_array![], "orm" => orm_config],
+            )],
             &mut container,
         );
 
@@ -740,7 +746,7 @@ fn testAutomapping(#[case] entity_managers: PhpArray) {
 
         load(
             &extension,
-            &[php_array![
+            &[Value::from(php_array![
                 "dbal" => php_array![
                     "default_connection" => "cn1",
                     "connections" => php_array![
@@ -749,7 +755,7 @@ fn testAutomapping(#[case] entity_managers: PhpArray) {
                     ],
                 ],
                 "orm" => php_array!["entity_managers" => entity_managers],
-            ]],
+            ])],
             &mut container,
         );
 
@@ -779,12 +785,12 @@ fn testDbalLoad() {
         load(
             &extension,
             &[
-                php_array!["dbal" => php_array![
+                Value::from(php_array!["dbal" => php_array![
                     "connections" => php_array!["default" => php_array!["password" => "foo"]],
-                ]],
-                php_array![],
-                php_array!["dbal" => php_array!["default_connection" => "foo"]],
-                php_array![],
+                ]]),
+                Value::from(php_array![]),
+                Value::from(php_array!["dbal" => php_array!["default_connection" => "foo"]]),
+                Value::from(php_array![]),
             ],
             &mut container,
         );
@@ -808,7 +814,7 @@ fn testDbalWrapperClass() {
         load(
             &extension,
             &[
-                php_array!["dbal" => php_array![
+                Value::from(php_array!["dbal" => php_array![
                     "connections" => php_array![
                         "default" => php_array![
                             "password" => "foo",
@@ -816,10 +822,10 @@ fn testDbalWrapperClass() {
                         ],
                         "second" => php_array!["password" => "boo"],
                     ],
-                ]],
-                php_array![],
-                php_array!["dbal" => php_array!["default_connection" => "foo"]],
-                php_array![],
+                ]]),
+                Value::from(php_array![]),
+                Value::from(php_array!["dbal" => php_array!["default_connection" => "foo"]]),
+                Value::from(php_array![]),
             ],
             &mut container,
         );
@@ -844,7 +850,7 @@ fn testDependencyInjectionConfigurationDefaults() {
         let extension = DoctrineExtension::new();
         let config = BundleConfigurationBuilder::create_builder_with_base_values().build();
 
-        load(&extension, &[config], &mut container);
+        load(&extension, &[Value::from(config)], &mut container);
 
         let config = BundleConfigurationBuilder::create_builder()
             .add_base_connection()
@@ -859,7 +865,7 @@ fn testDependencyInjectionConfigurationDefaults() {
             .build();
 
         let mut container = get_container(&["XmlBundle"]);
-        load(&extension, &[config], &mut container);
+        load(&extension, &[Value::from(config)], &mut container);
         compile_container(&mut container);
 
         let def = definition(&container, "doctrine.dbal.default_connection");
@@ -982,7 +988,11 @@ fn testSingleEntityManagerWithDefaultConfiguration() {
         let configuration_array =
             BundleConfigurationBuilder::create_builder_with_base_values().build();
 
-        load(&extension, &[configuration_array], &mut container);
+        load(
+            &extension,
+            &[Value::from(configuration_array)],
+            &mut container,
+        );
         compile_container(&mut container);
 
         let def = definition(&container, "doctrine.orm.default_entity_manager");
@@ -1009,7 +1019,9 @@ fn testSingleEntityManagerWithEmptyConfiguration(#[case] orm_configuration: Valu
 
         load(
             &extension,
-            &[php_array!["dbal" => php_array![], "orm" => orm_configuration]],
+            &[Value::from(
+                php_array!["dbal" => php_array![], "orm" => orm_configuration],
+            )],
             &mut container,
         );
 
@@ -1031,7 +1043,11 @@ fn testSingleEntityManagerWithDefaultSecondLevelCacheConfiguration() {
             .add_base_second_level_cache()
             .build();
 
-        load(&extension, &[configuration_array], &mut container);
+        load(
+            &extension,
+            &[Value::from(configuration_array)],
+            &mut container,
+        );
         compile_container(&mut container);
 
         let def = definition(&container, "doctrine.orm.default_entity_manager");
@@ -1073,7 +1089,11 @@ fn testSingleEntityManagerWithCustomSecondLevelCacheConfiguration() {
             )
             .build();
 
-        load(&extension, &[configuration_array], &mut container);
+        load(
+            &extension,
+            &[Value::from(configuration_array)],
+            &mut container,
+        );
         compile_container(&mut container);
 
         let def = definition(&container, "doctrine.orm.default_entity_manager");
@@ -1120,7 +1140,7 @@ fn testBundleEntityAliases() {
                 ],
             ]),
         );
-        load(&extension, &[config], &mut container);
+        load(&extension, &[Value::from(config)], &mut container);
 
         let def = definition(&container, "doctrine.orm.default_configuration");
         assert_dic_definition_method_call_once(
@@ -1155,7 +1175,7 @@ fn testOverwriteEntityAliases() {
         );
 
         let ((), deprecations) = symfony_deprecation_contracts::collect(|| {
-            load(&extension, &[config], &mut container);
+            load(&extension, &[Value::from(config)], &mut container);
         });
         let expected = "Since doctrine/doctrine-bundle 3.4: The \"doctrine.orm.entity_managers.default.mappings.XmlBundle.alias\" option is deprecated and will be removed in DoctrineBundle 4.0, as Doctrine ORM no longer supports entity namespace aliases.";
         let deprecations: Vec<String> = deprecations
@@ -1187,7 +1207,7 @@ fn testOverrideDefaultEntityManagerWithAdditionalConfiguration() {
         load(
             &extension,
             &[
-                php_array![
+                Value::from(php_array![
                     "dbal" => php_array![],
                     "orm" => php_array![
                         "default_entity_manager" => "app",
@@ -1197,13 +1217,13 @@ fn testOverrideDefaultEntityManagerWithAdditionalConfiguration() {
                             ],
                         ],
                     ],
-                ],
-                php_array!["orm" => php_array![
+                ]),
+                Value::from(php_array!["orm" => php_array![
                     "metadata_cache_driver" => php_array![
                         "type" => "pool",
                         "pool" => "doctrine.system_cache_pool",
                     ],
-                ]],
+                ]]),
             ],
             &mut container,
         );
@@ -1233,7 +1253,7 @@ fn testXmlBundleMappingDetection() {
                 ],
             ])
             .build();
-        load(&extension, &[config], &mut container);
+        load(&extension, &[Value::from(config)], &mut container);
 
         let def = definition(&container, "doctrine.orm.default_metadata_driver");
         assert_dic_definition_method_call_once(
@@ -1266,7 +1286,7 @@ fn testAttributesBundleMappingDetection() {
                 ],
             ])
             .build();
-        load(&extension, &[config], &mut container);
+        load(&extension, &[Value::from(config)], &mut container);
 
         let def = definition(&container, "doctrine.orm.default_metadata_driver");
         assert_dic_definition_method_call_once(
@@ -1321,7 +1341,11 @@ fn testOrmMergeConfigs() {
                 ],
             ])
             .build();
-        load(&extension, &[config1, config2], &mut container);
+        load(
+            &extension,
+            &[Value::from(config1), Value::from(config2)],
+            &mut container,
+        );
 
         let def = definition(&container, "doctrine.orm.default_metadata_driver");
         assert_dic_definition_method_call_at(
@@ -1357,7 +1381,7 @@ fn testUseSchemaEditorApiIsNotSetByDefault() {
             .add_base_connection()
             .add_base_entity_manager()
             .build();
-        load(&extension, &[config], &mut container);
+        load(&extension, &[Value::from(config)], &mut container);
 
         let def = definition(&container, "doctrine.orm.default_configuration");
         let method_calls = method_names(&def);
@@ -1376,7 +1400,7 @@ fn testMessengerIntegration() {
         let config = BundleConfigurationBuilder::create_builder()
             .add_base_connection()
             .build();
-        load(&extension, &[config], &mut container);
+        load(&extension, &[Value::from(config)], &mut container);
 
         for id in [
             "messenger.middleware.doctrine_transaction",
@@ -1425,7 +1449,7 @@ fn testMessengerIntegrationWithDoctrineTransport() {
         let config = BundleConfigurationBuilder::create_builder()
             .add_base_connection()
             .build();
-        load(&extension, &[config], &mut container);
+        load(&extension, &[Value::from(config)], &mut container);
 
         assert!(container.has_definition("messenger.transport.doctrine.factory"));
 
@@ -1468,7 +1492,7 @@ fn testMessengerIntegrationWithoutDoctrineTransport() {
         let config = BundleConfigurationBuilder::create_builder()
             .add_base_connection()
             .build();
-        load(&extension, &[config], &mut container);
+        load(&extension, &[Value::from(config)], &mut container);
 
         assert!(!container.has_definition("messenger.transport.doctrine.factory"));
         assert!(!container.has_definition("doctrine.orm.messenger.doctrine_schema_subscriber"));
@@ -1494,7 +1518,7 @@ fn testInvalidCacheConfiguration() {
             .build();
 
         assert_throws(
-            extension.load(&[config], &mut container),
+            extension.load(&[Value::from(config)], &mut container),
             "InvalidArgumentException",
             Some(
                 "Unknown cache of type \"redis\" configured for cache \"metadata_cache\" in entity manager \"default\"",
@@ -1574,7 +1598,7 @@ fn testCacheConfiguration(
             .add_entity_manager(php_array![cache_name => cache_config])
             .build();
 
-        load(&extension, &[config], &mut container);
+        load(&extension, &[Value::from(config)], &mut container);
 
         assert!(container.has_alias(expected_alias_name));
         assert_equals(expected_target, alias(&container, expected_alias_name), "");
@@ -1594,7 +1618,7 @@ fn testAsDbalTypeAttribute(#[case] type_classname: &str, #[case] expected_type_n
             .add_base_connection()
             .build();
 
-        load(&extension, &[config], &mut container);
+        load(&extension, &[Value::from(config)], &mut container);
 
         let configurator = attribute_configurator(&container, AS_DBAL_TYPE);
 
@@ -1632,7 +1656,7 @@ fn testEntityAttributeExcludesFromContainer(#[case] class: &str) {
             .add_base_entity_manager()
             .build();
 
-        load(&extension, &[config], &mut container);
+        load(&extension, &[Value::from(config)], &mut container);
 
         let configurator = attribute_configurator(&container, class);
 
@@ -1665,7 +1689,7 @@ fn testAsEntityListenerAttribute() {
             .add_base_entity_manager()
             .build();
 
-        load(&extension, &[config], &mut container);
+        load(&extension, &[Value::from(config)], &mut container);
 
         let configurator = attribute_configurator(&container, AS_ENTITY_LISTENER);
 
@@ -1705,7 +1729,7 @@ fn testAsDoctrineListenerAttribute() {
             .add_base_entity_manager()
             .build();
 
-        load(&extension, &[config], &mut container);
+        load(&extension, &[Value::from(config)], &mut container);
 
         let configurator = attribute_configurator(&container, AS_DOCTRINE_LISTENER);
 
@@ -1798,7 +1822,7 @@ fn testRegistrationsWithMiddlewaresAndSfDebugMiddleware() {
             ])
             .build();
 
-        load(&extension, &[config], &mut container);
+        load(&extension, &[Value::from(config)], &mut container);
 
         assert!(container.has_definition("doctrine.dbal.logging_middleware"));
 
@@ -1849,7 +1873,7 @@ fn testDefinitionsToLogAndProfile() {
             ])
             .build();
 
-        load(&extension, &[config], &mut container);
+        load(&extension, &[Value::from(config)], &mut container);
 
         assert!(container.has_definition("doctrine.dbal.logging_middleware"));
 
@@ -1908,7 +1932,7 @@ fn testDefinitionsToLogQueriesLoggingFalse() {
             ])
             .build();
 
-        load(&extension, &[config], &mut container);
+        load(&extension, &[Value::from(config)], &mut container);
 
         assert!(container.has_definition("doctrine.dbal.logging_middleware"));
         let abstract_middleware_def_tags =
@@ -1941,7 +1965,7 @@ fn testDefinitionsIdleConnection() {
             ])
             .build();
 
-        load(&extension, &[config], &mut container);
+        load(&extension, &[Value::from(config)], &mut container);
 
         assert!(container.has_definition("doctrine.dbal.idle_connection_middleware"));
 
@@ -1983,7 +2007,9 @@ fn testEntityValueResolverExpressionLanguageIsCompiled() {
         let mut container = get_container_with(&["XmlBundle"], Arc::new(classes));
         load(
             &DoctrineExtension::new(),
-            &[BundleConfigurationBuilder::create_builder_with_base_values().build()],
+            &[Value::from(
+                BundleConfigurationBuilder::create_builder_with_base_values().build(),
+            )],
             &mut container,
         );
 
@@ -2031,7 +2057,7 @@ fn assert_entity_value_resolver(id: &str, simple_entity_manager_config: bool) {
     );
     config.insert("orm", Value::from(orm.clone()));
 
-    load(&extension, &[config.clone()], &mut container);
+    load(&extension, &[Value::from(config.clone())], &mut container);
 
     let controller_resolver = definition(&container, id);
 
@@ -2067,7 +2093,7 @@ fn assert_entity_value_resolver(id: &str, simple_entity_manager_config: bool) {
         ]),
     );
     config.insert("orm", Value::from(orm));
-    load(&extension, &[config], &mut container);
+    load(&extension, &[Value::from(config)], &mut container);
 
     assert_equals(
         map_entity(Value::Bool(true), true),

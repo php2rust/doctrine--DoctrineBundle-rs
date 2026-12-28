@@ -4,7 +4,7 @@
 //!
 //! Upstream: doctrine/doctrine-bundle tests/LockStoreSchemaListenerTest.php
 
-use php2rs_compatibility_tools::value::{PhpArray, php_array};
+use php2rs_compatibility_tools::value::{PhpArray, Value, php_array};
 use rstest::rstest;
 use symfony_dependency_injection::alias::Alias;
 use symfony_dependency_injection::argument::IteratorArgument;
@@ -12,26 +12,15 @@ use symfony_dependency_injection::argument::IteratorArgument;
 use crate::test_kernel::extensions_container;
 
 #[rstest]
-#[case(PhpArray::new(), 0)]
-#[case(php_array!["lock" => "flock"], 1)]
-fn testLockStoreSchemaSubscriberWiring(#[case] config: PhpArray, #[case] expected_count: usize) {
-    // symfony/cache has no CacheBundle, symfony/lock no LockBundle.
-    let mut framework = php_array![
-        "http_method_override" => false,
-        "php_errors" => php_array!["log" => true],
-        "handle_all_throwables" => true,
-    ];
-    for (key, value) in config.iter() {
-        if framework.get(key).is_none() {
-            framework.insert(key.clone(), value.clone());
-        }
-    }
-
+#[case(&[], 0)]
+#[case(&[Value::from("flock")], 1)]
+fn testLockStoreSchemaSubscriberWiring(#[case] lock: &[Value], #[case] expected_count: usize) {
     let mut container = extensions_container(
         PhpArray::new(),
         false,
         |_| {},
-        framework,
+        &[],
+        lock,
         php_array!["dbal" => PhpArray::new(), "orm" => PhpArray::new()],
     );
 

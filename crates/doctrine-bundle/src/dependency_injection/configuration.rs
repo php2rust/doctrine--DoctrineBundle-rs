@@ -1,10 +1,6 @@
 //! Port of Doctrine\Bundle\DoctrineBundle\DependencyInjection\Configuration:
 //! the `doctrine` configuration tree.
 //!
-//! The pinned symfony/config (8.1) has no `acceptElementsAtParentLevel()`,
-//! so, as upstream does on it, the `connections` and `entity_managers`
-//! nodes do not call it.
-//!
 //! `DoctrineBundle` source copyright (c) Fabien Potencier, Doctrine Project; distributed under MIT.
 //!
 //! Upstream: doctrine/doctrine-bundle src/DependencyInjection/Configuration.php
@@ -256,7 +252,9 @@ impl Configuration {
         let tree_builder = TreeBuilder::new("connections")?;
         let node = tree_builder.get_root_node();
 
+        // a single connection given directly under "dbal" is the one named by "default_connection"
         let connection_node = node
+            .accept_elements_at_parent_level()
             .requires_at_least_one_element()
             .use_attribute_as_key("name", true)
             .array_prototype()?;
@@ -419,7 +417,9 @@ impl Configuration {
         let tree_builder = TreeBuilder::new("entity_managers")?;
         let node = tree_builder.get_root_node();
 
+        // a single entity manager given directly under "orm" is the one named by "default_entity_manager"
         let manager = node
+            .accept_elements_at_parent_level()
             .requires_at_least_one_element()
             .use_attribute_as_key("name", true)
             .array_prototype()?;
