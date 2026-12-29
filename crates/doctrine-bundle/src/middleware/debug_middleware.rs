@@ -183,7 +183,7 @@ impl DriverConnection for BacktraceConnection {
         self.parent.query(sql)
     }
 
-    fn quote(&self, value: &[u8]) -> PhpString {
+    fn quote(&self, value: &[u8]) -> Result<PhpString, Exception> {
         self.parent.quote(value)
     }
 
