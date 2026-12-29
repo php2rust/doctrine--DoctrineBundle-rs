@@ -233,8 +233,8 @@ impl DriverConnection for StubDriverConnection {
         Box::pin(async { Err(not_configured("query")) })
     }
 
-    fn quote(&self, value: &[u8]) -> PhpString {
-        PhpString::from(value.to_vec())
+    fn quote(&self, value: &[u8]) -> Result<PhpString, Exception> {
+        Ok(PhpString::from(value.to_vec()))
     }
 
     fn exec<'a>(&'a self, _sql: &'a str) -> BoxFuture<'a, Result<i64, Exception>> {
