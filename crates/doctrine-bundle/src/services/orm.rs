@@ -28,7 +28,7 @@ use std::sync::{Arc, Mutex, OnceLock, Weak};
 
 use php2rs_compatibility_tools::value as php_value;
 use php2rs_compatibility_tools::value::ops::to_int;
-use php2rs_compatibility_tools::value::{PhpArray, PhpObject, Thrown, Value};
+use php2rs_compatibility_tools::value::{Object, PhpArray, PhpObject, Thrown, Value};
 use php2rs_doctrine_event_manager::{
     EventArgs, EventListener, EventManagerInterface, ListenerError,
 };
@@ -49,6 +49,7 @@ use php2rs_doctrine_orm::mapping::entity_listener_resolver::EntityListenerResolv
 use php2rs_doctrine_orm::mapping::naming_strategy::NamingStrategy;
 use php2rs_doctrine_orm::mapping::quote_strategy::QuoteStrategy;
 use php2rs_doctrine_orm::mapping::typed_field_mapper::TypedFieldMapper;
+use php2rs_doctrine_orm::object::{EntityObject, call_method};
 use php2rs_doctrine_orm::query::SqlFilter;
 use php2rs_doctrine_orm::repository::RepositoryFactory;
 use php2rs_doctrine_orm::tools::ResolveTargetEntityListener;
@@ -901,6 +902,33 @@ fn symfony_array_pool(value: &Value) -> Option<Arc<dyn CacheItemPool>> {
 
 /// An event listener service of the event manager.
 pub type ListenerObject = EventListenerObject;
+
+/// A listener that is an object of the application: the event manager
+/// calls its method with the name of the event.
+struct ApplicationListener(Object);
+
+impl EventListener for ApplicationListener {
+    fn call(&self, event_name: &str, event_args: &dyn EventArgs) -> Result<(), ListenerError> {
+        call_method(&self.0, event_name, event_args).map_err(|e| Box::new(e) as ListenerError)
+    }
+
+    fn class(&self) -> &str {
+        self.0.class()
+    }
+}
+
+/// The listener of a service: a [`ListenerObject`], or an object whose class
+/// is declared with the bodies of its methods
+/// ([`register_method`](php2rs_doctrine_orm::object::register_method)).
+pub fn listener_of(service: &Value) -> Option<Arc<dyn EventListener>> {
+    if let Some(listener) = ListenerObject::of(service) {
+        return Some(listener);
+    }
+    let object = service.as_object()?;
+    object
+        .downcast_ref::<EntityObject>()
+        .map(|_| Arc::new(ApplicationListener(Arc::clone(object))) as Arc<dyn EventListener>)
+}
 
 /// `Doctrine\ORM\Tools\AttachEntityListenersListener` as a
 /// `loadClassMetadata` listener.

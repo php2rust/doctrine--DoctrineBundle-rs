@@ -100,7 +100,9 @@ use self::dbal::{
     IdleConnectionMiddleware, MiddlewareService,
 };
 pub use self::object::ServiceObject;
-use self::orm::{AttachEntityListeners, DriverObject, ListenerObject, ManagerConfigurator};
+use self::orm::{
+    AttachEntityListeners, DriverObject, ListenerObject, ManagerConfigurator, listener_of,
+};
 use self::registry::{Registry, RegistryService};
 use crate::command::{
     CreateDatabaseDoctrineCommand, DropDatabaseDoctrineCommand, create_database_doctrine_command,
@@ -1452,7 +1454,7 @@ fn register_listeners(registry: &mut ClassRegistry) {
         }
         let locate = move |id: &str| -> StdResult<Arc<dyn EventListener>, ListenerError> {
             let value = locator(id)?;
-            ListenerObject::of(&value).ok_or_else(|| {
+            listener_of(&value).ok_or_else(|| {
                 Box::new(Thrown::new(
                     "TypeError",
                     format!(
