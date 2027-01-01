@@ -62,8 +62,9 @@ php2rs-doctrine-collections = { workspace = true }
 php2rs-doctrine-dbal = { workspace = true, features = ["console"] }
 php2rs-doctrine-deprecations = { workspace = true }
 php2rs-doctrine-event-manager = { workspace = true }
-# The ORM console commands, `config/orm.php`'s `console.command` services.
-php2rs-doctrine-orm = { workspace = true, features = ["console"] }
+# The ORM console commands, `config/orm.php`'s `console.command` services;
+# the pools of symfony/cache as the ORM's caches.
+php2rs-doctrine-orm = { workspace = true, features = ["console", "symfony-cache"] }
 php2rs-doctrine-persistence = { workspace = true }
 php2rs-doctrine-sql-formatter = { workspace = true }
 psr-container = { workspace = true }
