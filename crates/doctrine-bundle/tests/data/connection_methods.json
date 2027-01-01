@@ -1,0 +1,805 @@
+{
+    "set_up": [
+        [
+            "executeStatement",
+            [
+                "CREATE TABLE item (id INTEGER PRIMARY KEY, name VARCHAR(20), price INTEGER)"
+            ]
+        ],
+        [
+            "insert",
+            [
+                "item",
+                {
+                    "name": "mug",
+                    "price": 5
+                }
+            ]
+        ],
+        [
+            "insert",
+            [
+                "item",
+                {
+                    "name": "shirt",
+                    "price": 20
+                },
+                {
+                    "name": "string",
+                    "price": "integer"
+                }
+            ]
+        ],
+        [
+            "insert",
+            [
+                "item",
+                {
+                    "name": "cap",
+                    "price": null
+                }
+            ]
+        ]
+    ],
+    "cases": [
+        {
+            "name": "the first row",
+            "calls": [
+                [
+                    "fetchAssociative",
+                    [
+                        "SELECT id, name FROM item ORDER BY id"
+                    ]
+                ],
+                [
+                    "fetchNumeric",
+                    [
+                        "SELECT id, name FROM item ORDER BY id"
+                    ]
+                ],
+                [
+                    "fetchOne",
+                    [
+                        "SELECT name FROM item WHERE price > ?",
+                        [
+                            5
+                        ]
+                    ]
+                ],
+                [
+                    "fetchOne",
+                    [
+                        "SELECT name FROM item WHERE price > :price",
+                        {
+                            "price": 5
+                        },
+                        {
+                            "price": "integer"
+                        }
+                    ]
+                ]
+            ],
+            "answers": [
+                {
+                    "answer": {
+                        "id": 1,
+                        "name": "mug"
+                    }
+                },
+                {
+                    "answer": [
+                        1,
+                        "mug"
+                    ]
+                },
+                {
+                    "answer": "shirt"
+                },
+                {
+                    "answer": "shirt"
+                }
+            ]
+        },
+        {
+            "name": "no row",
+            "calls": [
+                [
+                    "fetchAssociative",
+                    [
+                        "SELECT id, name FROM item WHERE id = 99"
+                    ]
+                ],
+                [
+                    "fetchNumeric",
+                    [
+                        "SELECT id, name FROM item WHERE id = 99"
+                    ]
+                ],
+                [
+                    "fetchOne",
+                    [
+                        "SELECT id, name FROM item WHERE id = 99"
+                    ]
+                ],
+                [
+                    "fetchAllAssociative",
+                    [
+                        "SELECT id, name FROM item WHERE id = 99"
+                    ]
+                ],
+                [
+                    "fetchFirstColumn",
+                    [
+                        "SELECT id, name FROM item WHERE id = 99"
+                    ]
+                ]
+            ],
+            "answers": [
+                {
+                    "answer": false
+                },
+                {
+                    "answer": false
+                },
+                {
+                    "answer": false
+                },
+                {
+                    "answer": []
+                },
+                {
+                    "answer": []
+                }
+            ]
+        },
+        {
+            "name": "all rows",
+            "calls": [
+                [
+                    "fetchAllAssociative",
+                    [
+                        "SELECT id, name FROM item ORDER BY id"
+                    ]
+                ],
+                [
+                    "fetchAllNumeric",
+                    [
+                        "SELECT id, name FROM item ORDER BY id"
+                    ]
+                ],
+                [
+                    "fetchAllKeyValue",
+                    [
+                        "SELECT id, name FROM item ORDER BY id"
+                    ]
+                ],
+                [
+                    "fetchAllAssociativeIndexed",
+                    [
+                        "SELECT id, name FROM item ORDER BY id"
+                    ]
+                ],
+                [
+                    "fetchFirstColumn",
+                    [
+                        "SELECT name FROM item ORDER BY name"
+                    ]
+                ]
+            ],
+            "answers": [
+                {
+                    "answer": [
+                        {
+                            "id": 1,
+                            "name": "mug"
+                        },
+                        {
+                            "id": 2,
+                            "name": "shirt"
+                        },
+                        {
+                            "id": 3,
+                            "name": "cap"
+                        }
+                    ]
+                },
+                {
+                    "answer": [
+                        [
+                            1,
+                            "mug"
+                        ],
+                        [
+                            2,
+                            "shirt"
+                        ],
+                        [
+                            3,
+                            "cap"
+                        ]
+                    ]
+                },
+                {
+                    "answer": {
+                        "1": "mug",
+                        "2": "shirt",
+                        "3": "cap"
+                    }
+                },
+                {
+                    "answer": {
+                        "1": {
+                            "name": "mug"
+                        },
+                        "2": {
+                            "name": "shirt"
+                        },
+                        "3": {
+                            "name": "cap"
+                        }
+                    }
+                },
+                {
+                    "answer": [
+                        "cap",
+                        "mug",
+                        "shirt"
+                    ]
+                }
+            ]
+        },
+        {
+            "name": "types that are cases of an enum",
+            "calls": [
+                [
+                    "fetchFirstColumn",
+                    [
+                        "SELECT name FROM item WHERE id IN (?) ORDER BY id",
+                        [
+                            [
+                                1,
+                                3
+                            ]
+                        ],
+                        [
+                            "ArrayParameterType::INTEGER"
+                        ]
+                    ]
+                ],
+                [
+                    "fetchFirstColumn",
+                    [
+                        "SELECT name FROM item WHERE name IN (:names) ORDER BY id",
+                        {
+                            "names": [
+                                "cap",
+                                "mug"
+                            ]
+                        },
+                        {
+                            "names": "ArrayParameterType::STRING"
+                        }
+                    ]
+                ],
+                [
+                    "fetchOne",
+                    [
+                        "SELECT id FROM item WHERE name = ?",
+                        [
+                            "cap"
+                        ],
+                        [
+                            "ParameterType::STRING"
+                        ]
+                    ]
+                ]
+            ],
+            "answers": [
+                {
+                    "answer": [
+                        "mug",
+                        "cap"
+                    ]
+                },
+                {
+                    "answer": [
+                        "mug",
+                        "cap"
+                    ]
+                },
+                {
+                    "answer": 3
+                }
+            ]
+        },
+        {
+            "name": "the result of a query",
+            "calls": [
+                [
+                    "executeQuery",
+                    [
+                        "SELECT id, name FROM item ORDER BY id"
+                    ],
+                    "columnCount"
+                ],
+                [
+                    "executeQuery",
+                    [
+                        "SELECT id, name FROM item ORDER BY id"
+                    ],
+                    "fetchAllAssociative"
+                ],
+                [
+                    "executeQuery",
+                    [
+                        "SELECT id, name FROM item ORDER BY id"
+                    ],
+                    "fetchOne"
+                ],
+                [
+                    "executeQuery",
+                    [
+                        "SELECT id, name FROM item WHERE id = 99"
+                    ],
+                    "fetchAssociative"
+                ]
+            ],
+            "answers": [
+                {
+                    "answer": 2
+                },
+                {
+                    "answer": [
+                        {
+                            "id": 1,
+                            "name": "mug"
+                        },
+                        {
+                            "id": 2,
+                            "name": "shirt"
+                        },
+                        {
+                            "id": 3,
+                            "name": "cap"
+                        }
+                    ]
+                },
+                {
+                    "answer": 1
+                },
+                {
+                    "answer": false
+                }
+            ]
+        },
+        {
+            "name": "changes",
+            "calls": [
+                [
+                    "update",
+                    [
+                        "item",
+                        {
+                            "price": 6
+                        },
+                        {
+                            "name": "mug"
+                        }
+                    ]
+                ],
+                [
+                    "update",
+                    [
+                        "item",
+                        {
+                            "price": 7
+                        },
+                        {
+                            "price": null
+                        }
+                    ]
+                ],
+                [
+                    "delete",
+                    [
+                        "item",
+                        {
+                            "name": "shirt"
+                        }
+                    ]
+                ],
+                [
+                    "delete",
+                    [
+                        "item",
+                        {
+                            "name": "nothing"
+                        }
+                    ]
+                ],
+                [
+                    "executeStatement",
+                    [
+                        "UPDATE item SET price = price + ?",
+                        [
+                            1
+                        ]
+                    ]
+                ],
+                [
+                    "lastInsertId",
+                    []
+                ],
+                [
+                    "fetchAllKeyValue",
+                    [
+                        "SELECT name, price FROM item ORDER BY id"
+                    ]
+                ]
+            ],
+            "answers": [
+                {
+                    "answer": 1
+                },
+                {
+                    "answer": 1
+                },
+                {
+                    "answer": 1
+                },
+                {
+                    "answer": 0
+                },
+                {
+                    "answer": 2
+                },
+                {
+                    "answer": "3"
+                },
+                {
+                    "answer": {
+                        "mug": 7,
+                        "cap": 8
+                    }
+                }
+            ]
+        },
+        {
+            "name": "transactions",
+            "calls": [
+                [
+                    "isTransactionActive",
+                    []
+                ],
+                [
+                    "beginTransaction",
+                    []
+                ],
+                [
+                    "isTransactionActive",
+                    []
+                ],
+                [
+                    "beginTransaction",
+                    []
+                ],
+                [
+                    "getTransactionNestingLevel",
+                    []
+                ],
+                [
+                    "commit",
+                    []
+                ],
+                [
+                    "isRollbackOnly",
+                    []
+                ],
+                [
+                    "setRollbackOnly",
+                    []
+                ],
+                [
+                    "isRollbackOnly",
+                    []
+                ],
+                [
+                    "executeStatement",
+                    [
+                        "DELETE FROM item"
+                    ]
+                ],
+                [
+                    "rollBack",
+                    []
+                ],
+                [
+                    "fetchOne",
+                    [
+                        "SELECT COUNT(*) FROM item"
+                    ]
+                ],
+                [
+                    "isTransactionActive",
+                    []
+                ]
+            ],
+            "answers": [
+                {
+                    "answer": false
+                },
+                {
+                    "answer": null
+                },
+                {
+                    "answer": true
+                },
+                {
+                    "answer": null
+                },
+                {
+                    "answer": 2
+                },
+                {
+                    "answer": null
+                },
+                {
+                    "answer": false
+                },
+                {
+                    "answer": null
+                },
+                {
+                    "answer": true
+                },
+                {
+                    "answer": 3
+                },
+                {
+                    "answer": null
+                },
+                {
+                    "answer": 3
+                },
+                {
+                    "answer": false
+                }
+            ]
+        },
+        {
+            "name": "no transaction",
+            "calls": [
+                [
+                    "commit",
+                    []
+                ],
+                [
+                    "rollBack",
+                    []
+                ],
+                [
+                    "setRollbackOnly",
+                    []
+                ]
+            ],
+            "answers": [
+                {
+                    "thrown": [
+                        "Doctrine\\DBAL\\Exception\\NoActiveTransaction",
+                        "There is no active transaction."
+                    ]
+                },
+                {
+                    "thrown": [
+                        "Doctrine\\DBAL\\Exception\\NoActiveTransaction",
+                        "There is no active transaction."
+                    ]
+                },
+                {
+                    "thrown": [
+                        "Doctrine\\DBAL\\Exception\\NoActiveTransaction",
+                        "There is no active transaction."
+                    ]
+                }
+            ]
+        },
+        {
+            "name": "savepoints",
+            "calls": [
+                [
+                    "beginTransaction",
+                    []
+                ],
+                [
+                    "createSavepoint",
+                    [
+                        "one"
+                    ]
+                ],
+                [
+                    "executeStatement",
+                    [
+                        "DELETE FROM item"
+                    ]
+                ],
+                [
+                    "rollbackSavepoint",
+                    [
+                        "one"
+                    ]
+                ],
+                [
+                    "releaseSavepoint",
+                    [
+                        "one"
+                    ]
+                ],
+                [
+                    "commit",
+                    []
+                ],
+                [
+                    "fetchOne",
+                    [
+                        "SELECT COUNT(*) FROM item"
+                    ]
+                ]
+            ],
+            "answers": [
+                {
+                    "answer": null
+                },
+                {
+                    "answer": null
+                },
+                {
+                    "answer": 3
+                },
+                {
+                    "answer": null
+                },
+                {
+                    "answer": null
+                },
+                {
+                    "answer": null
+                },
+                {
+                    "answer": 3
+                }
+            ]
+        },
+        {
+            "name": "the connection",
+            "calls": [
+                [
+                    "isConnected",
+                    []
+                ],
+                [
+                    "close",
+                    []
+                ],
+                [
+                    "isConnected",
+                    []
+                ],
+                [
+                    "isAutoCommit",
+                    []
+                ],
+                [
+                    "getDatabase",
+                    []
+                ]
+            ],
+            "answers": [
+                {
+                    "answer": true
+                },
+                {
+                    "answer": null
+                },
+                {
+                    "answer": false
+                },
+                {
+                    "answer": true
+                },
+                {
+                    "answer": "main"
+                }
+            ]
+        },
+        {
+            "name": "texts and values",
+            "calls": [
+                [
+                    "quote",
+                    [
+                        "it's"
+                    ]
+                ],
+                [
+                    "quoteSingleIdentifier",
+                    [
+                        "order"
+                    ]
+                ],
+                [
+                    "convertToDatabaseValue",
+                    [
+                        {
+                            "a": 1
+                        },
+                        "json"
+                    ]
+                ],
+                [
+                    "convertToPHPValue",
+                    [
+                        "{\"a\":1}",
+                        "json"
+                    ]
+                ],
+                [
+                    "convertToPHPValue",
+                    [
+                        "5",
+                        "integer"
+                    ]
+                ]
+            ],
+            "answers": [
+                {
+                    "answer": "'it''s'"
+                },
+                {
+                    "answer": "\"order\""
+                },
+                {
+                    "answer": "{\"a\":1}"
+                },
+                {
+                    "answer": {
+                        "a": 1
+                    }
+                },
+                {
+                    "answer": 5
+                }
+            ]
+        },
+        {
+            "name": "a wrong query",
+            "calls": [
+                [
+                    "fetchOne",
+                    [
+                        "SELECT missing FROM item"
+                    ]
+                ],
+                [
+                    "executeStatement",
+                    [
+                        "INSERT INTO item (id, name) VALUES (1, 'twice')"
+                    ]
+                ]
+            ],
+            "answers": [
+                {
+                    "thrown": [
+                        "Doctrine\\DBAL\\Exception\\DriverException",
+                        "An exception occurred while executing a query: SQLSTATE[HY000]: General error: 1 no such column: missing"
+                    ]
+                },
+                {
+                    "thrown": [
+                        "Doctrine\\DBAL\\Exception\\UniqueConstraintViolationException",
+                        "An exception occurred while executing a query: SQLSTATE[23000]: Integrity constraint violation: 19 UNIQUE constraint failed: item.id"
+                    ]
+                }
+            ]
+        }
+    ]
+}

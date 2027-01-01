@@ -14,7 +14,7 @@
 # upstream/oracle-vendor-messenger/, and the functional target
 # oracle/functional/composer.json, in upstream/oracle-vendor-functional/.
 #
-# Targets: configuration, extension, functional, kernel, mappings-pass, messenger, orm-fixtures, second-level-cache
+# Targets: configuration, connection-methods, extension, functional, kernel, mappings-pass, messenger, orm-fixtures, second-level-cache
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
@@ -62,6 +62,7 @@ fi
 install
 case "$target" in
     configuration) record configuration configuration.json ;;
+    connection-methods) record connection_methods connection_methods.json ;;
     functional) record functional functional.json ;;
     extension) record extension extension.json ;;
     kernel) record kernel kernel.json ;;
