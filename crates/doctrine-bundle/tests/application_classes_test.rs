@@ -14,16 +14,21 @@
 
 use std::any::Any;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use php2rs_compatibility_tools::value::{PhpArray, Value};
 use php2rs_doctrine_doctrinebundle::repository::{
     ContainerRepositoryFactory, SERVICE_ENTITY_REPOSITORY_INTERFACE,
 };
 use php2rs_doctrine_doctrinebundle::services::classes::declare_class;
-use php2rs_doctrine_doctrinebundle::services::orm::{AttachEntityListeners, ListenerObject};
+use php2rs_doctrine_doctrinebundle::services::orm::{
+    AttachEntityListeners, ListenerObject, listener_of,
+};
 use php2rs_doctrine_doctrinebundle::services::register_classes;
+use php2rs_doctrine_event_manager::EmptyEventArgs;
 use php2rs_doctrine_orm::entity_manager_interface::EntityManagerInterface;
 use php2rs_doctrine_orm::mapping::ClassMetadata;
+use php2rs_doctrine_orm::object::{construct, method, register_method};
 use php2rs_doctrine_orm::repository::RepositoryFactory;
 use php2rs_doctrine_persistence::php_reflection::{self, ReflectionClass};
 use symfony_dependency_injection::class_metadata::{
@@ -222,4 +227,34 @@ fn a_declared_class_reflects_as_the_container_class() {
     registry.add_class(ClassReflection::class(CLASS));
     assert!(declare_class(&registry, CLASS));
     assert!(php_reflection::method_exists(CLASS, "run"));
+}
+
+/// A listener service of the application: an object of its own class, not
+/// one of this crate. Doctrine calls the method with the name of the event.
+#[test]
+fn an_object_of_the_application_is_an_event_listener() {
+    const LISTENER: &str = "App\\Listener\\ClearListener";
+    let mut registry = ClassRegistry::new();
+    registry
+        .add_class(ClassReflection::class(LISTENER).with_method(MethodMetadata::public("onClear")));
+    assert!(declare_class(&registry, LISTENER));
+    let calls = Arc::new(AtomicUsize::new(0));
+    let counted = Arc::clone(&calls);
+    register_method(
+        LISTENER,
+        "onClear",
+        method(move |_, _| {
+            counted.fetch_add(1, Ordering::SeqCst);
+            Ok(Value::Null)
+        }),
+    );
+
+    let service = Value::Object(construct(LISTENER, &[]).unwrap());
+    let listener = listener_of(&service).unwrap();
+    listener.call("onClear", &EmptyEventArgs).unwrap();
+
+    assert_eq!(
+        (listener.class(), calls.load(Ordering::SeqCst)),
+        (LISTENER, 1)
+    );
 }
