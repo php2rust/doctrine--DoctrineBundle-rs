@@ -34,7 +34,9 @@ use php2rs_doctrine_event_manager::{
 };
 use php2rs_doctrine_orm::cache::logging::{CacheLogger, CacheLoggerChain};
 use php2rs_doctrine_orm::cache::pool::{ArrayAdapter, CacheItemPool};
-use php2rs_doctrine_orm::cache::{CacheConfiguration, CacheFactory, Region, RegionsConfiguration};
+use php2rs_doctrine_orm::cache::{
+    CacheConfiguration, CacheFactory, Region, RegionsConfiguration, SymfonyPool,
+};
 use php2rs_doctrine_orm::configuration::Configuration;
 use php2rs_doctrine_orm::entity_manager::EntityManager;
 use php2rs_doctrine_orm::entity_manager_interface::EntityManagerInterface;
@@ -57,6 +59,7 @@ use php2rs_doctrine_persistence::mapping::driver::{
     ClassLocator, ClassNames, FileDriver, FileDriverLocator, FileLocator, MappingDriver,
     MappingDriverObject, PHPDriver, StaticPHPDriver, StaticPHPDriverPaths, SymfonyFileLocator,
 };
+use symfony_cache::dependency_injection::pool_of;
 use symfony_dependency_injection::class_metadata::{ClassRegistry, GhostInitializer};
 use symfony_dependency_injection::exception::to_thrown;
 use symfony_dependency_injection::service_locator::ServiceLocator;
@@ -800,10 +803,15 @@ fn cache(args: &[Value], method: &str) -> Result<Arc<dyn CacheItemPool>, Thrown>
 }
 
 /// The ORM pool of a PSR-6 cache service, whose class
-/// [`pool_class()`] tells afterwards.
+/// [`pool_class()`] tells afterwards. A pool of symfony/cache that keeps
+/// its items outside the process gets the serialized values of PHP.
 pub fn cache_pool(value: &Value) -> Option<Arc<dyn CacheItemPool>> {
-    let pool =
-        ServiceObject::<dyn CacheItemPool>::of(value).or_else(|| symfony_array_pool(value))?;
+    let pool = ServiceObject::<dyn CacheItemPool>::of(value)
+        .or_else(|| symfony_array_pool(value))
+        .or_else(|| {
+            pool_of(value)
+                .map(|adapter| Arc::new(SymfonyPool::new(adapter)) as Arc<dyn CacheItemPool>)
+        })?;
     if let Value::Object(object) = value {
         let mut classes = POOL_CLASSES.lock().unwrap_or_else(super::ignore_poison);
         classes.retain(|(pool, _)| pool.strong_count() > 0);
