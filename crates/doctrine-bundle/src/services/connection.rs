@@ -6,8 +6,8 @@
 //!
 //! Upstream: doctrine/dbal src/Connection.php src/Result.php
 
-use std::fmt;
 use std::sync::{Mutex, PoisonError};
+use std::{fmt, iter, slice, vec};
 
 use php2rs_compatibility_tools::value::{Key, PhpArray, PhpObject, PhpString, Thrown, Value, ops};
 use php2rs_doctrine_dbal::{
@@ -215,7 +215,7 @@ impl Query {
 /// `ArrayParameterType`.
 fn parameter_type(value: &Value) -> Result<Option<WrapperParameterType>, Thrown> {
     let Some(case) = value.as_object() else {
-        let name = text(std::slice::from_ref(value), 0)?;
+        let name = text(slice::from_ref(value), 0)?;
         return Ok((!value.is_null()).then(|| name.as_str().into()));
     };
     let name = case.property(b"name").unwrap_or_default();
@@ -238,7 +238,7 @@ struct ResultObject {
     columns: Vec<PhpString>,
     row_count: i64,
     /// The rows that no method gave until now.
-    rows: Mutex<std::vec::IntoIter<PhpArray>>,
+    rows: Mutex<vec::IntoIter<PhpArray>>,
 }
 
 impl fmt::Debug for ResultObject {
@@ -268,6 +268,10 @@ impl ResultObject {
         })
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the rows stay usable after a panic in another thread, as PHP has no such poisoning"
+    )]
     fn next(&self) -> Option<PhpArray> {
         self.rows
             .lock()
@@ -277,11 +281,11 @@ impl ResultObject {
 
     /// The rows that are left.
     fn rest(&self) -> Vec<PhpArray> {
-        std::iter::from_fn(|| self.next()).collect()
+        iter::from_fn(|| self.next()).collect()
     }
 
     /// A row with the names of the columns.
-    fn named(&self, row: PhpArray) -> Value {
+    fn named(&self, row: &PhpArray) -> Value {
         let mut named = PhpArray::new();
         for (name, value) in self.columns.iter().zip(row.values()) {
             named.insert(Key::from(name.clone()), value.clone());
@@ -327,10 +331,10 @@ impl PhpObject for ResultObject {
         let rest = || self.rest().into_iter();
         Some(Ok(match name.to_ascii_lowercase().as_str() {
             "fetchnumeric" => or_false(self.next().map(Value::from)),
-            "fetchassociative" => or_false(self.next().map(|row| self.named(row))),
+            "fetchassociative" => or_false(self.next().map(|row| self.named(&row))),
             "fetchone" => or_false(self.next().map(|row| Self::first(&row))),
             "fetchallnumeric" => list(rest().map(Value::from)),
-            "fetchallassociative" => list(rest().map(|row| self.named(row))),
+            "fetchallassociative" => list(rest().map(|row| self.named(&row))),
             "fetchfirstcolumn" => list(rest().map(|row| Self::first(&row))),
             "rowcount" => self.row_count.into(),
             "columncount" => i64::try_from(self.columns.len()).unwrap_or(i64::MAX).into(),
