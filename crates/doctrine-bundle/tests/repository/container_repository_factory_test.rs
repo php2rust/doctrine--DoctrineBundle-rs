@@ -19,7 +19,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use php2rs_compatibility_tools::value::object::StdClass;
-use php2rs_compatibility_tools::value::{PhpArray, Thrown, Value};
+use php2rs_compatibility_tools::value::{PhpArray, PhpObject, Thrown, Value};
 use php2rs_doctrine_doctrinebundle::repository::{
     ContainerRepositoryFactory, RepositoryObject, SERVICE_ENTITY_REPOSITORY_INTERFACE,
 };
@@ -172,6 +172,36 @@ fn testServiceRepositoriesMustExtendObjectRepository() {
         factory.get_repository(&em, "Foo\\CoolEntity"),
         "The service \"my_repo\" must extend EntityRepository (e.g. by extending ServiceEntityRepository), \"stdClass\" given.",
     );
+}
+
+/// A service of an application's own class that extends `EntityRepository`.
+#[derive(Debug)]
+struct ApplicationRepository;
+
+impl PhpObject for ApplicationRepository {
+    fn class(&self) -> &'static str {
+        STUB_REPOSITORY
+    }
+
+    fn properties(&self) -> PhpArray {
+        PhpArray::new()
+    }
+
+    fn instance_of(&self, class: &str) -> bool {
+        [STUB_REPOSITORY, ENTITY_REPOSITORY].contains(&class)
+    }
+}
+
+#[test]
+fn a_service_of_the_application_is_the_repository() {
+    let service = Value::new_object(ApplicationRepository);
+    let container = create_container(vec![("my_repo", service.clone())]);
+    let em = create_entity_manager(&[("Foo\\CoolEntity", Some("my_repo"))]);
+
+    let factory = ContainerRepositoryFactory::new(container);
+    let repository = factory.get_repository(&em, "Foo\\CoolEntity").unwrap();
+
+    assert!(repository.get_object().unwrap().identical(&service));
 }
 
 #[test]
