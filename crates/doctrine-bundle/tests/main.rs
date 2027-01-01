@@ -88,6 +88,7 @@ mod services {
     mod cache_pool_test;
     mod configuration_test;
     mod connection_methods_test;
+    mod constraints_test;
     mod expression_language_recorded;
     #[cfg(feature = "messenger")]
     mod messenger_test;
