@@ -36,7 +36,7 @@ use symfony_doctrine_bridge::form::types::entity_type::{self, EntityType};
 use symfony_doctrine_bridge::form::values::ObjectManagerObject;
 use symfony_doctrine_bridge::types::date_point_type::{self, DatePointDbalType};
 use symfony_doctrine_bridge::validator::constraints::{
-    EntityExistsValidator, UniqueEntityValidator,
+    EntityExists, EntityExistsValidator, UniqueEntity, UniqueEntityValidator,
 };
 use symfony_doctrine_bridge::validator::{DoctrineInitializer, DoctrineLoader};
 use symfony_form::dependency_injection::services::{
@@ -265,6 +265,8 @@ pub fn register_classes(registry: &mut ClassRegistry) {
             ConsoleEntityValueResolver::new(registry, evaluator, defaults, type_aliases),
         ))
     });
+    EntityExists::register();
+    UniqueEntity::register();
     add(registry, EntityExistsValidator::CLASS, |arguments| {
         let registry = required(
             arguments,
