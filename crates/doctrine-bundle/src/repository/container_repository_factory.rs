@@ -175,12 +175,25 @@ impl RepositoryFactory for ContainerRepositoryFactory {
                     .get(custom_repository_name.as_bytes())
                     .map_err(|e| thrown(&*e))?;
 
-                return repository_of(&repository).unwrap_or_else(|| {
+                if let Some(repository) = repository_of(&repository) {
+                    return repository;
+                }
+                // An object of the application's own class.
+                let is_repository = repository
+                    .as_object()
+                    .is_some_and(|object| object.instance_of(ENTITY_REPOSITORY));
+                return if is_repository {
+                    Ok(Arc::new(EntityRepository::with_object(
+                        entity_manager,
+                        metadata,
+                        repository,
+                    )))
+                } else {
                     Err(runtime_exception(format!(
                         "The service \"{repository_service_id}\" must extend EntityRepository (e.g. by extending ServiceEntityRepository), \"{}\" given.",
                         repository.debug_type()
                     )))
-                });
+                };
             }
 
             self.autoload(&custom_repository_name);

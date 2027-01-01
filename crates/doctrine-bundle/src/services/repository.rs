@@ -105,6 +105,9 @@ fn repository_object(bridged: &Value) -> Result<Option<Value>, Thrown> {
         return Ok(None);
     };
     let repository = manager.get_repository(&entity)?;
+    if let Some(object) = repository.get_object() {
+        return Ok(Some(object.clone()));
+    }
     Ok(Some(Value::new_object(RepositoryObject {
         class: repository.get_repository_class().to_owned(),
         repository: Repository::Orm(repository, bridged.clone()),
