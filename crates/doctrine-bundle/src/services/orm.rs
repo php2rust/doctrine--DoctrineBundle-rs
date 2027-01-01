@@ -619,6 +619,30 @@ pub const CONFIGURATION_METHODS: &[Method<Configuration>] = &[
         config.add_filter(&string(&arg(args, 0)), &string(&arg(args, 1)));
         Ok(Value::Null)
     }),
+    ("addCustomStringFunction", |config, args| {
+        config.add_custom_string_function(&string(&arg(args, 0)), &string(&arg(args, 1)));
+        Ok(Value::Null)
+    }),
+    ("addCustomNumericFunction", |config, args| {
+        config.add_custom_numeric_function(&string(&arg(args, 0)), &string(&arg(args, 1)));
+        Ok(Value::Null)
+    }),
+    ("addCustomDatetimeFunction", |config, args| {
+        config.add_custom_datetime_function(&string(&arg(args, 0)), &string(&arg(args, 1)));
+        Ok(Value::Null)
+    }),
+    ("addCustomHydrationMode", |config, args| {
+        config.add_custom_hydration_mode(&string(&arg(args, 0)), &string(&arg(args, 1)));
+        Ok(Value::Null)
+    }),
+    ("setEagerFetchBatchSize", |config, args| {
+        config.set_eager_fetch_batch_size(to_int(&arg(args, 0)));
+        Ok(Value::Null)
+    }),
+    ("setUseSchemaEditorApi", |config, args| {
+        config.set_use_schema_editor_api(arg(args, 0).is_truthy());
+        Ok(Value::Null)
+    }),
     ("setSecondLevelCacheEnabled", |config, args| {
         config.set_second_level_cache_enabled(arg(args, 0).is_truthy());
         Ok(Value::Null)

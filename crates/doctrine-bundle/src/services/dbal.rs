@@ -580,6 +580,11 @@ pub type ConfigurationService = Mutex<Configuration>;
 
 /// The `Doctrine\DBAL\Configuration` methods the container calls.
 pub const CONFIGURATION_METHODS: &[Method<ConfigurationService>] = &[
+    ("setAutoCommit", |config, args| {
+        let auto_commit = args.first().is_some_and(Value::is_truthy);
+        lock(config).set_auto_commit(auto_commit);
+        Ok(Value::Null)
+    }),
     ("setSchemaManagerFactory", |config, args| {
         let factory = args
             .first()
