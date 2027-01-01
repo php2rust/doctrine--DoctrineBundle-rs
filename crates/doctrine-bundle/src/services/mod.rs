@@ -20,6 +20,7 @@
 pub mod bridge;
 pub mod cache_warmer;
 pub mod classes;
+pub mod connection;
 pub mod dbal;
 pub mod expression_language;
 #[cfg(feature = "messenger")]
@@ -904,7 +905,7 @@ const CONNECTION_FACTORY_METHODS: &[object::Method<ConnectionFactory>] = &[(
                 "Doctrine\\DBAL\\Driver\\Connection",
             ],
             Arc::new(connection),
-            dbal::CONNECTION_METHODS,
+            connection::CONNECTION_METHODS,
         ))
     },
 )];

@@ -66,13 +66,6 @@ pub type ConnectionService = Connection;
 /// `Doctrine\DBAL\Connection`.
 pub const CONNECTION: &str = "Doctrine\\DBAL\\Connection";
 
-/// `Connection::close()`, which the container calls when it shuts down
-/// (the `kernel.reset` tag).
-pub const CONNECTION_METHODS: &[Method<ConnectionService>] = &[("close", |connection, _| {
-    connection.close();
-    Ok(Value::Null)
-})];
-
 /// `ConnectionFactory::DEFAULT_SCHEME_MAP`.
 pub const DEFAULT_SCHEME_MAP: [(&str, &str); 9] = [
     ("db2", "ibm_db2"),
