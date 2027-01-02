@@ -29,9 +29,12 @@ use php2rs_compatibility_tools::value::ops::to_int;
 use php2rs_compatibility_tools::value::{Object, PhpArray, PhpObject, Thrown, Value};
 use php2rs_doctrine_orm::entity_manager_interface::entity_manager_of;
 use php2rs_doctrine_orm::entity_repository::EntityRepository;
+use php2rs_doctrine_orm::object::{Call, find_method};
 use php2rs_doctrine_orm::run_now::run_now;
 use php2rs_doctrine_persistence::{ObjectManager, ObjectRepository};
-use symfony_doctrine_bridge::form::values::{EntityRepositoryObject, ObjectRepositoryObject};
+use symfony_doctrine_bridge::form::values::{
+    EntityRepositoryObject, ObjectManagerObject, ObjectRepositoryObject,
+};
 
 /// The methods of `ObjectRepository`.
 const FINDERS: [&str; 5] = ["find", "findAll", "findBy", "findOneBy", "getClassName"];
@@ -69,10 +72,19 @@ pub(super) fn with_repository(values: &PhpArray) -> Result<PhpArray, Thrown> {
 }
 
 /// `$manager->getRepository($class)` as the PHP object that code calls.
+///
+/// An application with repositories as PHP objects registers its own
+/// `getRepository()` for the class of the entity manager.
 pub(super) fn repository_value(
     manager: &Arc<dyn ObjectManager>,
     class: &str,
 ) -> Result<Value, Thrown> {
+    let object = ObjectManagerObject::value(manager);
+    if let Some(object) = object.as_object()
+        && let Some(body) = find_method(object.class(), "getRepository")
+    {
+        return body(object, Call::with(&[class.into()]));
+    }
     let bridged = match entity_manager_of(Arc::clone(manager)) {
         Some(entity_manager) => EntityRepositoryObject::value(entity_manager, class),
         None => ObjectRepositoryObject::value(manager.get_repository(class)?),

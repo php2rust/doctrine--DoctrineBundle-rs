@@ -12,13 +12,16 @@
 use std::sync::Arc;
 use std::{fs, slice};
 
+use php2rs_compatibility_tools::value::ops::to_string;
 use php2rs_compatibility_tools::value::{PhpArray, Thrown, Value, php_array};
 use php2rs_doctrine_doctrinebundle::services::dbal::ConnectionService;
 use php2rs_doctrine_doctrinebundle::services::object::ServiceObject;
+use php2rs_doctrine_orm::entity_manager_interface::entity_manager_of;
+use php2rs_doctrine_orm::object::{method, register_method};
 use rstest::rstest;
 use symfony_console::tester::command_tester::{CommandTester, ExecuteOptions};
 use symfony_dependency_injection::kernel::KernelInterface as _;
-use symfony_doctrine_bridge::form::values::ObjectManagerObject;
+use symfony_doctrine_bridge::form::values::{EntityRepositoryObject, ObjectManagerObject};
 use symfony_framework_bundle::console::Application;
 
 use crate::test_kernel::{TestKernel, get};
@@ -125,4 +128,33 @@ fn the_registry_refuses_an_unknown_name(#[case] method: &str, #[case] message: &
 
     assert_eq!("InvalidArgumentException", error.class);
     assert_eq!(message, error.message.to_string_lossy());
+}
+
+/// An application that has its repositories as PHP objects registers
+/// `getRepository()` of the entity manager, and the registry uses it.
+#[test]
+fn the_registry_calls_the_get_repository_of_the_application() {
+    const OWN: &str = "App\\Entity\\WithOwnRepository";
+    // All tests share the method, so the other classes keep their repository.
+    register_method(
+        "Doctrine\\ORM\\EntityManager",
+        "getRepository",
+        method(|this, call| {
+            let class = &call.arguments[0];
+            if *class == Value::from(OWN) {
+                return Ok("the repository of the application".into());
+            }
+            let manager = ObjectManagerObject::manager_of(&Value::Object(Arc::clone(this)));
+            let manager = entity_manager_of(manager.unwrap()).unwrap();
+            let class = to_string(class).unwrap();
+            let class = str::from_utf8(class.as_bytes()).unwrap();
+            Ok(EntityRepositoryObject::value(manager, class))
+        }),
+    );
+    let kernel = TestKernel::new().boot();
+    let registry = get(&kernel.get_container().unwrap(), "doctrine");
+
+    let repository = call(&registry, "getRepository", &[OWN.into()]).unwrap();
+
+    assert_eq!(Value::from("the repository of the application"), repository);
 }
