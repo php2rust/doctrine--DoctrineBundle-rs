@@ -80,7 +80,7 @@ use symfony_dependency_injection::InvalidBehavior;
 use symfony_dependency_injection::class_metadata::{
     ClassMetadata, ClassRegistry, current_class_registry,
 };
-use symfony_dependency_injection::container_builder::container_of;
+use symfony_dependency_injection::container_builder::container_handle_of;
 use symfony_dependency_injection::exception::{Error, ErrorKind, Result};
 use symfony_dependency_injection::logger_object::logger_of;
 use symfony_dependency_injection::service_locator::ServiceLocator;
@@ -105,10 +105,10 @@ use self::dbal::{
 pub use self::object::ServiceObject;
 use self::object::SharedMethods;
 use self::orm::{
-    AttachEntityListeners, DriverObject, ListenerObject, ManagerConfigurator, listener_of,
+    AttachEntityListeners, DriverObject, ListenerObject, ManagerConfigurator, listener_of_service,
 };
 use self::query_builder::SharedConnection;
-use self::registry::{Registry, RegistryService};
+use self::registry::{Registry, RegistryContainer, RegistryService};
 use crate::command::{
     CreateDatabaseDoctrineCommand, DropDatabaseDoctrineCommand, create_database_doctrine_command,
     drop_database_doctrine_command,
@@ -621,7 +621,7 @@ fn register_dbal(registry: &mut ClassRegistry) {
             0,
             "container",
             "Symfony\\Component\\DependencyInjection\\Container",
-            container_of,
+            RegistryContainer::of,
         )?;
         let connections = string_map(&array(arguments, registry::CLASS, 1, "connections")?);
         let managers = string_map(&array(arguments, registry::CLASS, 2, "entityManagers")?);
@@ -643,7 +643,7 @@ fn register_dbal(registry: &mut ClassRegistry) {
         };
         let decorated = string_map(&array(arguments, registry::CLASS, 6, "decoratedManagers")?);
         let registry = Registry::new(
-            container,
+            RegistryContainer::clone(&container),
             connections,
             managers,
             &default_connection,
@@ -1410,7 +1410,7 @@ fn listener_container(container: &Value, class: &str) -> Result<GetService> {
                 .map_err(|e| Box::new(Thrown::new(e.class(), e.message(), 0)) as ListenerError)
         }));
     }
-    if let Some(container) = container_of(container) {
+    if let Some(container) = container_handle_of(container) {
         return Ok(Arc::new(move |id: &str| {
             container
                 .get(id, InvalidBehavior::Exception)
@@ -1471,8 +1471,9 @@ fn register_listeners(registry: &mut ClassRegistry) {
             }
         }
         let locate = move |id: &str| -> StdResult<Arc<dyn EventListener>, ListenerError> {
-            let value = locator(id)?;
-            listener_of(&value).ok_or_else(|| {
+            let (locator, service) = (Arc::clone(&locator), id.to_owned());
+            let (listener, value) = listener_of_service(move || locator(&service))?;
+            listener.ok_or_else(|| {
                 Box::new(Thrown::new(
                     "TypeError",
                     format!(
@@ -1524,7 +1525,7 @@ fn register_listeners(registry: &mut ClassRegistry) {
             1,
             "container",
             "Symfony\\Component\\DependencyInjection\\ContainerInterface",
-            container_of,
+            container_handle_of,
         )?;
         let listener: Arc<dyn EventSubscriber> =
             Arc::new(IdleConnectionListener::new(expiries, container));

@@ -13,8 +13,8 @@
 )]
 
 use std::any::Any;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 
 use php2rs_compatibility_tools::value::{PhpArray, Value};
 use php2rs_doctrine_doctrinebundle::repository::{
@@ -22,7 +22,7 @@ use php2rs_doctrine_doctrinebundle::repository::{
 };
 use php2rs_doctrine_doctrinebundle::services::classes::declare_class;
 use php2rs_doctrine_doctrinebundle::services::orm::{
-    AttachEntityListeners, ListenerObject, listener_of,
+    AttachEntityListeners, ListenerObject, listener_of, listener_of_service,
 };
 use php2rs_doctrine_doctrinebundle::services::register_classes;
 use php2rs_doctrine_event_manager::EmptyEventArgs;
@@ -257,4 +257,58 @@ fn an_object_of_the_application_is_an_event_listener() {
         (listener.class(), calls.load(Ordering::SeqCst)),
         (LISTENER, 1)
     );
+}
+
+/// A listener service of class `class` whose `onClear()` counts.
+fn counting_service(class: &'static str, calls: &Arc<AtomicUsize>) -> Value {
+    let mut registry = ClassRegistry::new();
+    registry
+        .add_class(ClassReflection::class(class).with_method(MethodMetadata::public("onClear")));
+    declare_class(&registry, class);
+    let counted = Arc::clone(calls);
+    register_method(
+        class,
+        "onClear",
+        method(move |_, _| {
+            counted.fetch_add(1, Ordering::SeqCst);
+            Ok(Value::Null)
+        }),
+    );
+    Value::Object(construct(class, &[]).unwrap())
+}
+
+/// A listener often holds a repository, which holds the entity manager,
+/// which holds the event manager: the container keeps the listener.
+#[test]
+fn a_listener_service_belongs_to_its_container() {
+    let calls = Arc::new(AtomicUsize::new(0));
+    let service = counting_service("App\\Listener\\KeptListener", &calls);
+    let container = Arc::new(Mutex::new(service.clone()));
+    let services = Arc::clone(&container);
+    let listener = listener_of_service(move || Ok(services.lock().unwrap().clone()))
+        .unwrap()
+        .0
+        .unwrap();
+    let kept = Arc::downgrade(service.as_object().unwrap());
+    drop(service);
+    assert_eq!(kept.strong_count(), 1);
+
+    // The container makes it again: the listener asks for it.
+    *container.lock().unwrap() = Value::Object(construct(listener.class(), &[]).unwrap());
+    assert_eq!(kept.strong_count(), 0);
+    listener.call("onClear", &EmptyEventArgs).unwrap();
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn a_service_that_no_container_keeps_belongs_to_its_listener() {
+    let calls = Arc::new(AtomicUsize::new(0));
+    let service = counting_service("App\\Listener\\OwnListener", &calls);
+    let made = Mutex::new(Some(service));
+    let listener = listener_of_service(move || Ok(made.lock().unwrap().take().unwrap()))
+        .unwrap()
+        .0
+        .unwrap();
+    listener.call("onClear", &EmptyEventArgs).unwrap();
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
 }

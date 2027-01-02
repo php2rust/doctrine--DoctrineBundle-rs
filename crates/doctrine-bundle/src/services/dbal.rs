@@ -48,7 +48,7 @@ use php2rs_doctrine_dbal::{
     StaticServerVersionProvider, is_connection_class, new_connection,
 };
 use php2rs_doctrine_orm::run_now::run_now;
-use symfony_dependency_injection::container_interface::{ContainerProtected, InvalidBehavior};
+use symfony_dependency_injection::container_interface::{ContainerInterface, InvalidBehavior};
 use symfony_dependency_injection::service_locator::ServiceLocator;
 use symfony_event_dispatcher::{
     Callable, EventDispatcherInterface, EventObject, EventSubscriber, Subscription, UndefinedMethod,
@@ -770,7 +770,7 @@ impl Driver for IdleConnectionDriver {
 /// `Symfony\Bridge\Doctrine\Middleware\IdleConnection\Listener`.
 pub struct IdleConnectionListener {
     connection_expiries: Arc<ConnectionExpiries>,
-    container: Arc<dyn ContainerProtected>,
+    container: Arc<dyn ContainerInterface>,
 }
 
 impl fmt::Debug for IdleConnectionListener {
@@ -788,7 +788,7 @@ impl IdleConnectionListener {
     /// `new Listener($connectionExpiries, $container)`.
     pub fn new(
         connection_expiries: Arc<ConnectionExpiries>,
-        container: Arc<dyn ContainerProtected>,
+        container: Arc<dyn ContainerInterface>,
     ) -> Self {
         Self {
             connection_expiries,

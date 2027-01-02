@@ -15,8 +15,10 @@ use std::sync::Arc;
 use php2rs_compatibility_tools::value::{Thrown, Value};
 use psr_container::{ContainerInterface, Throwable};
 use symfony_dependency_injection::Error;
-use symfony_dependency_injection::container_builder::container_of;
-use symfony_dependency_injection::container_interface::{ContainerProtected, InvalidBehavior};
+use symfony_dependency_injection::container_builder::container_handle_of;
+use symfony_dependency_injection::container_interface::{
+    ContainerInterface as Container, InvalidBehavior,
+};
 use symfony_dependency_injection::service_locator::ServiceLocator;
 use symfony_http_kernel::services::arc_of;
 
@@ -32,7 +34,7 @@ pub fn thrown(e: &(dyn StdError + Send + Sync + 'static)) -> Thrown {
 }
 
 /// A `Container` as PSR-11's container.
-struct Psr(Arc<dyn ContainerProtected>);
+struct Psr(Arc<dyn Container>);
 
 impl ContainerInterface for Psr {
     fn get(&self, id: &[u8]) -> Result<Value, Throwable> {
@@ -53,5 +55,6 @@ pub fn psr_container_of(value: &Value) -> Option<Arc<dyn ContainerInterface>> {
     if let Some(locator) = arc_of::<ServiceLocator>(value) {
         return Some(locator);
     }
-    container_of(value).map(|container| Arc::new(Psr(container)) as Arc<dyn ContainerInterface>)
+    container_handle_of(value)
+        .map(|container| Arc::new(Psr(container)) as Arc<dyn ContainerInterface>)
 }

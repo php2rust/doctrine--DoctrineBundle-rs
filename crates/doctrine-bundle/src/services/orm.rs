@@ -917,6 +917,68 @@ impl EventListener for ApplicationListener {
     }
 }
 
+/// A listener that is a service of the application, made by its container.
+/// Such a listener often holds a repository, whose entity manager holds the
+/// event manager: a ring that PHP's cycle collector frees. So the container
+/// keeps the service, and this asks for it again when it is gone.
+struct ServiceListener {
+    service: Weak<dyn PhpObject>,
+    class: String,
+    invokable: bool,
+    get: Box<dyn Fn() -> Result<Value, ListenerError> + Send + Sync>,
+}
+
+impl EventListener for ServiceListener {
+    fn call(&self, event_name: &str, event_args: &dyn EventArgs) -> Result<(), ListenerError> {
+        let service = match self.service.upgrade() {
+            Some(service) => Value::Object(service),
+            None => (self.get)()?,
+        };
+        listener_of(&service)
+            .ok_or_else(|| {
+                php2rs_doctrine_event_manager::undefined_method(&self.class, event_name)
+            })?
+            .call(event_name, event_args)
+    }
+
+    fn class(&self) -> &str {
+        &self.class
+    }
+
+    fn is_invokable(&self) -> bool {
+        self.invokable
+    }
+}
+
+/// The listener of the service that `get` takes from a container, or
+/// `None` with the service when it is no listener.
+///
+/// # Errors
+///
+/// What `get` throws.
+pub fn listener_of_service(
+    get: impl Fn() -> Result<Value, ListenerError> + Send + Sync + 'static,
+) -> Result<(Option<Arc<dyn EventListener>>, Value), ListenerError> {
+    let value = get()?;
+    // A service that the container does not keep belongs to its listener.
+    let kept = value
+        .as_object()
+        .filter(|object| Arc::strong_count(object) > 1);
+    let Some(listener) = listener_of(&value) else {
+        return Ok((None, value));
+    };
+    let listener = match kept {
+        Some(object) => Arc::new(ServiceListener {
+            service: Arc::downgrade(object),
+            class: listener.class().to_owned(),
+            invokable: listener.is_invokable(),
+            get: Box::new(get),
+        }),
+        None => listener,
+    };
+    Ok((Some(listener), value))
+}
+
 /// The listener of a service: a [`ListenerObject`], or an object whose class
 /// is declared with the bodies of its methods
 /// ([`register_method`](php2rs_doctrine_orm::object::register_method)).

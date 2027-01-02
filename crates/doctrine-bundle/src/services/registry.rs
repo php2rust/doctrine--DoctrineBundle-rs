@@ -42,6 +42,7 @@ use php2rs_doctrine_persistence::{
     AbstractManagerRegistry, ConnectionRegistry, ManagerRegistry as ManagerRegistryInterface,
     ManagerRegistryState, Managers, ObjectManager, ObjectRepository, Service, php_reflection,
 };
+use symfony_dependency_injection::container_builder::ServiceContainer;
 use symfony_dependency_injection::container_interface::{ContainerProtected, InvalidBehavior};
 use symfony_dependency_injection::service_locator::ServiceLocator;
 use symfony_dependency_injection::service_object::{
@@ -75,16 +76,61 @@ pub const INTERFACES: &[&str] = &[
     "Symfony\\Contracts\\Service\\ResetInterface",
 ];
 
+/// `$container` of the registry. The registry is a service of the container
+/// it holds, so it holds it as a service does: else neither is ever freed.
+#[derive(Clone)]
+pub enum RegistryContainer {
+    /// A container that the caller gives.
+    Given(Arc<dyn ContainerProtected>),
+    /// The container that made the registry.
+    Service(ServiceContainer),
+}
+
+impl RegistryContainer {
+    /// The container a `service_container` value is.
+    pub fn of(value: &Value) -> Option<Arc<Self>> {
+        ServiceContainer::from_value(value).map(|container| Arc::new(Self::Service(container)))
+    }
+
+    fn container(&self) -> Result<Arc<dyn ContainerProtected>, Thrown> {
+        match self {
+            Self::Given(container) => Ok(Arc::clone(container)),
+            Self::Service(container) => container.upgrade().ok_or_else(|| {
+                Thrown::new(
+                    "LogicException",
+                    "The container of the Doctrine registry is gone.",
+                    0,
+                )
+            }),
+        }
+    }
+
+    /// `$this->container->get($id)`
+    fn get(&self, id: &str) -> Result<Value, Thrown> {
+        self.container()?
+            .get(id, InvalidBehavior::Exception)
+            .map(Option::unwrap_or_default)
+            .map_err(|e| Thrown::new(e.class(), e.message(), e.code()))
+    }
+
+    fn initialized(&self, id: &str) -> bool {
+        self.container()
+            .is_ok_and(|container| container.initialized(id))
+    }
+}
+
+impl<C: ContainerProtected + 'static> From<Arc<C>> for RegistryContainer {
+    fn from(container: Arc<C>) -> Self {
+        Self::Given(container)
+    }
+}
+
 /// The container, as the registry reads it.
-struct Container(Arc<dyn ContainerProtected>);
+struct Container(RegistryContainer);
 
 impl ManagerContainer for Container {
     fn get(&self, id: &str) -> Result<Service, Thrown> {
-        let value = self
-            .0
-            .get(id, InvalidBehavior::Exception)
-            .map_err(|e| Thrown::new(e.class(), e.message(), e.code()))?
-            .unwrap_or_default();
+        let value = self.0.get(id)?;
         // A lazy service that is a proxy gives the real manager; the
         // ORM's lazy ghost is the manager itself.
         let value = initialize_lazy_object(&value)
@@ -114,11 +160,7 @@ impl ManagerContainer for Container {
         // The ORM's entity manager is reset in place as a lazy ghost, as
         // PHP resets the lazy object: the services that hold it (a
         // decorator) keep it.
-        let value = self
-            .0
-            .get(id, InvalidBehavior::Exception)
-            .map_err(|e| Thrown::new(e.class(), e.message(), e.code()))?
-            .unwrap_or_default();
+        let value = self.0.get(id)?;
         if is_uninitialized_lazy_object(&value) {
             return Ok(());
         }
@@ -134,11 +176,12 @@ impl ManagerContainer for Container {
         }
         // A compiled container resets another lazy manager in place;
         // another container builds a new one at the next get().
-        let this = self.0.to_value();
-        if let Some(container) = object::downcast::<DiContainer>(&this) {
-            return reset_container_service(container, id);
+        let container = self.0.container()?;
+        let this = container.to_value();
+        if let Some(compiled) = object::downcast::<DiContainer>(&this) {
+            return reset_container_service(compiled, id);
         }
-        let _ = self.0.set(id, None);
+        let _ = container.set(id, None);
         Ok(())
     }
 }
@@ -146,7 +189,7 @@ impl ManagerContainer for Container {
 /// `class Registry extends ManagerRegistry implements ResetInterface`.
 pub struct Registry {
     base: ManagerRegistry,
-    container: Arc<dyn ContainerProtected>,
+    container: RegistryContainer,
     metadata_drivers: Option<Arc<ServiceLocator>>,
     decorated_managers: Vec<(String, String)>,
 }
@@ -164,7 +207,7 @@ impl Registry {
     /// $defaultConnection, $defaultEntityManager, $metadataDrivers,
     /// $decoratedManagers)`.
     pub fn new(
-        container: Arc<dyn ContainerProtected>,
+        container: impl Into<RegistryContainer>,
         connections: Vec<(String, String)>,
         entity_managers: Vec<(String, String)>,
         default_connection: &str,
@@ -172,6 +215,7 @@ impl Registry {
         metadata_drivers: Option<Arc<ServiceLocator>>,
         decorated_managers: Vec<(String, String)>,
     ) -> Self {
+        let container = container.into();
         let state = ManagerRegistryState::new(
             "ORM",
             connections,
@@ -181,7 +225,7 @@ impl Registry {
             Some(PROXY.to_owned()),
         );
         Self {
-            base: ManagerRegistry::new(state, Arc::new(Container(Arc::clone(&container)))),
+            base: ManagerRegistry::new(state, Arc::new(Container(container.clone()))),
             container,
             metadata_drivers,
             decorated_managers,
@@ -260,13 +304,10 @@ impl Registry {
         if !self.container.initialized(service_id) {
             return Ok(true);
         }
-        let manager = self
-            .container
-            .get(service_id, InvalidBehavior::Exception)
-            .map_err(|e| Thrown::new(e.class(), e.message(), e.code()))?;
-        let Some(manager) = manager else {
+        let manager = self.container.get(service_id)?;
+        if manager.is_null() {
             return Ok(false);
-        };
+        }
         if is_uninitialized_lazy_object(&manager) {
             return Ok(true);
         }
@@ -421,11 +462,7 @@ impl RegistryService {
         let names = self.get_connection_names();
         let id = names.into_iter().find(|(known, _)| *known == name);
         let id = id.map_or_default(|(_, id)| id);
-        self.0
-            .container
-            .get(&id, InvalidBehavior::Exception)
-            .map(Option::unwrap_or_default)
-            .map_err(|e| Thrown::new(e.class(), e.message(), e.code()))
+        self.0.container.get(&id)
     }
 }
 
