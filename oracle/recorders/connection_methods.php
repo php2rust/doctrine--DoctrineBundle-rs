@@ -118,6 +118,74 @@ $cases = [
     ],
 ];
 
+// Chains of calls: each one starts at the connection, and each call goes to
+// what the last one gave. "*" keeps the query builder for the next call, and
+// writes the answer.
+$chains = [
+    'select' => [
+        ['createQueryBuilder', []], ['select', ['i.id', 'i.name']], ['addSelect', ['i.price']], ['from', ['item', 'i']],
+        ['where', ['i.price > :price']], ['andWhere', ['i.id <> :id']], ['orWhere', ["i.name = 'cap'"]],
+        ['setParameter', ['price', 4]], ['setParameter', ['id', 9, 'ParameterType::INTEGER']], ['orderBy', ['i.id', 'DESC']],
+        ['addOrderBy', ['i.name']], ['*getSQL', []], ['*getParameters', []], ['*getParameter', ['price']],
+        ['executeQuery', []], ['*fetchAllAssociative', []],
+    ],
+    'joins' => [
+        ['createQueryBuilder', []], ['select', ['a.id', 'b.name']], ['distinct', []], ['from', ['item', 'a']],
+        ['join', ['a', 'item', 'b', 'b.id = a.id']], ['leftJoin', ['a', 'item', 'c', 'c.id = a.id + 1']],
+        ['setMaxResults', [2]], ['setFirstResult', [1]], ['orderBy', ['a.id']], ['*getMaxResults', []], ['*getFirstResult', []],
+        ['*getSQL', []], ['*fetchAllNumeric', []], ['*fetchAssociative', []], ['*fetchOne', []], ['*fetchFirstColumn', []],
+        ['*fetchAllKeyValue', []], ['*fetchAllAssociativeIndexed', []],
+    ],
+    'groups' => [
+        ['createQueryBuilder', []], ['select', ['name', 'COUNT(*) AS number']], ['from', ['item']], ['groupBy', ['name', 'price']],
+        ['addGroupBy', ['id']], ['having', ['COUNT(*) > 0']], ['andHaving', ['price IS NOT NULL']], ['orHaving', ['id = 3']],
+        ['orderBy', ['id']], ['*getSQL', []], ['*fetchAllNumeric', []], ['resetHaving', []], ['resetGroupBy', []], ['resetOrderBy', []],
+        ['resetWhere', []], ['*getSQL', []],
+    ],
+    'a list of values' => [
+        ['createQueryBuilder', []], ['select', ['name']], ['from', ['item']], ['where', ['id IN (:ids)']],
+        ['setParameter', ['ids', [1, 3], 'ArrayParameterType::INTEGER']], ['orderBy', ['id']], ['*getSQL', []], ['*fetchFirstColumn', []],
+    ],
+    'insert' => [
+        ['createQueryBuilder', []], ['insert', ['item']], ['setValue', ['name', ':name']], ['setValue', ['price', '?']],
+        ['values', [['name' => ':name', 'price' => ':price']]], ['setParameters', [['name' => 'pen', 'price' => 3]]],
+        ['*getSQL', []], ['*executeStatement', []],
+    ],
+    'update' => [
+        ['createQueryBuilder', []], ['update', ['item']], ['set', ['price', ':price']], ['where', ['name = :name']],
+        ['setParameter', ['price', 8]], ['setParameter', ['name', 'mug']], ['*getSQL', []], ['*executeStatement', []],
+    ],
+    'delete' => [
+        ['createQueryBuilder', []], ['delete', ['item']], ['where', ['price IS NULL']], ['*getSQL', []], ['*executeStatement', []],
+    ],
+    'named parameters' => [
+        ['createQueryBuilder', []], ['*createNamedParameter', ['mug']], ['*createNamedParameter', [5, 'ParameterType::INTEGER']],
+        ['*createNamedParameter', ['x', 'ParameterType::STRING', ':own']], ['*createPositionalParameter', ['y']], ['*getParameters', []],
+    ],
+    'expressions' => [
+        ['createExpressionBuilder', []], ['*eq', ['a', 'b']], ['*neq', ['a', 'b']], ['*lt', ['a', 'b']], ['*lte', ['a', 'b']],
+        ['*gt', ['a', 'b']], ['*gte', ['a', 'b']], ['*isNull', ['a']], ['*isNotNull', ['a']], ['*like', ['a', "'x%'"]],
+        ['*notLike', ['a', "'x!%'", "'!'"]], ['*in', ['a', [':b', ':c']]], ['*notIn', ['a', ':b']], ['*literal', ["it's"]],
+        ['*comparison', ['a', '<=>', 'b']], ['*and', ['a = 1', 'b = 2']], ['*or', ['a = 1', 'b = 2', 'c = 3']],
+    ],
+    'a prepared statement' => [
+        ['prepare', ['SELECT name FROM item WHERE id = ?']], ['bindValue!', [1, 2, 'ParameterType::INTEGER']], ['executeQuery', []], ['*fetchOne', []],
+    ],
+    'a prepared statement with names' => [
+        ['prepare', ['UPDATE item SET price = :price WHERE name = :name']], ['bindValue!', ['price', 2]], ['bindValue!', ['name', 'mug']],
+        ['*executeStatement', []],
+    ],
+    'rows one by one' => [
+        ['executeQuery', [$all]], ['*iterateAssociative', []],
+    ],
+    'a wrong query' => [
+        ['createQueryBuilder', []], ['select', ['missing']], ['from', ['item']], ['*fetchOne', []],
+    ],
+    'no table' => [
+        ['createQueryBuilder', []], ['select', []], ['*getSQL', []],
+    ],
+];
+
 function typed(array $arguments): array
 {
     $last = array_key_last($arguments);
@@ -154,4 +222,62 @@ foreach ($cases as $name => $calls) {
     $recorded[] = ['name' => $name, 'calls' => $calls, 'answers' => $answers];
 }
 
-echo json_encode(['set_up' => $setUp, 'cases' => $recorded], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), "\n";
+function shown(mixed $value): mixed
+{
+    return match (true) {
+        $value instanceof Traversable => iterator_to_array($value),
+        $value instanceof Stringable => (string) $value,
+        default => $value,
+    };
+}
+
+$recordedChains = [];
+foreach ($chains as $name => $calls) {
+    $connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+    foreach ($setUp as [$method, $arguments]) {
+        $connection->$method(...$arguments);
+    }
+    $object = $connection;
+    $answers = [];
+    foreach ($calls as [$method, $arguments]) {
+        $types = [
+            'ArrayParameterType::INTEGER' => ArrayParameterType::INTEGER,
+            'ParameterType::INTEGER' => ParameterType::INTEGER,
+            'ParameterType::STRING' => ParameterType::STRING,
+        ];
+        $arguments = array_map(static fn ($one) => is_string($one) ? $types[$one] ?? $one : $one, $arguments);
+        $result = null;
+        try {
+            $result = $object->{trim($method, '*!')}(...$arguments);
+            if (str_starts_with($method, '*')) {
+                $answers[] = ['answer' => shown($result)];
+            }
+        } catch (Throwable $e) {
+            $answers[] = ['thrown' => [$e::class, $e->getMessage()]];
+        }
+        if (!str_starts_with($method, '*') && !str_ends_with($method, '!')) {
+            $object = $result;
+        }
+    }
+    $recordedChains[] = ['name' => $name, 'calls' => $calls, 'answers' => $answers];
+}
+
+$transactions = [];
+foreach (['commit' => false, 'roll back' => true] as $name => $fails) {
+    $connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+    foreach ($setUp as [$method, $arguments]) {
+        $connection->$method(...$arguments);
+    }
+    try {
+        $answer = $connection->transactional(static function ($same) use ($fails) {
+            $same->executeStatement('DELETE FROM item');
+
+            return $fails ? throw new DomainException('no') : 'done';
+        });
+    } catch (DomainException $e) {
+        $answer = $e->getMessage();
+    }
+    $transactions[$name] = [$answer, $connection->fetchOne('SELECT COUNT(*) FROM item'), $connection->isTransactionActive()];
+}
+
+echo json_encode(['set_up' => $setUp, 'cases' => $recorded, 'chains' => $recordedChains, 'transactions' => $transactions], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), "\n";

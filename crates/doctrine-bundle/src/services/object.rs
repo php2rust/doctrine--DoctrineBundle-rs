@@ -19,12 +19,25 @@ use php2rs_compatibility_tools::value::{PhpArray, PhpObject, Thrown, Value};
 /// A method of a service object: its name and what it does.
 pub type Method<T> = (&'static str, fn(&T, &[Value]) -> Result<Value, Thrown>);
 
+/// `$object->$name(...$arguments)` with the shared object; `None` for a name
+/// that it does not have.
+type SharedCall<T> = fn(&Arc<T>, &str, &[Value]) -> Option<Result<Value, Thrown>>;
+
+/// The methods whose results keep the Rust object.
+pub struct SharedMethods<T: ?Sized> {
+    /// The names of the methods.
+    pub names: &'static [&'static str],
+    /// `$object->$name(...$arguments)`; `None` for another name.
+    pub call: SharedCall<T>,
+}
+
 /// A Doctrine service: the Rust object, as a PHP object of its class.
 pub struct ServiceObject<T: ?Sized + Send + Sync + 'static> {
     class: String,
     interfaces: &'static [&'static str],
     inner: Arc<T>,
     methods: &'static [Method<T>],
+    shared: Option<SharedMethods<T>>,
 }
 
 impl<T: ?Sized + Send + Sync + 'static> fmt::Debug for ServiceObject<T> {
@@ -58,6 +71,25 @@ impl<T: ?Sized + Send + Sync + 'static> ServiceObject<T> {
             interfaces,
             inner,
             methods,
+            shared: None,
+        })
+    }
+
+    /// The service with `methods`, and with methods whose results keep the
+    /// service.
+    pub fn with_shared_methods(
+        class: impl Into<String>,
+        interfaces: &'static [&'static str],
+        inner: Arc<T>,
+        methods: &'static [Method<T>],
+        shared: SharedMethods<T>,
+    ) -> Value {
+        Value::new_object(Self {
+            class: class.into(),
+            interfaces,
+            inner,
+            methods,
+            shared: Some(shared),
         })
     }
 
@@ -91,14 +123,21 @@ impl<T: ?Sized + Send + Sync + 'static> PhpObject for ServiceObject<T> {
     fn methods(&self) -> Vec<String> {
         self.methods
             .iter()
-            .map(|(name, _)| (*name).to_owned())
+            .map(|(name, _)| *name)
+            .chain(
+                self.shared
+                    .iter()
+                    .flat_map(|shared| shared.names.iter().copied()),
+            )
+            .map(str::to_owned)
             .collect()
     }
 
     fn call_method(&self, name: &str, arguments: &[Value]) -> Option<Result<Value, Thrown>> {
-        self.methods
-            .iter()
-            .find(|(method, _)| method.eq_ignore_ascii_case(name))
-            .map(|(_, f)| f(&self.inner, arguments))
+        let mut methods = self.methods.iter();
+        match methods.find(|(method, _)| method.eq_ignore_ascii_case(name)) {
+            Some((_, method)) => Some(method(&self.inner, arguments)),
+            None => (self.shared.as_ref()?.call)(&self.inner, name, arguments),
+        }
     }
 }

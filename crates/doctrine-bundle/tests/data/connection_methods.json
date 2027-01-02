@@ -801,5 +801,1027 @@
                 }
             ]
         }
-    ]
+    ],
+    "chains": [
+        {
+            "name": "select",
+            "calls": [
+                [
+                    "createQueryBuilder",
+                    []
+                ],
+                [
+                    "select",
+                    [
+                        "i.id",
+                        "i.name"
+                    ]
+                ],
+                [
+                    "addSelect",
+                    [
+                        "i.price"
+                    ]
+                ],
+                [
+                    "from",
+                    [
+                        "item",
+                        "i"
+                    ]
+                ],
+                [
+                    "where",
+                    [
+                        "i.price > :price"
+                    ]
+                ],
+                [
+                    "andWhere",
+                    [
+                        "i.id <> :id"
+                    ]
+                ],
+                [
+                    "orWhere",
+                    [
+                        "i.name = 'cap'"
+                    ]
+                ],
+                [
+                    "setParameter",
+                    [
+                        "price",
+                        4
+                    ]
+                ],
+                [
+                    "setParameter",
+                    [
+                        "id",
+                        9,
+                        "ParameterType::INTEGER"
+                    ]
+                ],
+                [
+                    "orderBy",
+                    [
+                        "i.id",
+                        "DESC"
+                    ]
+                ],
+                [
+                    "addOrderBy",
+                    [
+                        "i.name"
+                    ]
+                ],
+                [
+                    "*getSQL",
+                    []
+                ],
+                [
+                    "*getParameters",
+                    []
+                ],
+                [
+                    "*getParameter",
+                    [
+                        "price"
+                    ]
+                ],
+                [
+                    "executeQuery",
+                    []
+                ],
+                [
+                    "*fetchAllAssociative",
+                    []
+                ]
+            ],
+            "answers": [
+                {
+                    "answer": "SELECT i.id, i.name, i.price FROM item i WHERE ((i.price > :price) AND (i.id <> :id)) OR (i.name = 'cap') ORDER BY i.id DESC, i.name"
+                },
+                {
+                    "answer": {
+                        "price": 4,
+                        "id": 9
+                    }
+                },
+                {
+                    "answer": 4
+                },
+                {
+                    "answer": [
+                        {
+                            "id": 3,
+                            "name": "cap",
+                            "price": null
+                        },
+                        {
+                            "id": 2,
+                            "name": "shirt",
+                            "price": 20
+                        },
+                        {
+                            "id": 1,
+                            "name": "mug",
+                            "price": 5
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "name": "joins",
+            "calls": [
+                [
+                    "createQueryBuilder",
+                    []
+                ],
+                [
+                    "select",
+                    [
+                        "a.id",
+                        "b.name"
+                    ]
+                ],
+                [
+                    "distinct",
+                    []
+                ],
+                [
+                    "from",
+                    [
+                        "item",
+                        "a"
+                    ]
+                ],
+                [
+                    "join",
+                    [
+                        "a",
+                        "item",
+                        "b",
+                        "b.id = a.id"
+                    ]
+                ],
+                [
+                    "leftJoin",
+                    [
+                        "a",
+                        "item",
+                        "c",
+                        "c.id = a.id + 1"
+                    ]
+                ],
+                [
+                    "setMaxResults",
+                    [
+                        2
+                    ]
+                ],
+                [
+                    "setFirstResult",
+                    [
+                        1
+                    ]
+                ],
+                [
+                    "orderBy",
+                    [
+                        "a.id"
+                    ]
+                ],
+                [
+                    "*getMaxResults",
+                    []
+                ],
+                [
+                    "*getFirstResult",
+                    []
+                ],
+                [
+                    "*getSQL",
+                    []
+                ],
+                [
+                    "*fetchAllNumeric",
+                    []
+                ],
+                [
+                    "*fetchAssociative",
+                    []
+                ],
+                [
+                    "*fetchOne",
+                    []
+                ],
+                [
+                    "*fetchFirstColumn",
+                    []
+                ],
+                [
+                    "*fetchAllKeyValue",
+                    []
+                ],
+                [
+                    "*fetchAllAssociativeIndexed",
+                    []
+                ]
+            ],
+            "answers": [
+                {
+                    "answer": 2
+                },
+                {
+                    "answer": 1
+                },
+                {
+                    "answer": "SELECT DISTINCT a.id, b.name FROM item a INNER JOIN item b ON b.id = a.id LEFT JOIN item c ON c.id = a.id + 1 ORDER BY a.id LIMIT 2 OFFSET 1"
+                },
+                {
+                    "answer": [
+                        [
+                            2,
+                            "shirt"
+                        ],
+                        [
+                            3,
+                            "cap"
+                        ]
+                    ]
+                },
+                {
+                    "answer": {
+                        "id": 2,
+                        "name": "shirt"
+                    }
+                },
+                {
+                    "answer": 2
+                },
+                {
+                    "answer": [
+                        2,
+                        3
+                    ]
+                },
+                {
+                    "answer": {
+                        "2": "shirt",
+                        "3": "cap"
+                    }
+                },
+                {
+                    "answer": {
+                        "2": {
+                            "name": "shirt"
+                        },
+                        "3": {
+                            "name": "cap"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "groups",
+            "calls": [
+                [
+                    "createQueryBuilder",
+                    []
+                ],
+                [
+                    "select",
+                    [
+                        "name",
+                        "COUNT(*) AS number"
+                    ]
+                ],
+                [
+                    "from",
+                    [
+                        "item"
+                    ]
+                ],
+                [
+                    "groupBy",
+                    [
+                        "name",
+                        "price"
+                    ]
+                ],
+                [
+                    "addGroupBy",
+                    [
+                        "id"
+                    ]
+                ],
+                [
+                    "having",
+                    [
+                        "COUNT(*) > 0"
+                    ]
+                ],
+                [
+                    "andHaving",
+                    [
+                        "price IS NOT NULL"
+                    ]
+                ],
+                [
+                    "orHaving",
+                    [
+                        "id = 3"
+                    ]
+                ],
+                [
+                    "orderBy",
+                    [
+                        "id"
+                    ]
+                ],
+                [
+                    "*getSQL",
+                    []
+                ],
+                [
+                    "*fetchAllNumeric",
+                    []
+                ],
+                [
+                    "resetHaving",
+                    []
+                ],
+                [
+                    "resetGroupBy",
+                    []
+                ],
+                [
+                    "resetOrderBy",
+                    []
+                ],
+                [
+                    "resetWhere",
+                    []
+                ],
+                [
+                    "*getSQL",
+                    []
+                ]
+            ],
+            "answers": [
+                {
+                    "answer": "SELECT name, COUNT(*) AS number FROM item GROUP BY name, price, id HAVING ((COUNT(*) > 0) AND (price IS NOT NULL)) OR (id = 3) ORDER BY id"
+                },
+                {
+                    "answer": [
+                        [
+                            "mug",
+                            1
+                        ],
+                        [
+                            "shirt",
+                            1
+                        ],
+                        [
+                            "cap",
+                            1
+                        ]
+                    ]
+                },
+                {
+                    "answer": "SELECT name, COUNT(*) AS number FROM item"
+                }
+            ]
+        },
+        {
+            "name": "a list of values",
+            "calls": [
+                [
+                    "createQueryBuilder",
+                    []
+                ],
+                [
+                    "select",
+                    [
+                        "name"
+                    ]
+                ],
+                [
+                    "from",
+                    [
+                        "item"
+                    ]
+                ],
+                [
+                    "where",
+                    [
+                        "id IN (:ids)"
+                    ]
+                ],
+                [
+                    "setParameter",
+                    [
+                        "ids",
+                        [
+                            1,
+                            3
+                        ],
+                        "ArrayParameterType::INTEGER"
+                    ]
+                ],
+                [
+                    "orderBy",
+                    [
+                        "id"
+                    ]
+                ],
+                [
+                    "*getSQL",
+                    []
+                ],
+                [
+                    "*fetchFirstColumn",
+                    []
+                ]
+            ],
+            "answers": [
+                {
+                    "answer": "SELECT name FROM item WHERE id IN (:ids) ORDER BY id"
+                },
+                {
+                    "answer": [
+                        "mug",
+                        "cap"
+                    ]
+                }
+            ]
+        },
+        {
+            "name": "insert",
+            "calls": [
+                [
+                    "createQueryBuilder",
+                    []
+                ],
+                [
+                    "insert",
+                    [
+                        "item"
+                    ]
+                ],
+                [
+                    "setValue",
+                    [
+                        "name",
+                        ":name"
+                    ]
+                ],
+                [
+                    "setValue",
+                    [
+                        "price",
+                        "?"
+                    ]
+                ],
+                [
+                    "values",
+                    [
+                        {
+                            "name": ":name",
+                            "price": ":price"
+                        }
+                    ]
+                ],
+                [
+                    "setParameters",
+                    [
+                        {
+                            "name": "pen",
+                            "price": 3
+                        }
+                    ]
+                ],
+                [
+                    "*getSQL",
+                    []
+                ],
+                [
+                    "*executeStatement",
+                    []
+                ]
+            ],
+            "answers": [
+                {
+                    "answer": "INSERT INTO item (name, price) VALUES(:name, :price)"
+                },
+                {
+                    "answer": 1
+                }
+            ]
+        },
+        {
+            "name": "update",
+            "calls": [
+                [
+                    "createQueryBuilder",
+                    []
+                ],
+                [
+                    "update",
+                    [
+                        "item"
+                    ]
+                ],
+                [
+                    "set",
+                    [
+                        "price",
+                        ":price"
+                    ]
+                ],
+                [
+                    "where",
+                    [
+                        "name = :name"
+                    ]
+                ],
+                [
+                    "setParameter",
+                    [
+                        "price",
+                        8
+                    ]
+                ],
+                [
+                    "setParameter",
+                    [
+                        "name",
+                        "mug"
+                    ]
+                ],
+                [
+                    "*getSQL",
+                    []
+                ],
+                [
+                    "*executeStatement",
+                    []
+                ]
+            ],
+            "answers": [
+                {
+                    "answer": "UPDATE item SET price = :price WHERE name = :name"
+                },
+                {
+                    "answer": 1
+                }
+            ]
+        },
+        {
+            "name": "delete",
+            "calls": [
+                [
+                    "createQueryBuilder",
+                    []
+                ],
+                [
+                    "delete",
+                    [
+                        "item"
+                    ]
+                ],
+                [
+                    "where",
+                    [
+                        "price IS NULL"
+                    ]
+                ],
+                [
+                    "*getSQL",
+                    []
+                ],
+                [
+                    "*executeStatement",
+                    []
+                ]
+            ],
+            "answers": [
+                {
+                    "answer": "DELETE FROM item WHERE price IS NULL"
+                },
+                {
+                    "answer": 1
+                }
+            ]
+        },
+        {
+            "name": "named parameters",
+            "calls": [
+                [
+                    "createQueryBuilder",
+                    []
+                ],
+                [
+                    "*createNamedParameter",
+                    [
+                        "mug"
+                    ]
+                ],
+                [
+                    "*createNamedParameter",
+                    [
+                        5,
+                        "ParameterType::INTEGER"
+                    ]
+                ],
+                [
+                    "*createNamedParameter",
+                    [
+                        "x",
+                        "ParameterType::STRING",
+                        ":own"
+                    ]
+                ],
+                [
+                    "*createPositionalParameter",
+                    [
+                        "y"
+                    ]
+                ],
+                [
+                    "*getParameters",
+                    []
+                ]
+            ],
+            "answers": [
+                {
+                    "answer": ":dcValue1"
+                },
+                {
+                    "answer": ":dcValue2"
+                },
+                {
+                    "answer": ":own"
+                },
+                {
+                    "answer": "?"
+                },
+                {
+                    "answer": {
+                        "dcValue1": "mug",
+                        "dcValue2": 5,
+                        "own": "x",
+                        "2": "y"
+                    }
+                }
+            ]
+        },
+        {
+            "name": "expressions",
+            "calls": [
+                [
+                    "createExpressionBuilder",
+                    []
+                ],
+                [
+                    "*eq",
+                    [
+                        "a",
+                        "b"
+                    ]
+                ],
+                [
+                    "*neq",
+                    [
+                        "a",
+                        "b"
+                    ]
+                ],
+                [
+                    "*lt",
+                    [
+                        "a",
+                        "b"
+                    ]
+                ],
+                [
+                    "*lte",
+                    [
+                        "a",
+                        "b"
+                    ]
+                ],
+                [
+                    "*gt",
+                    [
+                        "a",
+                        "b"
+                    ]
+                ],
+                [
+                    "*gte",
+                    [
+                        "a",
+                        "b"
+                    ]
+                ],
+                [
+                    "*isNull",
+                    [
+                        "a"
+                    ]
+                ],
+                [
+                    "*isNotNull",
+                    [
+                        "a"
+                    ]
+                ],
+                [
+                    "*like",
+                    [
+                        "a",
+                        "'x%'"
+                    ]
+                ],
+                [
+                    "*notLike",
+                    [
+                        "a",
+                        "'x!%'",
+                        "'!'"
+                    ]
+                ],
+                [
+                    "*in",
+                    [
+                        "a",
+                        [
+                            ":b",
+                            ":c"
+                        ]
+                    ]
+                ],
+                [
+                    "*notIn",
+                    [
+                        "a",
+                        ":b"
+                    ]
+                ],
+                [
+                    "*literal",
+                    [
+                        "it's"
+                    ]
+                ],
+                [
+                    "*comparison",
+                    [
+                        "a",
+                        "<=>",
+                        "b"
+                    ]
+                ],
+                [
+                    "*and",
+                    [
+                        "a = 1",
+                        "b = 2"
+                    ]
+                ],
+                [
+                    "*or",
+                    [
+                        "a = 1",
+                        "b = 2",
+                        "c = 3"
+                    ]
+                ]
+            ],
+            "answers": [
+                {
+                    "answer": "a = b"
+                },
+                {
+                    "answer": "a <> b"
+                },
+                {
+                    "answer": "a < b"
+                },
+                {
+                    "answer": "a <= b"
+                },
+                {
+                    "answer": "a > b"
+                },
+                {
+                    "answer": "a >= b"
+                },
+                {
+                    "answer": "a IS NULL"
+                },
+                {
+                    "answer": "a IS NOT NULL"
+                },
+                {
+                    "answer": "a LIKE 'x%'"
+                },
+                {
+                    "answer": "a NOT LIKE 'x!%' ESCAPE '!'"
+                },
+                {
+                    "answer": "a IN (:b, :c)"
+                },
+                {
+                    "answer": "a NOT IN (:b)"
+                },
+                {
+                    "answer": "'it''s'"
+                },
+                {
+                    "answer": "a <=> b"
+                },
+                {
+                    "answer": "(a = 1) AND (b = 2)"
+                },
+                {
+                    "answer": "(a = 1) OR (b = 2) OR (c = 3)"
+                }
+            ]
+        },
+        {
+            "name": "a prepared statement",
+            "calls": [
+                [
+                    "prepare",
+                    [
+                        "SELECT name FROM item WHERE id = ?"
+                    ]
+                ],
+                [
+                    "bindValue!",
+                    [
+                        1,
+                        2,
+                        "ParameterType::INTEGER"
+                    ]
+                ],
+                [
+                    "executeQuery",
+                    []
+                ],
+                [
+                    "*fetchOne",
+                    []
+                ]
+            ],
+            "answers": [
+                {
+                    "answer": "shirt"
+                }
+            ]
+        },
+        {
+            "name": "a prepared statement with names",
+            "calls": [
+                [
+                    "prepare",
+                    [
+                        "UPDATE item SET price = :price WHERE name = :name"
+                    ]
+                ],
+                [
+                    "bindValue!",
+                    [
+                        "price",
+                        2
+                    ]
+                ],
+                [
+                    "bindValue!",
+                    [
+                        "name",
+                        "mug"
+                    ]
+                ],
+                [
+                    "*executeStatement",
+                    []
+                ]
+            ],
+            "answers": [
+                {
+                    "answer": 1
+                }
+            ]
+        },
+        {
+            "name": "rows one by one",
+            "calls": [
+                [
+                    "executeQuery",
+                    [
+                        "SELECT id, name FROM item ORDER BY id"
+                    ]
+                ],
+                [
+                    "*iterateAssociative",
+                    []
+                ]
+            ],
+            "answers": [
+                {
+                    "answer": [
+                        {
+                            "id": 1,
+                            "name": "mug"
+                        },
+                        {
+                            "id": 2,
+                            "name": "shirt"
+                        },
+                        {
+                            "id": 3,
+                            "name": "cap"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "name": "a wrong query",
+            "calls": [
+                [
+                    "createQueryBuilder",
+                    []
+                ],
+                [
+                    "select",
+                    [
+                        "missing"
+                    ]
+                ],
+                [
+                    "from",
+                    [
+                        "item"
+                    ]
+                ],
+                [
+                    "*fetchOne",
+                    []
+                ]
+            ],
+            "answers": [
+                {
+                    "thrown": [
+                        "Doctrine\\DBAL\\Exception\\DriverException",
+                        "An exception occurred while executing a query: SQLSTATE[HY000]: General error: 1 no such column: missing"
+                    ]
+                }
+            ]
+        },
+        {
+            "name": "no table",
+            "calls": [
+                [
+                    "createQueryBuilder",
+                    []
+                ],
+                [
+                    "select",
+                    []
+                ],
+                [
+                    "*getSQL",
+                    []
+                ]
+            ],
+            "answers": [
+                {
+                    "thrown": [
+                        "Doctrine\\DBAL\\Query\\QueryException",
+                        "No SELECT expressions given. Please use select() or addSelect()."
+                    ]
+                }
+            ]
+        }
+    ],
+    "transactions": {
+        "commit": [
+            "done",
+            0,
+            false
+        ],
+        "roll back": [
+            "no",
+            3,
+            false
+        ]
+    }
 }
