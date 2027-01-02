@@ -28,6 +28,7 @@ pub mod messenger;
 pub mod object;
 pub mod orm;
 pub mod property_info;
+pub mod query_builder;
 pub mod registry;
 mod repository;
 pub mod schema_listeners;
@@ -40,6 +41,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use php2rs_compatibility_tools::value::ops::to_int;
 use php2rs_compatibility_tools::value::{PhpArray, Thrown, Value};
+use php2rs_doctrine_dbal::Connection;
 use php2rs_doctrine_dbal::cache::pool::{ArrayAdapter, CacheItemPool};
 use php2rs_doctrine_dbal::logging::Middleware as LoggingMiddleware;
 use php2rs_doctrine_dbal::schema::SchemaManagerFactory;
@@ -101,9 +103,11 @@ use self::dbal::{
     IdleConnectionMiddleware, MiddlewareService,
 };
 pub use self::object::ServiceObject;
+use self::object::SharedMethods;
 use self::orm::{
     AttachEntityListeners, DriverObject, ListenerObject, ManagerConfigurator, listener_of,
 };
+use self::query_builder::SharedConnection;
 use self::registry::{Registry, RegistryService};
 use crate::command::{
     CreateDatabaseDoctrineCommand, DropDatabaseDoctrineCommand, create_database_doctrine_command,
@@ -898,17 +902,30 @@ const CONNECTION_FACTORY_METHODS: &[object::Method<ConnectionFactory>] = &[(
             _ => PhpArray::new(),
         };
         let connection = factory.create_connection(params.clone(), config, &mapping_types)?;
-        Ok(ServiceObject::with_methods(
-            dbal::CONNECTION,
-            &[
-                "Doctrine\\DBAL\\Connection",
-                "Doctrine\\DBAL\\Driver\\Connection",
-            ],
-            Arc::new(connection),
-            connection::CONNECTION_METHODS,
-        ))
+        Ok(connection_object(Arc::new(connection)))
     },
 )];
+
+/// The object of a connection.
+fn connection_object(connection: Arc<Connection>) -> Value {
+    ServiceObject::with_shared_methods(
+        dbal::CONNECTION,
+        &[
+            "Doctrine\\DBAL\\Connection",
+            "Doctrine\\DBAL\\Driver\\Connection",
+        ],
+        connection,
+        connection::CONNECTION_METHODS,
+        SharedMethods {
+            names: query_builder::SHARED_METHODS,
+            call: |connection, name, arguments| {
+                let this = connection_object(Arc::clone(connection));
+                let connection: SharedConnection = Arc::clone(connection) as _;
+                query_builder::call_shared(&connection, &this, name, arguments)
+            },
+        },
+    )
+}
 
 /// An integer argument, `default` when it is not given.
 fn int(arguments: &PhpArray, position: i64, name: &str, default: i64) -> i64 {

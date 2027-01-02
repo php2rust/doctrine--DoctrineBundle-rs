@@ -1,10 +1,14 @@
 //! The methods of the connection service that PHP code calls by name.
 //!
-//! Not there: the methods that give a schema manager, a platform, a query
-//! builder or a prepared statement, the `iterate...()` methods and
-//! `transactional()`. The result of `executeQuery()` holds all its rows.
+//! Not there: the methods that give a schema manager or a platform. The
+//! result of `executeQuery()` holds all its rows, and the `iterate...()`
+//! methods give them as an array. A query builder, a prepared statement and
+//! `transactional()` are in the module `query_builder`.
 //!
-//! Upstream: doctrine/dbal src/Connection.php src/Result.php
+//! The methods are those of `src/Connection.php` and `src/Result.php` of
+//! `doctrine/dbal`, whose port has the logic.
+//!
+//! Upstream: none
 
 use std::sync::{Mutex, PoisonError};
 use std::{fmt, iter, slice, vec};
@@ -18,7 +22,7 @@ use php2rs_doctrine_orm::run_now::run_now;
 
 use super::object::Method;
 
-type Answer = Result<Value, Thrown>;
+pub(super) type Answer = Result<Value, Thrown>;
 
 const RESULT: &str = "Doctrine\\DBAL\\Result";
 
@@ -156,11 +160,11 @@ pub fn call_connection(connection: &Connection, name: &str, arguments: &[Value])
 }
 
 /// The answer of the database now.
-fn now<T>(query: impl Future<Output = Result<T, Exception>>) -> Result<T, Thrown> {
+pub(super) fn now<T>(query: impl Future<Output = Result<T, Exception>>) -> Result<T, Thrown> {
     run_now(async { thrown(query.await) })
 }
 
-fn thrown<T>(result: Result<T, Exception>) -> Result<T, Thrown> {
+pub(super) fn thrown<T>(result: Result<T, Exception>) -> Result<T, Thrown> {
     result.map_err(|error| from_dbal(&error))
 }
 
@@ -169,7 +173,7 @@ const fn null((): ()) -> Value {
     Value::Null
 }
 
-fn argument(arguments: &[Value], index: usize) -> Value {
+pub(super) fn argument(arguments: &[Value], index: usize) -> Value {
     arguments.get(index).cloned().unwrap_or_default()
 }
 
@@ -178,11 +182,11 @@ fn bytes(arguments: &[Value], index: usize) -> Result<Vec<u8>, Thrown> {
     Ok(text.as_bytes().to_vec())
 }
 
-fn text(arguments: &[Value], index: usize) -> Result<String, Thrown> {
+pub(super) fn text(arguments: &[Value], index: usize) -> Result<String, Thrown> {
     Ok(String::from_utf8_lossy(&bytes(arguments, index)?).into_owned())
 }
 
-fn array(arguments: &[Value], index: usize) -> PhpArray {
+pub(super) fn array(arguments: &[Value], index: usize) -> PhpArray {
     match arguments.get(index) {
         Some(Value::Array(array)) => array.clone(),
         _ => PhpArray::new(),
@@ -190,14 +194,14 @@ fn array(arguments: &[Value], index: usize) -> PhpArray {
 }
 
 /// `$params` and `$types` of a query.
-struct Query {
-    parameters: PhpArray,
-    types: ParameterTypes,
+pub(super) struct Query {
+    pub(super) parameters: PhpArray,
+    pub(super) types: ParameterTypes,
 }
 
 impl Query {
     /// The parameters at `index` and the types after them.
-    fn of(arguments: &[Value], index: usize) -> Result<Self, Thrown> {
+    pub(super) fn of(arguments: &[Value], index: usize) -> Result<Self, Thrown> {
         let mut types = ParameterTypes::new();
         for (key, kind) in array(arguments, index + 1).iter() {
             if let Some(kind) = parameter_type(kind)? {
@@ -213,7 +217,7 @@ impl Query {
 
 /// The name of a type, a type, or a case of `ParameterType` or
 /// `ArrayParameterType`.
-fn parameter_type(value: &Value) -> Result<Option<WrapperParameterType>, Thrown> {
+pub(super) fn parameter_type(value: &Value) -> Result<Option<WrapperParameterType>, Thrown> {
     let Some(case) = value.as_object() else {
         let name = text(slice::from_ref(value), 0)?;
         return Ok((!value.is_null()).then(|| name.as_str().into()));
@@ -233,6 +237,11 @@ fn fetch(connection: &Connection, arguments: &[Value], method: &str) -> Answer {
     result.call_method(method, &[]).unwrap_or(Ok(Value::Null))
 }
 
+/// The result of a query, as a value.
+pub(super) fn query(connection: &Connection, sql: &str, query: &Query) -> Answer {
+    ResultObject::of(connection, sql, query).map(Value::new_object)
+}
+
 /// `Doctrine\DBAL\Result`, with its rows.
 struct ResultObject {
     columns: Vec<PhpString>,
@@ -250,10 +259,12 @@ impl fmt::Debug for ResultObject {
 impl ResultObject {
     /// `$connection->executeQuery($sql, $params, $types)`.
     fn of_query(connection: &Connection, arguments: &[Value]) -> Result<Self, Thrown> {
-        let sql = text(arguments, 0)?;
-        let query = Query::of(arguments, 1)?;
+        Self::of(connection, &text(arguments, 0)?, &Query::of(arguments, 1)?)
+    }
+
+    fn of(connection: &Connection, sql: &str, query: &Query) -> Result<Self, Thrown> {
         now(async {
-            let result = connection.execute_query(&sql, &query.parameters, &query.types);
+            let result = connection.execute_query(sql, &query.parameters, &query.types);
             let mut result = result.await?;
             let mut columns = Vec::new();
             for index in 0..result.column_count()? {
@@ -319,6 +330,13 @@ impl PhpObject for ResultObject {
             "fetchAllNumeric",
             "fetchAllAssociative",
             "fetchFirstColumn",
+            "fetchAllKeyValue",
+            "fetchAllAssociativeIndexed",
+            "iterateNumeric",
+            "iterateAssociative",
+            "iterateColumn",
+            "iterateKeyValue",
+            "iterateAssociativeIndexed",
             "rowCount",
             "columnCount",
             "free",
@@ -333,9 +351,35 @@ impl PhpObject for ResultObject {
             "fetchnumeric" => or_false(self.next().map(Value::from)),
             "fetchassociative" => or_false(self.next().map(|row| self.named(&row))),
             "fetchone" => or_false(self.next().map(|row| Self::first(&row))),
-            "fetchallnumeric" => list(rest().map(Value::from)),
-            "fetchallassociative" => list(rest().map(|row| self.named(&row))),
-            "fetchfirstcolumn" => list(rest().map(|row| Self::first(&row))),
+            "fetchallnumeric" | "iteratenumeric" => list(rest().map(Value::from)),
+            "fetchallassociative" | "iterateassociative" => {
+                list(rest().map(|row| self.named(&row)))
+            }
+            "fetchallkeyvalue" | "iteratekeyvalue" => {
+                let mut pairs = PhpArray::new();
+                for row in rest() {
+                    let mut values = row.values().cloned();
+                    let key = Key::from_value(&values.next().unwrap_or_default());
+                    pairs.insert(
+                        key.unwrap_or(Key::Int(0)),
+                        values.next().unwrap_or_default(),
+                    );
+                }
+                pairs.into()
+            }
+            "fetchallassociativeindexed" | "iterateassociativeindexed" => {
+                let mut rows = PhpArray::new();
+                for row in rest() {
+                    let key = Key::from_value(&Self::first(&row)).unwrap_or(Key::Int(0));
+                    let mut named = PhpArray::new();
+                    for (name, value) in self.columns.iter().zip(row.values()).skip(1) {
+                        named.insert(Key::from(name.clone()), value.clone());
+                    }
+                    rows.insert(key, Value::from(named));
+                }
+                rows.into()
+            }
+            "fetchfirstcolumn" | "iteratecolumn" => list(rest().map(|row| Self::first(&row))),
             "rowcount" => self.row_count.into(),
             "columncount" => i64::try_from(self.columns.len()).unwrap_or(i64::MAX).into(),
             "free" => {
