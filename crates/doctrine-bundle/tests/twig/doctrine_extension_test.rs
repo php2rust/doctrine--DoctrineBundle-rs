@@ -5,6 +5,7 @@
 
 use php2rs_compatibility_tools::value::{PhpArray, PhpObject, PhpString, Value, php_array};
 use php2rs_doctrine_doctrinebundle::twig::doctrine_extension::DoctrineExtension;
+use twig::interpreter::functions::missing;
 
 /// `class DummyClass` (a `\Stringable` holding its string).
 #[derive(Debug)]
@@ -147,4 +148,10 @@ fn testNoEscapeFloatParameter() {
 fn testReplaceBinaryParameterAfterEscaping() {
     let result = replace("column = ?", &php_array![binary_string()]);
     assert_eq!(result, "column = 0x9D40B8C1417F42D099AF4782EC4B20B6");
+}
+
+/// A template that is read at run time can use each filter.
+#[test]
+fn each_filter_has_a_named_function() {
+    assert_eq!(missing(&DoctrineExtension), Vec::<String>::new());
 }
