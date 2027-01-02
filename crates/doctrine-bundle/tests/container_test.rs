@@ -15,6 +15,7 @@ use std::sync::{Arc, Mutex};
 
 use php2rs_compatibility_tools::value::{Value, php_array};
 use php2rs_doctrine_dbal::types::has_type;
+use rstest::rstest;
 use symfony_dependency_injection::compiler::{CompilerPassInterface, Pass, PassType};
 use symfony_dependency_injection::kernel::KernelInterface as _;
 use symfony_dependency_injection::loader::{self, SharedContainer};
@@ -277,4 +278,29 @@ fn testEntityValueResolverExpressionLanguageUsesTheSystemCache() {
     let class = cache.lock().unwrap().clone();
     let class = class.expect("the service gets a cache pool");
     assert_ne!(class, ARRAY_ADAPTER);
+}
+
+/// The registry holds the container that holds it. PHP's cycle collector
+/// frees the two; here the registry holds its container as a service does.
+#[rstest]
+#[case::registry("doctrine")]
+#[case::entity_manager("doctrine.orm.entity_manager")]
+#[case::connection("database_connection")]
+fn a_kernel_that_is_shut_down_frees_its_services(#[case] id: &str) {
+    let kernel = TestKernel::new().boot();
+    let container = kernel.get_container().unwrap();
+    let registry = test_kernel::get(&container, "doctrine");
+    let service = test_kernel::get(&container, id);
+    registry
+        .as_object()
+        .unwrap()
+        .call_method("getManagerNames", &[])
+        .unwrap()
+        .unwrap();
+    let freed = Arc::downgrade(service.as_object().unwrap());
+
+    kernel.shutdown().unwrap();
+    drop((registry, service, container, kernel));
+
+    assert_eq!(freed.strong_count(), 0);
 }
