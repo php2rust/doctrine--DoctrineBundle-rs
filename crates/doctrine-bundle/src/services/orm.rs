@@ -928,17 +928,29 @@ struct ServiceListener {
     get: Box<dyn Fn() -> Result<Value, ListenerError> + Send + Sync>,
 }
 
-impl EventListener for ServiceListener {
-    fn call(&self, event_name: &str, event_args: &dyn EventArgs) -> Result<(), ListenerError> {
+impl ServiceListener {
+    /// The listener of the service, which the container makes again when it
+    /// is gone.
+    fn listener(&self) -> Result<Option<Arc<dyn EventListener>>, ListenerError> {
         let service = match self.service.upgrade() {
             Some(service) => Value::Object(service),
             None => (self.get)()?,
         };
-        listener_of(&service)
+        Ok(listener_of(&service))
+    }
+}
+
+impl EventListener for ServiceListener {
+    fn call(&self, event_name: &str, event_args: &dyn EventArgs) -> Result<(), ListenerError> {
+        self.listener()?
             .ok_or_else(|| {
                 php2rs_doctrine_event_manager::undefined_method(&self.class, event_name)
             })?
             .call(event_name, event_args)
+    }
+
+    fn target(&self) -> Option<Arc<dyn EventListener>> {
+        self.listener().ok().flatten()
     }
 
     fn class(&self) -> &str {

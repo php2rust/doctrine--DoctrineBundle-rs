@@ -25,7 +25,7 @@ use php2rs_doctrine_doctrinebundle::services::orm::{
     AttachEntityListeners, ListenerObject, listener_of, listener_of_service,
 };
 use php2rs_doctrine_doctrinebundle::services::register_classes;
-use php2rs_doctrine_event_manager::EmptyEventArgs;
+use php2rs_doctrine_event_manager::{EmptyEventArgs, EventArgs, EventListener, ListenerError};
 use php2rs_doctrine_orm::entity_manager_interface::EntityManagerInterface;
 use php2rs_doctrine_orm::mapping::ClassMetadata;
 use php2rs_doctrine_orm::object::{construct, method, register_method};
@@ -311,4 +311,23 @@ fn a_service_that_no_container_keeps_belongs_to_its_listener() {
         .unwrap();
     listener.call("onClear", &EmptyEventArgs).unwrap();
     assert_eq!(calls.load(Ordering::SeqCst), 1);
+}
+
+/// The tree extension looks for its listener in the event manager.
+#[test]
+fn the_listener_behind_a_service_has_its_own_type() {
+    struct TreeListener;
+
+    impl EventListener for TreeListener {
+        fn call(&self, _: &str, _: &dyn EventArgs) -> Result<(), ListenerError> {
+            Ok(())
+        }
+    }
+
+    let service = ListenerObject::value("App\\TreeListener", &[], Arc::new(TreeListener));
+    let listener = listener_of_service(move || Ok(service.clone())).unwrap();
+    let listener = listener.0.unwrap().target().unwrap();
+
+    let listener: &dyn Any = listener.as_ref();
+    assert!(listener.is::<TreeListener>());
 }
