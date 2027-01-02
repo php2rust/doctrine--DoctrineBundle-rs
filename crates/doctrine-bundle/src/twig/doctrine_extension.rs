@@ -15,10 +15,11 @@ use std::str;
 use php2rs_compatibility_tools::value::{Key, PhpArray, PhpString, Thrown, Value};
 use php2rs_doctrine_sql_formatter::{Highlight, HtmlHighlighter, NullHighlighter, SqlFormatter};
 use symfony_var_dumper::cloner::data::Data;
-use twig::TwigCallable;
 use twig::error::Error;
 use twig::extension::Extension;
+use twig::interpreter::functions::NamedFunction;
 use twig::runtime::{Call, R};
+use twig::{TwigCallable, named_functions};
 
 mod definition;
 
@@ -191,6 +192,14 @@ fn string_of(value: &Value) -> Vec<u8> {
 impl Extension for DoctrineExtension {
     fn name(&self) -> &str {
         Self::CLASS
+    }
+
+    fn named_functions(&self) -> &'static [NamedFunction] {
+        named_functions!(
+            "crate::twig::doctrine_extension",
+            crate::twig::doctrine_extension,
+            [prettify_sql, format_sql, replace_query_parameters]
+        )
     }
 
     fn filters(&self) -> Vec<TwigCallable> {
